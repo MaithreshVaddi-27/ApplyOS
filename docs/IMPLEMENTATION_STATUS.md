@@ -61,7 +61,7 @@ closes.
 | Skill | Path | State | Purpose |
 |---|---|---|---|
 | Job Scraper | `.claude/skills/job-scraper/` | `IMPLEMENTED` | Portal discovery, dedupe, fit assessment, referral links, health check |
-| Job Application Assistant | `.claude/skills/job-application-assistant/` | `PARTIAL` | 8 numbered files (`01,02,03,04,05,07,08,09`). **No `06-*.md`** — the sequence skips 06 and the reason is not recorded anywhere in the repo |
+| Job Application Assistant | `.claude/skills/job-application-assistant/` | `IMPLEMENTED` | 8 numbered files (`01,02,03,04,05,07,08,09`). The `06` gap is intentional: `06-cover-letter-templates.md` was deleted in `7f5df9b` when cover letters were removed; Q3 resolved 2026-11-28 |
 | Job Description Analyzer | `.claude/skills/job-description-analyzer/` | `IMPLEMENTED` | JD decomposition, used by `/rank` |
 | Resume Tailor | `.claude/skills/resume-tailor/` | `IMPLEMENTED` | Tailoring rules, read by `/apply` |
 | Tech Resume Optimizer | `.claude/skills/tech-resume-optimizer/` | `IMPLEMENTED` | Technical-role formatting guidance |

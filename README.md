@@ -269,7 +269,7 @@ Salary benchmarking is optional: copy `salary_data.example.json` to `salary_data
 
 ## Status and roadmap
 
-The twelve-phase engineering blueprint is complete; current state is in [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) and the plan in [docs/PROJECT_BLUEPRINT.md](docs/PROJECT_BLUEPRINT.md). Earlier audits under `docs/` are kept as historical records, not live backlogs — their numeric baselines are superseded by the grown suite.
+The twelve-phase engineering blueprint is complete; current state is in [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) and the plan in [docs/PROJECT_BLUEPRINT.md](docs/PROJECT_BLUEPRINT.md). All in-repo open questions are closed — see [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md); Q12 remains external (repository branch-protection settings). Earlier audits under `docs/` are historical records, not live backlogs — their numeric baselines are superseded by the grown suite. The only acceptance evidence still outside the repository is the three-OS CI matrix, which runs on every push; the local Windows run is green.
 
 ## Contributing
 

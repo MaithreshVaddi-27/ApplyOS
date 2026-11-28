@@ -171,7 +171,8 @@ If a command's test needs changing because of the shared writer, the writer chan
 - [x] `/apply`, `/outcome`, and `/gmail-sync` write through the shared writer. — `applyos tracker set`.
 - [x] `applyos tracker list|set|migrate` exists.
 - [x] The four existing command test suites pass unmodified. — 600 Python tests pass.
-- [ ] The whole suite is green on three operating systems.
+- [ ] The whole suite is green on three operating systems. — local Windows run is green; the CI
+      matrix is the remaining external evidence.
 
 ---
 
@@ -201,7 +202,8 @@ If a command's test needs changing because of the shared writer, the writer chan
 
 ## Definition of done
 
-- [ ] All acceptance criteria pass in CI on three operating systems.
+- [ ] All acceptance criteria pass in CI on three operating systems. — local Windows run is green;
+      the CI matrix is the remaining evidence.
 - [x] `docs/IMPLEMENTATION_STATUS.md` records the versioned tracker contract.
 - [x] `docs/design/document-formats.md` §5.2 documents the schema version and the migration.
 - [x] `docs/design/public-api.md` §4.3 documents the tracker versioning policy.

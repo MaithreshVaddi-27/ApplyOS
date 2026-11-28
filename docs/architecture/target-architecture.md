@@ -1,8 +1,8 @@
 # Target Architecture
 
-> **Status:** `PROPOSED`. This document describes the intended end state. Nothing here is
-> shipped unless [IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md) says `IMPLEMENTED`.
-> **Approval gate:** ADR-0007 must be accepted before Phase 2 begins.
+> **Status:** `IMPLEMENTED` — this was the target design; all twelve phases are now complete.
+> The authoritative state is [IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md).
+> **Approval gate (closed):** ADR-0007 was accepted 2026-11-13 and Phase 2 shipped.
 
 ---
 
@@ -108,8 +108,9 @@ flowchart TB
 **Rule.** The agent never hand-writes a JSON state file, never hand-implements a gate, and never
 hand-implements dedupe. If a step is expressible as code, it is code.
 
-**Why this matters.** The engine already has 168 passing tests covering exactly these
-operations. Today those tests protect code that no workflow reaches.
+**Why this mattered.** At blueprint time the engine had 168 passing tests protecting code no
+workflow reached. Phase 2 made the core reachable from the spec layer; today the engine suite is
+546 tests and the Python tooling suite is 627, both running in CI.
 
 ### 3.2 The provider SDK becomes the single extension point
 
@@ -245,25 +246,26 @@ replacement is proven.
 
 ```mermaid
 flowchart LR
-  A["Today<br/>spec does everything"] -->|"Phase 1"| B["Baseline<br/>green clone, one script"]
-  B -->|"Phase 2"| C["Shadow<br/>engine runs alongside, output compared"]
-  C -->|"Phase 3-5"| D["Delegation<br/>spec calls core for deterministic steps"]
-  D -->|"Phase 6-9"| E["Enrichment<br/>manifest · evaluations · SDK"]
-  E -->|"Phase 10-12"| F["Product<br/>CLI · TUI · distribution"]
-  F --> G["Retire duplicates<br/>only after parity is proven"]
+  A["Baseline<br/>green clone, one script"] -->|"Phase 2"| B["Shadow<br/>engine ran alongside, output compared"]
+  B -->|"Phase 3-5"| C["Delegation<br/>spec calls core for deterministic steps"]
+  C -->|"Phase 6-9"| D["Enrichment<br/>manifest · evaluations · SDK"]
+  D -->|"Phase 10-12"| E["Product<br/>CLI · TUI · distribution"]
+  E --> F["One implementation<br/>parity proven, duplicates retired"]
 
   classDef ok fill:#1f6f43,stroke:#0d3d25,color:#fff
-  classDef next fill:#7a4d8f,stroke:#3d2647,color:#fff
   class A ok
   class B ok
-  class C next
+  class C ok
+  class D ok
+  class E ok
+  class F ok
 ```
 
-**The safety rule.** In Phase 2 the engine runs in **shadow mode** — it executes the same
-operation as the spec and its output is compared, not consumed. Only after the comparison
-passes does a spec step switch from "agent does it" to "agent calls the core". The
-implementation is written to the [phase plan](../phases/phase-02-architecture-convergence.md)
-with an explicit rollback for every step.
+**The safety rule that was followed.** In Phase 2 the engine ran in **shadow mode** — it
+executed the same operation as the spec and its output was compared, not consumed. Only after
+the comparison passed did a spec step switch from "agent does it" to "agent calls the core".
+The implementation followed the [phase plan](../phases/phase-02-architecture-convergence.md)
+with an explicit rollback for every step; by Phase 4 every board had one implementation.
 
 ---
 

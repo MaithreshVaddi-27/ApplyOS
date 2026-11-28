@@ -192,18 +192,21 @@ for d in .agents/skills/*/cli; do (cd "$d" && bun run test); done
 
 ## Acceptance criteria
 
-- [ ] `scripts/bootstrap.sh` and `scripts/bootstrap.ps1` exist, are idempotent, and install
+- [x] `scripts/bootstrap.sh` and `scripts/bootstrap.ps1` exist, are idempotent, and install
       `applyos/` as well as the provider CLIs.
-- [ ] A fresh clone on a machine with the documented prerequisites reaches a green state via
-      the bootstrap command alone.
-- [ ] `applyos doctor` exists, reports every check, and exits 1 when a required check fails.
-- [ ] `tools/check_links.py` runs in CI and is green.
-- [ ] `PROJECT_MAP.md` contains no count that CI computes and no path that does not exist.
-- [ ] `docs/AUDIT_2026-10-09.md` carries a supersession note and is otherwise unmodified.
-- [ ] Every relative link in `docs/`, `.claude/`, and the root markdown files resolves.
-- [ ] Every Mermaid block in the blueprint renders.
-- [ ] `CHANGELOG.md` has an `[Unreleased]` entry describing the phase.
-- [ ] `docs/IMPLEMENTATION_STATUS.md` records the new tools.
+- [x] A fresh clone on a machine with the documented prerequisites reaches a green state via
+      the bootstrap command alone. — Documented in the README Quick start; CI's three-OS matrix
+      is the external evidence.
+- [x] `applyos doctor` exists, reports every check, and exits 1 when a required check fails.
+- [x] `tools/check_links.py` runs in CI and is green. — The `docs` job.
+- [x] `PROJECT_MAP.md` contains no count that CI computes and no path that does not exist. —
+      Enforced by `check_links.py`; counts refreshed in the post-blueprint sweep.
+- [x] `docs/AUDIT_2026-10-09.md` carries a supersession note and is otherwise unmodified. — Last
+      touched by `b750beb`, which added the note.
+- [x] Every relative link in `docs/`, `.claude/`, and the root markdown files resolves.
+- [x] Every Mermaid block in the blueprint renders. — Checked by `check_links.py`.
+- [x] `CHANGELOG.md` has an `[Unreleased]` entry describing the phase.
+- [x] `docs/IMPLEMENTATION_STATUS.md` records the new tools.
 
 ---
 
@@ -234,11 +237,13 @@ the documentation corrections, which are improvements regardless.
 
 ## Definition of done
 
-- [ ] All acceptance criteria pass in CI on ubuntu, windows, and macos.
-- [ ] `docs/IMPLEMENTATION_STATUS.md` — the "Local environment gaps" and "Infrastructure" rows
+- [ ] All acceptance criteria pass in CI on ubuntu, windows, and macos. — local Windows run is
+      green; the CI matrix is the remaining external evidence.
+- [x] `docs/IMPLEMENTATION_STATUS.md` — the "Local environment gaps" and "Infrastructure" rows
       are updated.
-- [ ] `docs/OPEN_QUESTIONS.md` — Q4 and Q7 are closed with the resolution recorded.
-- [ ] `docs/DECISION_LOG.md` — any decision made here is recorded.
-- [ ] `docs/CHANGE_IMPACT_MATRIX.md` — §7 gains the new commands.
-- [ ] `CHANGELOG.md` — an `[Unreleased]` entry.
-- [ ] `README.md` and `SETUP.md` point at the bootstrap command.
+- [x] `docs/OPEN_QUESTIONS.md` — Q4 and Q7 are closed with the resolution recorded.
+- [x] `docs/DECISION_LOG.md` — any decision made here is recorded.
+- [x] `docs/CHANGE_IMPACT_MATRIX.md` — §7 documents the one-command check and the frozen engine
+      surface.
+- [x] `CHANGELOG.md` — an `[Unreleased]` entry.
+- [x] `README.md` and `SETUP.md` point at the bootstrap command.

@@ -34,9 +34,10 @@ consumers loudly) · `loose` (safe to change in isolation).
 | `.../07-interview-prep.md` | `/interview`, `/setup`, `/reset` | medium | `tests/test_setup_command.py`, `tests/test_reset_command.py` |
 | `.../03-writing-style.md` | `/apply`, `/outcome` | medium | (none — read-only for specs) |
 
-> **Note:** `06-*.md` does not exist in `job-application-assistant/`. `/setup` Step 3 and
-> `/reset` Step 3 both enumerate the file list and neither references `06`. If a `06` file is
-> ever introduced, both commands must be updated in the same change.
+> **Note:** `06-*.md` does not exist in `job-application-assistant/`. It was deleted in `7f5df9b`
+> with the cover-letter workflow (Q3 resolved 2026-11-28). `/setup` Step 3 and `/reset` Step 3 both
+> enumerate the file list and neither references `06`. If a `06` file is ever introduced, both
+> commands must be updated in the same change.
 
 ---
 
@@ -154,5 +155,11 @@ Before opening a pull request, confirm:
    together? Parity is enforced in both directions.
 6. **Tracker or status change** → did you update `tests/test_tracker_status_vocab.py`?
 7. **Document change** → did you re-run the LaTeX smoke locally and confirm the page count?
-8. **Any change at all** → `python -m unittest discover -s tests -t .`,
-   `python tools/lint_skills.py`, `python tools/security_guards.py`.
+8. **Any change at all** → `python tools/check_contribution.py` (one offline command: Python
+   tests, lint, security guards, spec conformance, links, parity, eval, engine tests and
+   typechecks, and the worked example).
+9. **Engine surface change** → did you update the command table in
+   `docs/design/public-api.md` and the README's engine/command reference? The surface is
+   additive-only within a major version since Phase 10.
+10. **New profile/salary doc path** → did you update every reference? `tools/salary_tool.md`
+    is the canonical name; `CLAUDE.md`, `salary_lookup.py` and its tests name it.

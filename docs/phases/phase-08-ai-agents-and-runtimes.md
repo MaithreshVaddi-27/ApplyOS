@@ -176,7 +176,8 @@ invocation contract, the JSON shapes, the approval gates, and the untrusted-cont
 - [x] `/gmail-sync` and `/notion-sync` degrade gracefully without an MCP server. — Capability
       bindings with a manual `applyos tracker set` fallback.
 - [x] The agent-facing surface is documented. — `docs/developer/agent-facing.md`.
-- [ ] The whole suite is green on three operating systems.
+- [ ] The whole suite is green on three operating systems. — local Windows run is green; the CI
+      matrix is the remaining external evidence.
 
 ---
 
@@ -205,7 +206,8 @@ invocation contract, the JSON shapes, the approval gates, and the untrusted-cont
 
 ## Definition of done
 
-- [ ] All acceptance criteria pass in CI on three operating systems.
+- [ ] All acceptance criteria pass in CI on three operating systems. — local Windows run is green;
+      the CI matrix is the remaining evidence.
 - [x] Q11 is closed in `docs/OPEN_QUESTIONS.md` — capabilities with a manual degraded mode.
 - [x] `docs/IMPLEMENTATION_STATUS.md` moves the runtime-adapter rows to their new state.
 - [x] `docs/design/public-api.md` documents the invocation contract.

@@ -202,7 +202,8 @@ its false-reject rate, and a gate that only informs is a flag, not a gate.
 - [x] `modelVersion` is present on every score. — `scoringVersion` from the canonical table.
 - [x] `applyos rank --format json` and `/rank` produce comparable output for the same input. — Same
       five band names, same four dimension names, same weight table.
-- [ ] The whole suite is green on three operating systems.
+- [ ] The whole suite is green on three operating systems. — local Windows run is green; the CI
+      matrix is the remaining external evidence.
 
 ---
 
@@ -231,7 +232,8 @@ its false-reject rate, and a gate that only informs is a flag, not a gate.
 
 ## Definition of done
 
-- [ ] All acceptance criteria pass in CI on three operating systems.
+- [ ] All acceptance criteria pass in CI on three operating systems. — local Windows run is green;
+      the CI matrix is the remaining evidence.
 - [x] Q2 is closed in `docs/OPEN_QUESTIONS.md`.
 - [x] `docs/IMPLEMENTATION_STATUS.md` records one scoring model.
 - [x] `docs/CHANGE_IMPACT_MATRIX.md` §3 reflects the unified scoring ownership.

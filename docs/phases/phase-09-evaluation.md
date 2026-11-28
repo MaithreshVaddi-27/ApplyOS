@@ -212,7 +212,8 @@ reader can tell exactly what was measured.
 - [x] A CI job runs the evaluations and fails on a tolerance breach. — `eval` job in ci.yml.
 - [x] `applyos eval` exists and exits 1 on a breach. — `compare()` is tested with a moved metric.
 - [x] `docs/engineering/evaluation.md` publishes the numbers with corpus hash `f1818a027457b9dc`.
-- [ ] The whole suite is green on three operating systems.
+- [ ] The whole suite is green on three operating systems. — local Windows run is green; the CI
+      matrix is the remaining external evidence.
 
 ---
 
@@ -241,7 +242,8 @@ reader can tell exactly what was measured.
 
 ## Definition of done
 
-- [ ] All acceptance criteria pass in CI on three operating systems.
+- [ ] All acceptance criteria pass in CI on three operating systems. — local Windows run is green;
+      the CI matrix is the remaining evidence.
 - [x] `docs/engineering/evaluation.md` publishes the measured numbers with the corpus hash.
 - [x] `docs/IMPLEMENTATION_STATUS.md` moves FR-2.3 and the evaluation rows to `IMPLEMENTED`.
 - [x] `docs/roadmap/risks.md` updates R-06's mitigation to include measurement.

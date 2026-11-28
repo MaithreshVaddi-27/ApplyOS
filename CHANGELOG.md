@@ -90,6 +90,13 @@ methodology files tell you which of your customized files a release touched.
 
 ### Changed
 
+- **The last in-repo open question (Q3) is closed, and phase ledgers match the shipped code.**
+  `git log` shows `06-cover-letter-templates.md` was deliberately deleted in `7f5df9b` when cover
+  letters were removed, so the numbering gap is intentional; the finding is recorded in
+  OPEN_QUESTIONS, IMPLEMENTATION_STATUS, CHANGE_IMPACT_MATRIX and document-formats.md. The
+  acceptance checkboxes in Phases 1–3, 10 and 11 are closed where the work is verified, and every
+  remaining unchecked item is the same external one: the three-operating-system CI matrix. The
+  target architecture now marks all phases shipped rather than future.
 - **Documentation restructured around the shipped applications.** The root README is rewritten
   to lead with the real executable surface — the `applyos` CLI and the read-only TUI, the six
   engine packages, the thirteen portal CLIs, and the canonical scoring tables — and to describe

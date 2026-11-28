@@ -172,7 +172,8 @@ rot).
       network, overwrites the same path.
 - [x] The performance budgets are measured and enforced. — Four offline commands measured (5 runs
       each); ceilings in `performance.md` §6; Q8 resolved.
-- [ ] The whole suite is green on three operating systems.
+- [ ] The whole suite is green on three operating systems. — local Windows run is green; the CI
+      matrix is the remaining external evidence.
 
 ---
 
@@ -201,9 +202,12 @@ rot).
 
 ## Definition of done
 
-- [ ] All acceptance criteria pass in CI on three operating systems.
-- [ ] Q8 and Q10 are closed in `docs/OPEN_QUESTIONS.md`.
-- [ ] `docs/engineering/performance.md` has measured budgets.
+- [ ] All acceptance criteria pass in CI on three operating systems. — local Windows run is green;
+      the CI matrix is the remaining external evidence.
+- [x] Q8 and Q10 are closed in `docs/OPEN_QUESTIONS.md` — measured offline ceilings and
+      `applyos snapshot` as the stable consumer contract.
+- [x] `docs/engineering/performance.md` has measured budgets — five runs each for the four
+      offline commands, with ceilings in §6.
 - [x] `docs/IMPLEMENTATION_STATUS.md` records the CLI surface and the TUI.
 - [x] `docs/design/cli-design.md` is the final version. — The surface is published in
       `docs/design/public-api.md` §2, which cli-design.md references; additive-only from Phase 10.

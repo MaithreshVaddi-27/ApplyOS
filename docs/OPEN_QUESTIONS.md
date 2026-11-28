@@ -83,18 +83,20 @@ divergence. The decision and its trade-offs are recorded in
 
 ---
 
-## Q3 — Why is there no `06-*.md` in `job-application-assistant/`? · **non-blocking**
+## Q3 — Why is there no `06-*.md` in `job-application-assistant/`? · **RESOLVED 2026-11-28 (git history check)**
 
 **Evidence.** The directory contains `01,02,03,04,05,07,08,09`. `/setup` Step 3 enumerates
-files 1–5 and 7–9 and writes 1, 2, 4, 5, 7. `/reset` Step 3 restores 1, 2, 4, 5, 7. No file
-references a `06`.
+files 1–5 and 7–9 and writes 1, 2, 4, 5, 7. `/reset` Step 3 restores 1, 2, 4, 5, 7. No live
+spec references a `06`.
 
-**Two plausible readings.** (a) The file was deliberately removed and the numbering left as a
-scar. (b) It was never written. `CHANGELOG.md` mentions *"b1ad136 refactor: finish
-standalone-to-engine naming sweep"* but does not cover this.
-
-**Resolution.** Check `git log --diff-filter=D -- '.claude/skills/job-application-assistant/06*'`.
-Non-blocking — but if `06` was deleted, its content may still be referenced by another spec.
+**Resolution — reading (a), deliberately removed.** `git log --all --diff-filter=D -- '.claude/skills/job-application-assistant/06*'`
+returns exactly one commit: `7f5df9b Remove cover letters; English-only documents with a fixed
+professional font`. The deleted file was `06-cover-letter-templates.md`; the numbering gap is a
+scar left by that removal, not an unwritten file. `git grep` finds no surviving reference to its
+content outside the historical CHANGELOG and two docs that explicitly note the file is absent
+(`docs/CHANGE_IMPACT_MATRIX.md`, `docs/design/document-formats.md`). No spec depends on it, so
+nothing needs restoring or renumbering — renumbering would break the `/setup` and `/reset` steps
+that name the remaining files explicitly.
 
 ---
 
@@ -320,7 +322,7 @@ Phase 11 records it as an operational requirement.
 |---|---|---|---|
 | Q1 | Phase 2 | **resolved 2026-11-13** | ADR-0007 accepted — the engine becomes the core |
 | Q2 | Phase 5 | **resolved 2026-11-26** | Phase 5: the engine reads the canonical table, scores four dimensions with a versioned judgment input, and the parity manifest is empty. ADR-0009 |
-| Q3 | — | open | git history check |
+| Q3 | — | **resolved 2026-11-28** | `06-cover-letter-templates.md` was deleted in `7f5df9b` (cover letters removed); the gap is intentional |
 | Q4 | — | **resolved 2026-11-13** | Phase 1: the `.zcode/` row was removed |
 | Q5 | Phase 4 | **resolved 2026-11-24** | Phase 4: one SDK implementation per board, two thin surfaces, one unified registry |
 | Q6 | Phase 12 | **resolved 2026-11-26** | Publish nothing yet; SDK-only if external demand appears. Constraints recorded above |

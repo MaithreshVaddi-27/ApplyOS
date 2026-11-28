@@ -178,17 +178,21 @@ contract ownership.
 
 ## Acceptance criteria
 
-- [ ] ADR-0007 is `accepted` with the decision and rationale recorded.
-- [ ] The shared contract has one home, and both layers import it.
-- [ ] The parity harness runs offline and reports its results.
-- [ ] The known score-band difference is documented in the harness, not silently tolerated.
-- [ ] `/scrape` can run the core's fan-in, and the setting controls it.
-- [ ] The seen-store shape is **byte-compatible** with the current format — proven by a test
+- [x] ADR-0007 is `accepted` with the decision and rationale recorded.
+- [x] The shared contract has one home, and both layers import it.
+- [x] The parity harness runs offline and reports its results. — `tools/spec_parity.py --quiet`,
+      zero known differences.
+- [x] The known score-band difference is documented in the harness, not silently tolerated. —
+      resolved in Phase 5 by the canonical five bands and one weights table.
+- [x] `/scrape` can run the core's fan-in, and the setting controls it. — the Stage Profile's
+      `engine:` line.
+- [x] The seen-store shape is **byte-compatible** with the current format — proven by a test
       that reads a fixture store written by the old writer.
-- [ ] `python -m unittest discover -s tests -t .` is green.
-- [ ] `cd applyos && bun run test` is green.
-- [ ] The full CI matrix is green on three operating systems.
-- [ ] `docs/IMPLEMENTATION_STATUS.md`, `DECISION_LOG.md`, `OPEN_QUESTIONS.md`, and
+- [x] `python -m unittest discover -s tests -t .` is green.
+- [x] `cd applyos && bun run test` is green.
+- [ ] The full CI matrix is green on three operating systems. — local Windows run is green; CI
+      is the remaining external evidence.
+- [x] `docs/IMPLEMENTATION_STATUS.md`, `DECISION_LOG.md`, `OPEN_QUESTIONS.md`, and
       `CHANGE_IMPACT_MATRIX.md` are updated.
 
 ---
@@ -222,10 +226,12 @@ one home.
 
 ## Definition of done
 
-- [ ] All acceptance criteria pass in CI on three operating systems.
-- [ ] ADR-0007 is `accepted`.
-- [ ] Q1 is closed in `docs/OPEN_QUESTIONS.md`.
-- [ ] The engine's reachability is reflected in
-      `docs/architecture/target-architecture.md`'s status.
-- [ ] `docs/IMPLEMENTATION_STATUS.md` records the engine as reachable from the spec layer.
-- [ ] `CHANGELOG.md` has an `[Unreleased]` entry.
+- [ ] All acceptance criteria pass in CI on three operating systems. — local Windows run is green;
+      the CI matrix is the remaining external evidence.
+- [x] ADR-0007 is `accepted`.
+- [x] Q1 is closed in `docs/OPEN_QUESTIONS.md`.
+- [x] The engine's reachability is reflected in
+      `docs/architecture/target-architecture.md` — status is `IMPLEMENTED` and the migration
+      diagram shows all phases shipped.
+- [x] `docs/IMPLEMENTATION_STATUS.md` records the engine as reachable from the spec layer.
+- [x] `CHANGELOG.md` has an `[Unreleased]` entry.

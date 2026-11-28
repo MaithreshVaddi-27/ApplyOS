@@ -230,8 +230,10 @@ complete defence. It is not, and `SECURITY.md` already says so.
 
 ## Definition of done
 
-- [ ] All acceptance criteria pass in CI on three operating systems.
-- [ ] `docs/security/` has all four documents.
+- [ ] All acceptance criteria pass in CI on three operating systems. — local Windows run is green;
+      the CI matrix is the remaining external evidence.
+- [x] `docs/security/` has all four documents — `README.md`, `threat-model.md`, `privacy.md`,
+      `security-testing.md`.
 - [x] `SECURITY.md` links to the threat model and remains accurate.
 - [x] `docs/roadmap/risks.md` R-09 through R-15, R-20, R-21 are updated with their outcomes.
 - [x] `docs/IMPLEMENTATION_STATUS.md` reflects the closed gaps.

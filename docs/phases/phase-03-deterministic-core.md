@@ -235,14 +235,17 @@ whose entire posture is "nothing happens to your data that you did not ask for".
 
 ## Acceptance criteria
 
-- [ ] `JobPosting` is defined once and imported by every consumer.
-- [ ] Every error code emitted anywhere in the repository is in the documented vocabulary.
-- [ ] The existing CLI error codes are unchanged.
-- [ ] The stage weights have exactly one source, read by both the TypeScript and the Python code.
-- [ ] The seen store is byte-compatible with the current format, proven by a test.
-- [ ] `schemaVersion` is present and additive.
-- [ ] Q9 is closed.
-- [ ] The whole suite is green on three operating systems.
+- [x] `JobPosting` is defined once in `packages/core` and imported by every consumer.
+- [x] Every error code emitted anywhere in the repository is in the documented vocabulary —
+      `tests/test_error_vocabulary.py` scans both layers.
+- [x] The existing CLI error codes are unchanged.
+- [x] The stage weights have exactly one source, `framework/scoring.json`, read by the specs,
+      the Python tooling and the engine; `tools/spec_parity.py` fails on drift.
+- [x] The seen store is byte-compatible with the current format, proven by a test.
+- [x] `schemaVersion` is present and additive.
+- [x] Q9 is closed — `compact` subcommand, dry-run by default.
+- [ ] The whole suite is green on three operating systems. — local Windows run is green; CI is
+      the remaining external evidence.
 
 ---
 
@@ -270,8 +273,10 @@ whose entire posture is "nothing happens to your data that you did not ask for".
 
 ## Definition of done
 
-- [ ] All acceptance criteria pass in CI on three operating systems.
-- [ ] `docs/IMPLEMENTATION_STATUS.md` reflects the unified contracts.
-- [ ] `docs/CHANGE_IMPACT_MATRIX.md` §3 and §6 reflect the new ownership.
-- [ ] `docs/OPEN_QUESTIONS.md` Q9 is closed.
-- [ ] `CHANGELOG.md` has an `[Unreleased]` entry.
+- [ ] All acceptance criteria pass in CI on three operating systems. — local Windows run is green;
+      the CI matrix is the remaining external evidence.
+- [x] `docs/IMPLEMENTATION_STATUS.md` reflects the unified contracts.
+- [x] `docs/CHANGE_IMPACT_MATRIX.md` §3 and §6 reflect the new ownership — `JobPosting` in core,
+      `framework/scoring.json` as the single table, tracker schema in code.
+- [x] `docs/OPEN_QUESTIONS.md` Q9 is closed.
+- [x] `CHANGELOG.md` has an `[Unreleased]` entry.

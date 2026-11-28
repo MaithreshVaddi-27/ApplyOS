@@ -214,7 +214,8 @@ schema. The `profile-not-found` and `profile-invalid` error codes are preserved 
 - [x] The engine uses the shared profile reader, with the error codes unchanged. — `apply.ts` calls
       `loadProfileFile`; `profile-not-found` and `profile-invalid` prefixes are preserved.
 - [x] The LaTeX pipeline itself is **unchanged** — ADR-0005 stands. No compile step was edited.
-- [ ] The whole suite is green on three operating systems.
+- [ ] The whole suite is green on three operating systems. — local Windows run is green; the CI
+      matrix is the remaining external evidence.
 
 ---
 
@@ -242,7 +243,8 @@ schema. The `profile-not-found` and `profile-invalid` error codes are preserved 
 
 ## Definition of done
 
-- [ ] All acceptance criteria pass in CI on three operating systems.
+- [ ] All acceptance criteria pass in CI on three operating systems. — local Windows run is green;
+      the CI matrix is the remaining evidence.
 - [x] `docs/IMPLEMENTATION_STATUS.md` records the profile schema and the manifest.
 - [x] `docs/design/document-formats.md` documents the schema (§7.5) and the manifest (§7.4).
 - [x] `docs/design/product-requirements.md` moves FR-3.6 and FR-6.4 to `IMPLEMENTED`.

@@ -52,8 +52,10 @@ Nine files under `.claude/skills/job-application-assistant/`, plus `CLAUDE.md`. 
 | `09-web-research.md` | `/setup` | Research method and sources |
 | `SKILL.md` | tracked | Router for the skill |
 
-> **There is no `06-*.md`.** The numbering skips 06 and no file references it. See
-> [../OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md#q3--why-is-there-no-06-md-in-job-application-assistant--non-blocking).
+> **There is no `06-*.md`.** `06-cover-letter-templates.md` was deliberately deleted in commit
+> `7f5df9b` when cover letters were removed; no live spec references it and the gap is not
+> renumbered because `/setup` and `/reset` name the remaining files explicitly. See
+> [../OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md).
 
 **`CLAUDE.md`** carries the Candidate Profile block used by `/apply`'s Grounding Audit.
 

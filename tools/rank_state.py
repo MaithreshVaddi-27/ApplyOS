@@ -15,6 +15,8 @@ This moves the state-file traffic into code. Three subcommands:
                a stored-date comparison, no fetch, no agent
   apply        write scoring results back to seen_jobs.json and print the
                ranked/vetoed/expired rows Step 5's report is built from
+  validate     check the store against framework/seen_store.schema.json - the
+               one schema both this tool and the engine validate against
 
 Selection and projection follow Step 1's existing rules exactly (status
 filter, tracker exclusion, focus filter, `--limit`/`--all`); the write-back
@@ -31,6 +33,7 @@ Usage:
   python3 tools/rank_state.py candidates [--all] [--focus TEXT] [--limit N]
   python3 tools/rank_state.py sweep [--write] [--exclude KEY,KEY]
   python3 tools/rank_state.py apply --results results.json [--dry-run]
+  python3 tools/rank_state.py validate
 
 Both subcommands print JSON on stdout. Exit 0 on success, 1 on a usage or
 state error, or on `apply` when any result could not be written.
@@ -45,6 +48,8 @@ import sys
 import tempfile
 from datetime import date, timedelta
 from pathlib import Path
+
+import seen_schema
 
 ROOT = Path(__file__).resolve().parent.parent
 STATE = ROOT / "workspace" / "seen_jobs.json"
@@ -89,6 +94,19 @@ SCORING_VERSION = _SCORING["scoringVersion"]
 
 DEFAULT_LIMIT = 10
 URGENT_DAYS = 7
+# The verdict vocabulary /rank persists. A value outside it is rejected rather
+# than written: the veto below compares against the literal "FAIL", so an
+# unvalidated spelling from an agent-authored results file ("fail", "maybe")
+# would either slip past the veto or be stored as a value no reader expects.
+LOCATION_VERDICTS = ("FAIL", "PASS", "FLAG")
+LANGUAGE_VERDICTS = ("FAIL", "PASS")
+GATE_VERDICTS = ("PASS", "FAIL", "FLAG")
+# Dimension status vocabulary, shared with applyos/packages/core/src/state.ts
+# and pinned by framework/seen_store.schema.json. `scored` means a score WITH a
+# quote from the posting; `unattributed` means the score counted but no quote
+# was supplied - the honest record, never a fabricated explanation.
+STATUS_SCORED = "scored"
+STATUS_UNATTRIBUTED = "unattributed"
 ISO = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _NORM_RE = re.compile(r"[^a-z0-9]")
 
@@ -120,8 +138,25 @@ def load_state(path: Path) -> tuple[dict, dict]:
     return doc, seen
 
 
-def save_state(path: Path, doc: dict) -> None:
-    """Atomic replace: a half-written seen_jobs.json loses the scrape history."""
+def save_state(path: Path, doc: dict, strict_keys=None) -> None:
+    """Validate, then atomically replace the store.
+
+    Validation runs on the way OUT: the schema (framework/seen_store.schema.json)
+    is the contract every reader was promised, and a document this tool emits
+    has to match it. `strict_keys` narrows the report to the entries this run
+    wrote, so legacy data elsewhere cannot block an unrelated save.
+
+    The replace is atomic because a half-written seen_jobs.json loses the
+    scrape history.
+    """
+    problems = seen_schema.validate_store(doc, only_keys=strict_keys)
+    if problems:
+        shown = "\n  ".join(problems[:5])
+        more = f"\n  (+{len(problems) - 5} more)" if len(problems) > 5 else ""
+        sys.exit(
+            f"refusing to write {path}: {len(problems)} value(s) break "
+            f"framework/seen_store.schema.json:\n  {shown}{more}"
+        )
     fd, tmp = tempfile.mkstemp(dir=str(path.parent), prefix=".seen_jobs.", suffix=".tmp")
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
@@ -297,7 +332,9 @@ def cmd_compact(args) -> int:
     if args.write and dropped:
         for item in dropped:
             seen.pop(item["key"], None)
-        save_state(args.state, doc)
+        # Nothing is rewritten, only removed, so no entry is in scope for the
+        # schema report; a legacy field elsewhere must not block a compaction.
+        save_state(args.state, doc, strict_keys=[])
         result["written"] = True
 
     print(json.dumps(result, indent=2, ensure_ascii=False))
@@ -336,7 +373,7 @@ def cmd_sweep(args) -> int:
     if args.write and expired:
         for row in expired:
             seen[row["key"]]["status"] = "expired"
-        save_state(args.state, doc)
+        save_state(args.state, doc, strict_keys=[row["key"] for row in expired])
 
     print(
         json.dumps(
@@ -352,6 +389,125 @@ def cmd_sweep(args) -> int:
         )
     )
     return 0
+
+
+def _evidence_map(value):
+    """The agent's per-dimension quotes, or a reported input error.
+
+    An unknown dimension name is an error, not a silent drop: a typo
+    ("techncial") would otherwise lose the one piece of evidence that makes the
+    score checkable.
+    """
+    if value is None:
+        return {}, None
+    if not isinstance(value, dict):
+        return None, "evidence must be an object of dimension -> quoted posting text"
+    out = {}
+    for name, quote in value.items():
+        if name not in _SCORING["dimensions"]:
+            return None, (
+                f"evidence[{name!r}] is not a scoring dimension "
+                f"({'|'.join(_SCORING['dimensions'])})"
+            )
+        if not isinstance(quote, str):
+            return None, f"evidence[{name!r}] must be a string quote (got {type(quote).__name__})"
+        if quote.strip():
+            out[name] = quote.strip()
+    return out, None
+
+
+def _gate_list(value):
+    """The gates the agent ran, validated before they are persisted."""
+    if value is None:
+        return [], None
+    if not isinstance(value, list):
+        return None, "gates must be an array of {gate, verdict, note}"
+    out = []
+    for index, gate in enumerate(value):
+        if not isinstance(gate, dict):
+            return None, f"gates[{index}] must be an object"
+        name = gate.get("gate")
+        if not isinstance(name, str) or not name.strip():
+            return None, f"gates[{index}].gate must be a non-empty string"
+        verdict = gate.get("verdict")
+        verdict = verdict.strip().upper() if isinstance(verdict, str) else ""
+        if verdict not in GATE_VERDICTS:
+            return None, (
+                f"gates[{index}].verdict must be one of {'|'.join(GATE_VERDICTS)} "
+                f"(got {gate.get('verdict')!r})"
+            )
+        note = gate.get("note") or ""
+        if not isinstance(note, str):
+            return None, f"gates[{index}].note must be a string"
+        out.append({"gate": name.strip(), "verdict": verdict, "note": note})
+    return out, None
+
+
+def _note_list(value):
+    if value is None:
+        return [], None
+    if not isinstance(value, list):
+        return None, "notes must be an array of strings"
+    out = []
+    for index, note in enumerate(value):
+        if not isinstance(note, str):
+            return None, f"notes[{index}] must be a string"
+        if note.strip():
+            out.append(note.strip())
+    return out, None
+
+
+def build_explanation(scores: dict, weights: dict, stage: str, result: dict):
+    """The persisted explanation for one scored entry.
+
+    Every field here is derived from values the run actually produced: the
+    dimension scores that were summed, the weights from framework/scoring.json,
+    and the quotes the agent returned. A dimension with no quote is recorded as
+    `unattributed` with `evidence: null` - the score is real, the explanation
+    for it is simply absent, and the reader is told which. Nothing is invented.
+
+    Returns (explanation, error).
+    """
+    evidence, problem = _evidence_map(result.get("evidence"))
+    if problem:
+        return None, problem
+    gates, problem = _gate_list(result.get("gates"))
+    if problem:
+        return None, problem
+    notes, problem = _note_list(result.get("notes"))
+    if problem:
+        return None, problem
+
+    dimensions = []
+    for name in _SCORING["dimensions"]:
+        score = scores.get(name)
+        weight = float(weights[name])
+        quote = evidence.get(name)
+        dimensions.append(
+            {
+                "name": name,
+                "weight": round(weight, 6),
+                "raw": round(float(score) / 100.0, 6),
+                # Σ contribution × 100 is exactly the overall score, so the
+                # stored number is reproducible from the stored rows.
+                "contribution": round(float(score) * weight / 100.0, 6),
+                "evidence": quote,
+                "status": STATUS_SCORED if quote else STATUS_UNATTRIBUTED,
+            }
+        )
+
+    explanation = {
+        "modelVersion": SCORING_VERSION,
+        "stage": stage,
+        "dimensions": dimensions,
+        "gates": gates,
+    }
+    if notes:
+        explanation["notes"] = notes
+    judgment_version = result.get("judgment_version")
+    if isinstance(judgment_version, str) and judgment_version.strip():
+        explanation["judgmentVersion"] = judgment_version.strip()
+    return explanation, None
 
 
 def overall_score(scores: dict, weights: dict | None = None) -> int:
@@ -372,6 +528,24 @@ def band(score: int) -> str:
     return "Poor Fit"
 
 
+def normalise_verdict(value, allowed: tuple[str, ...], field: str):
+    """Return (verdict, error) for a persisted PASS/FAIL/FLAG-style field.
+
+    None means "not supplied", which is not a correction: the caller keeps the
+    stored value. Anything supplied is upper-cased (so "fail" still vetoes) and
+    must be a member of `allowed`; an unknown value is an input error, never a
+    value written back for a later reader to misinterpret.
+    """
+    if value is None:
+        return None, None
+    if not isinstance(value, str):
+        return None, f"{field} must be a string (got {type(value).__name__})"
+    verdict = value.strip().upper()
+    if verdict not in allowed:
+        return None, f"{field} must be one of {'|'.join(allowed)} (got {value!r})"
+    return verdict, None
+
+
 def cmd_apply(args) -> int:
     doc, seen = load_state(args.state)
     today = args.today
@@ -385,6 +559,7 @@ def cmd_apply(args) -> int:
         sys.exit("results file must be a JSON array of scoring objects")
 
     rows, expired, errors = [], [], []
+    written_keys = []
     for index, result in enumerate(results):
         if not isinstance(result, dict):
             # results.json is authored by the agent, so a malformed entry is an
@@ -409,15 +584,40 @@ def cmd_apply(args) -> int:
 
         if result.get("status") == "expired":
             entry["status"] = "expired"
+            written_keys.append(key)
             expired.append(
                 {"key": key, "title": entry.get("title"), "company": entry.get("company"), "url": entry.get("url")}
             )
+            continue
+
+        location_verdict, verdict_error = normalise_verdict(
+            result.get("location_verdict"), LOCATION_VERDICTS, "location_verdict"
+        )
+        language_gate, gate_error = normalise_verdict(
+            result.get("language_gate"), LANGUAGE_VERDICTS, "language_gate"
+        )
+        problem = verdict_error or gate_error
+        if problem:
+            # Nothing is written for this entry: the score, status and veto
+            # fields are all part of one update, and half of it would be worse
+            # than none of it.
+            errors.append({"key": key, "error": problem})
             continue
 
         try:
             score = overall_score(scores, STAGE_WEIGHTS[args.stage])
         except ValueError as exc:
             errors.append({"key": key, "error": str(exc)})
+            continue
+
+        # The explanation is built BEFORE any field is touched, for the same
+        # reason the verdicts are validated first: a rejected result never
+        # half-writes an entry.
+        explanation, explanation_error = build_explanation(
+            scores, STAGE_WEIGHTS[args.stage], args.stage, result
+        )
+        if explanation_error:
+            errors.append({"key": key, "error": explanation_error})
             continue
 
         legacy = entry_location_verdict(entry)
@@ -445,15 +645,16 @@ def cmd_apply(args) -> int:
         entry["rank_score"] = score
         entry["rank_verdict"] = band(score)
         entry["rank_date"] = today.isoformat()
-        entry["location_verdict"] = result.get("location_verdict") or legacy or "PASS"
+        entry["location_verdict"] = location_verdict or legacy or "PASS"
+        entry["explanation"] = explanation
+        written_keys.append(key)
         # Absence is not a correction here either. This rule governs deadline,
         # strengths and gaps two lines down; defaulting a missing language_gate
         # to "PASS" used to flip a stored FAIL back to PASS *and* delete its
         # note, so a re-score that omitted the field silently cleared a real
         # language blocker (and disarmed the veto below). Only write it when the
         # result actually carries one.
-        language_gate = result.get("language_gate")
-        if isinstance(language_gate, str) and language_gate:
+        if language_gate:
             entry["language_gate"] = language_gate
             if language_gate == "PASS":
                 entry.pop("language_note", None)
@@ -494,7 +695,7 @@ def cmd_apply(args) -> int:
         )
 
     if not args.dry_run:
-        save_state(args.state, doc)
+        save_state(args.state, doc, strict_keys=written_keys)
 
     rows.sort(key=lambda r: (r["score"], r["urgent"]), reverse=True)
     veto = lambda r: r["location_verdict"] == "FAIL" or r["language_gate"] == "FAIL"
@@ -514,6 +715,19 @@ def cmd_apply(args) -> int:
         )
     )
     return 1 if errors else 0
+
+
+def cmd_validate(args) -> int:
+    """Read-only check against the one schema both runtimes validate with."""
+    try:
+        doc = json.loads(args.state.read_text(encoding="utf-8"))
+    except OSError as exc:
+        sys.exit(f"cannot read {args.state}: {exc}")
+    except json.JSONDecodeError as exc:
+        sys.exit(f"{args.state} is not valid JSON: {exc}")
+    problems = seen_schema.validate(doc)
+    print(json.dumps({"valid": not problems, "violations": problems}, indent=2, ensure_ascii=False))
+    return 1 if problems else 0
 
 
 def main() -> int:
@@ -561,6 +775,13 @@ def main() -> int:
     )
     app.add_argument("--dry-run", action="store_true")
     app.set_defaults(func=cmd_apply)
+
+    val = sub.add_parser(
+        "validate",
+        parents=[common],
+        help="check the store against framework/seen_store.schema.json",
+    )
+    val.set_defaults(func=cmd_validate)
 
     args = ap.parse_args()
     return args.func(args)

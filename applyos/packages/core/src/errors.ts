@@ -46,6 +46,7 @@ const ENGINE_CODES: ErrorCodeSpec[] = [
   { code: "unknown-command", layer: "engine", meaning: "The command is not one this CLI knows.", retryable: false },
   { code: "bad-stage", layer: "engine", meaning: "--stage is not a known candidate stage.", retryable: false },
   { code: "bad-type", layer: "engine", meaning: "--type is not jobs, internships, or all.", retryable: false },
+  { code: "bad-number", layer: "engine", meaning: "A numeric flag holds a value that is not a finite number.", retryable: false },
   { code: "batch-file", layer: "engine", meaning: "The batch file is missing, unreadable, or has an entry with no ref.", retryable: false },
   { code: "profile-not-found", layer: "engine", meaning: "The --profile path does not exist.", retryable: false },
   { code: "profile-invalid", layer: "engine", meaning: "The profile is not valid JSON, or does not have the required shape.", retryable: false },

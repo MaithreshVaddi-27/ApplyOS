@@ -1,129 +1,231 @@
 // Origin: clean-room 2026-10-07, derived from polite-crawl practice. Author: OpenCode agent.
+//
+// One request policy for every outbound call, in three parts:
+//
+//   per-attempt timeout  - a stalled socket cannot hold a run open;
+//   TOTAL deadline       - three 20s attempts plus backoff is a minute of a run
+//                          spent on one host, so a retry that cannot finish
+//                          inside the budget is never started;
+//   bounded retries      - exponential backoff with jitter, Retry-After
+//                          honoured, and a permanent 4xx never retried.
+//
+// Before this, each attempt got the full timeout and the retry was immediate,
+// so a dead host cost retries × timeout with no ceiling and a rate-limited one
+// was retried immediately - the pattern that earns a block.
 export const DEFAULT_TIMEOUT_MS = 20_000;
 export const DEFAULT_PACING_MS = 300;
+/** Delay before the second attempt; doubles per attempt, capped. */
+export const DEFAULT_BACKOFF_MS = 250;
+export const DEFAULT_MAX_BACKOFF_MS = 5_000;
+/** ±fraction of each delay. 0.5 spreads concurrent callers over half the window. */
+export const DEFAULT_JITTER = 0.5;
+/** A retry loop never runs more times than this, whatever the caller asks for. */
+export const MAX_RETRIES = 5;
+/** A server may ask for minutes; the deadline still wins. */
+const MAX_RETRY_AFTER_MS = 120_000;
 
 /** Canonical User-Agent for all outbound traffic (personal-use identification). */
 export const UA = "applyos/0.1 (personal use)";
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-/** GET/POST JSON with a timeout and exactly one retry. Errors are data, never throws for HTTP status. */
-export async function fetchJson(
-  url: string,
-  opts: {
-    timeoutMs?: number;
-    init?: RequestInit;
-    retries?: number;
-  } = {},
-): Promise<{ json: unknown; attempts: number }> {
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const retries = opts.retries ?? 1;
-  let attempts = 0;
-  let lastError = "unknown fetch error";
-  for (let i = 0; i <= retries; i++) {
-    attempts++;
-    const attemptStart = Date.now();
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-    try {
-      const res = await fetch(url, { ...opts.init, signal: ctrl.signal });
-      if (!res.ok) {
-        clearTimeout(timer);
-        lastError = `HTTP ${res.status} for ${url}`;
-        continue;
-      }
-      // Body parse races the remaining budget: some runtimes do not abort an
-      // in-flight body read, so the signal alone cannot bound a stalled
-      // transfer — the explicit race can.
-      const budget = Math.max(1, timeoutMs - (Date.now() - attemptStart));
-      let bodyTimer: ReturnType<typeof setTimeout> | undefined;
-      const bodyTimeout = new Promise<never>((_, reject) => {
-        bodyTimer = setTimeout(() => {
-          try {
-            void res.body?.cancel()?.catch(() => {});
-          } catch {
-            /* ignore cleanup failures */
-          }
-          reject(new Error(`body timeout for ${url}`));
-        }, budget);
-      });
-      try {
-        const json = (await Promise.race([res.json(), bodyTimeout])) as unknown;
-        clearTimeout(bodyTimer);
-        clearTimeout(timer);
-        return { json, attempts };
-      } catch (e) {
-        clearTimeout(bodyTimer);
-        clearTimeout(timer);
-        lastError = e instanceof Error ? e.message : String(e);
-      }
-    } catch (e) {
-      clearTimeout(timer);
-      lastError = e instanceof Error ? e.message : String(e);
-    }
-  }
-  throw new Error(lastError);
+/** Everything that shapes one request's retry policy. All injectable for tests. */
+export interface FetchOptions {
+  /** Per-attempt timeout. */
+  timeoutMs?: number;
+  /** Total budget for all attempts plus backoff. Defaults to timeoutMs × (retries + 1). */
+  deadlineMs?: number;
+  retries?: number;
+  backoffMs?: number;
+  maxBackoffMs?: number;
+  jitter?: number;
+  init?: RequestInit;
+  /** Injected so tests never touch the network. */
+  fetchImpl?: typeof fetch;
+  now?: () => number;
+  sleep?: (ms: number) => Promise<void>;
+  /** 0..1 source for the jitter; 0.5 means "no jitter" in tests. */
+  random?: () => number;
 }
 
-/** GET text (RSS/HTML) with a timeout and exactly one retry. Throws when every attempt fails. */
-export async function fetchText(
+interface Policy {
+  timeoutMs: number;
+  deadlineMs: number;
+  retries: number;
+  backoffMs: number;
+  maxBackoffMs: number;
+  jitter: number;
+}
+
+function policyFor(o: FetchOptions): Policy {
+  const timeoutMs = Math.max(1, o.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const retries = Math.min(MAX_RETRIES, Math.max(0, Math.floor(o.retries ?? 1)));
+  const jitter = Math.min(1, Math.max(0, o.jitter ?? DEFAULT_JITTER));
+  return {
+    timeoutMs,
+    // A caller that only names a per-attempt timeout keeps the old total
+    // ceiling (one full budget per attempt) instead of gaining a longer one.
+    deadlineMs: Math.max(1, o.deadlineMs ?? timeoutMs * (retries + 1)),
+    retries,
+    backoffMs: Math.max(0, o.backoffMs ?? DEFAULT_BACKOFF_MS),
+    maxBackoffMs: Math.max(0, o.maxBackoffMs ?? DEFAULT_MAX_BACKOFF_MS),
+    jitter,
+  };
+}
+
+/**
+ * Is this status worth another attempt?
+ *
+ * A 4xx says the request itself is wrong: the same URL will answer the same way,
+ * so the retry only doubles the traffic a site sees for a 404 or a 403 and
+ * delays the failure the caller needs. 408/425/429 and 5xx are the statuses that
+ * describe a temporary condition.
+ */
+function isRetryableStatus(status: number): boolean {
+  return status === 408 || status === 425 || status === 429 || status >= 500;
+}
+
+/**
+ * How long the server asked us to wait, in ms. `Retry-After` is either a
+ * number of seconds or an HTTP date (RFC 9110 §10.2.3); anything else is
+ * ignored rather than guessed at.
+ */
+function retryAfterMs(res: Response, now: number): number | null {
+  const raw = res.headers?.get?.("retry-after");
+  if (!raw) return null;
+  const trimmed = raw.trim();
+  if (/^\d+$/.test(trimmed)) return Math.min(Number(trimmed) * 1000, MAX_RETRY_AFTER_MS);
+  const at = Date.parse(trimmed);
+  if (Number.isNaN(at)) return null;
+  return Math.min(Math.max(0, at - now), MAX_RETRY_AFTER_MS);
+}
+
+/** Exponential backoff with ±jitter. `random()` returning 0.5 yields the base. */
+function backoffFor(attempt: number, p: Policy, random: () => number): number {
+  const base = Math.min(p.maxBackoffMs, p.backoffMs * 2 ** attempt);
+  if (base <= 0) return 0;
+  const spread = base * p.jitter;
+  return Math.max(0, Math.round(base - spread + random() * spread * 2));
+}
+
+/** One error wording for both fetchers: always names the URL exactly once. */
+function frame(error: unknown, url: string): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes(url) ? message : `${message} for ${url}`;
+}
+
+/** Parse the body inside whatever is left of the attempt's budget. */
+async function readWithBudget<T>(
+  res: Response,
+  parse: (res: Response) => Promise<T>,
+  budgetMs: number,
   url: string,
-  opts: {
-    timeoutMs?: number;
-    init?: RequestInit;
-    retries?: number;
-  } = {},
-): Promise<{ text: string; attempts: number }> {
-  const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
-  const retries = opts.retries ?? 1;
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  // Some runtimes do not abort an in-flight body read when the request signal
+  // fires, so the signal alone cannot bound a stalled transfer - the race can.
+  const guard = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      try {
+        void res.body?.cancel()?.catch(() => {});
+      } catch {
+        /* cleanup only */
+      }
+      reject(new Error(`body timeout for ${url}`));
+    }, budgetMs);
+  });
+  try {
+    return await Promise.race([parse(res), guard]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+/** The one retry loop. `parse` reads the body of a successful response. */
+async function request<T>(
+  url: string,
+  opts: FetchOptions,
+  parse: (res: Response) => Promise<T>,
+): Promise<{ value: T; attempts: number }> {
+  const p = policyFor(opts);
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const now = opts.now ?? Date.now;
+  const wait = opts.sleep ?? sleep;
+  const random = opts.random ?? Math.random;
+  const startedAt = now();
   let attempts = 0;
   let lastError = "unknown fetch error";
-  for (let i = 0; i <= retries; i++) {
-    attempts++;
-    const attemptStart = Date.now();
+
+  for (let attempt = 0; attempt <= p.retries; attempt++) {
+    const remaining = p.deadlineMs - (now() - startedAt);
+    if (remaining <= 0) {
+      lastError = `deadline of ${p.deadlineMs}ms exceeded${attempt ? ` after ${attempt} attempt(s)` : ""} for ${url}`;
+      break;
+    }
+    const attemptBudget = Math.min(p.timeoutMs, remaining);
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    const timer = setTimeout(() => ctrl.abort(), attemptBudget);
+    attempts++;
     try {
-      const res = await fetch(url, {
+      const res = await fetchImpl(url, {
         ...opts.init,
+        // The canonical UA identifies personal-use traffic on every outbound
+        // request. fetchText set it; the JSON path once did not, so portal API
+        // calls went out as the runtime's default client instead.
         headers: { "User-Agent": UA, ...opts.init?.headers },
         signal: ctrl.signal,
       });
       if (!res.ok) {
         clearTimeout(timer);
         lastError = `HTTP ${res.status} for ${url}`;
+        if (!isRetryableStatus(res.status) || attempt === p.retries) break;
+        const asked = retryAfterMs(res, now());
+        const left = p.deadlineMs - (now() - startedAt);
+        if (asked !== null && asked >= left) {
+          // Sleeping past the deadline would turn the retry into a stall; the
+          // caller gets the status and the request it should slow down for.
+          lastError =
+            `HTTP ${res.status} for ${url} (Retry-After ${Math.ceil(asked / 1000)}s ` +
+            `exceeds the remaining deadline)`;
+          break;
+        }
+        await wait(asked ?? Math.min(backoffFor(attempt, p, random), Math.max(0, left)));
         continue;
       }
-      // Body parse races the remaining budget (see fetchJson).
-      const budget = Math.max(1, timeoutMs - (Date.now() - attemptStart));
-      let bodyTimer: ReturnType<typeof setTimeout> | undefined;
-      const bodyTimeout = new Promise<never>((_, reject) => {
-        bodyTimer = setTimeout(() => {
-          try {
-            void res.body?.cancel()?.catch(() => {});
-          } catch {
-            /* ignore cleanup failures */
-          }
-          reject(new Error(`body timeout for ${url}`));
-        }, budget);
-      });
-      try {
-        const text = await Promise.race([res.text(), bodyTimeout]);
-        clearTimeout(bodyTimer);
-        clearTimeout(timer);
-        return { text, attempts };
-      } catch (e) {
-        clearTimeout(bodyTimer);
-        clearTimeout(timer);
-        lastError = e instanceof Error ? `${e.message} for ${url}` : `${String(e)} for ${url}`;
-      }
+      const bodyBudget = Math.max(1, Math.min(p.timeoutMs, p.deadlineMs - (now() - startedAt)));
+      const value = await readWithBudget(res, parse, bodyBudget, url);
+      clearTimeout(timer);
+      return { value, attempts };
     } catch (e) {
       clearTimeout(timer);
-      lastError = e instanceof Error ? `${e.message} for ${url}` : `${String(e)} for ${url}`;
+      lastError = frame(e, url);
+      if (attempt === p.retries) break;
+      const left = p.deadlineMs - (now() - startedAt);
+      if (left <= 0) {
+        lastError = `deadline of ${p.deadlineMs}ms exceeded after ${attempts} attempt(s) for ${url}`;
+        break;
+      }
+      await wait(Math.min(backoffFor(attempt, p, random), left));
     }
   }
   throw new Error(lastError);
 }
+
+/** GET/POST JSON with a bounded retry policy. Errors are data, never throws for HTTP status. */
+export async function fetchJson(
+  url: string,
+  opts: FetchOptions = {},
+): Promise<{ json: unknown; attempts: number }> {
+  const { value, attempts } = await request(url, opts, (res) => res.json());
+  return { json: value as unknown, attempts };
+}
+
+/** GET text (RSS/HTML) with the same policy. Throws when every attempt fails. */
+export async function fetchText(url: string, opts: FetchOptions = {}): Promise<{ text: string; attempts: number }> {
+  const { value, attempts } = await request(url, opts, (res) => res.text());
+  return { text: value, attempts };
+}
+
 /** Enforce ≥ `pacingMs` between successive host calls. Returns actual waited ms. */
 export async function pace(lastCallAt: number, pacingMs: number = DEFAULT_PACING_MS): Promise<number> {
   const wait = Math.max(0, pacingMs - (Date.now() - lastCallAt));
@@ -161,3 +263,8 @@ export function isStale(postedDate: string | null, maxAgeDays: number, now = new
   if (age === null) return flagUndated;
   return age > maxAgeDays;
 }
+
+/** Test hook: the retry delay for a given attempt, so the schedule is checkable. */
+export const __backoffFor = backoffFor;
+/** Test hook: whether a status is retried at all. */
+export const __isRetryableStatus = isRetryableStatus;

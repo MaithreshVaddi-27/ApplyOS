@@ -4,8 +4,7 @@
 // built through the shared tracker reader. Read-only and offline. Any consumer
 // can read it; the TUI happens to be a Bun package today and need not stay one.
 import { existsSync } from "node:fs";
-import { loadTrackerFile } from "./tracker.js";
-import { normalizeStatus } from "./tracker.js";
+import { loadTrackerFile, normalizeStatus, splitCsvLine } from "./tracker.js";
 
 export interface Snapshot {
   schemaVersion: 1;
@@ -29,7 +28,9 @@ export function buildSnapshot(trackerPath = "workspace/job_search_tracker.csv"):
     generatedAt: null,
     tracker: {
       version: doc.version,
-      columns: doc.header.split(",").map((c) => c.trim()),
+      // The same CSV-aware split the reader uses: a quoted header field must
+      // not be torn in two by a second, naive parser.
+      columns: splitCsvLine(doc.header).map((c) => c.trim()),
       statuses: [...new Set(doc.rows.map((r) => normalizeStatus(r.status)))].sort(),
       rows: doc.rows.map((r) => ({ ...r.fields, status: normalizeStatus(r.status) })),
     },

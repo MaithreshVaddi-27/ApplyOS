@@ -59,6 +59,21 @@ export interface BatchOutcome {
 }
 
 /**
+ * Map an apply failure's message to a registered error code.
+ *
+ * The profile reader prefixes its errors deliberately; a caller that flattened
+ * every failure into `apply-failed` would hide the one distinction an agent can
+ * act on (fix the path vs. fix the file vs. retry the fetch).
+ */
+export function applyErrorCode(message: string): string {
+  return /^profile not found/.test(message)
+    ? "profile-not-found"
+    : /^profile invalid/.test(message)
+      ? "profile-invalid"
+      : "apply-failed";
+}
+
+/**
  * Batch packs for S17: one pack per entry, sequential in file order.
  * Sequential (never Promise.all): board-URL entries fetch live ATS pages,
  * and fan-out against employer boards would break the politeness budget.
@@ -103,12 +118,7 @@ export async function runApplyBatch(o: BatchSharedOptions & { entries: BatchEntr
       items.push({ ref: entry.ref, ok: true, pack, gated, elapsedMs: Date.now() - itemStarted });
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      const code = /^profile not found/.test(message)
-        ? "profile-not-found"
-        : /^profile invalid/.test(message)
-          ? "profile-invalid"
-          : "apply-failed";
-      items.push({ ref: entry.ref, ok: false, error: message, code, elapsedMs: Date.now() - itemStarted });
+      items.push({ ref: entry.ref, ok: false, error: message, code: applyErrorCode(message), elapsedMs: Date.now() - itemStarted });
     }
   }
   return {

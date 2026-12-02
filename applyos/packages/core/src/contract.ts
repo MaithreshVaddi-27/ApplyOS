@@ -100,7 +100,7 @@ export const SEEN_ENTRY: ShapeSpec = {
     { name: "url", type: "string", required: false, note: "" },
     { name: "portal", type: "string", required: false, note: "" },
     { name: "posted_date", type: "string | null", required: false, note: "ISO YYYY-MM-DD, or null. snake_case here, unlike the provider result's `date`." },
-    { name: "status", type: "string", required: false, note: "scored | ranked | skipped | expired | seen" },
+    { name: "status", type: "string", required: false, note: "new | ranked | skipped | expired. /scrape writes new; /rank stores ranked or expired. `scored` is the scoring agent's input status and is never stored." },
     { name: "scores", type: "object", required: false, note: "The four spec dimensions: technical, experience, behavioral, career." },
     { name: "rank_score", type: "number", required: false, note: "The overall score." },
     { name: "rank_verdict", type: "string", required: false, note: "Strong Fit | Good Fit | Moderate Fit | Weak Fit | Poor Fit" },
@@ -112,6 +112,36 @@ export const SEEN_ENTRY: ShapeSpec = {
     { name: "deadline", type: "string | null", required: false, note: "ISO date. Absence is never a correction." },
     { name: "strengths", type: "string[]", required: false, note: "At most three, stored verbatim." },
     { name: "gaps", type: "string[]", required: false, note: "At most three, stored verbatim." },
+    {
+      name: "explanation",
+      type: "object",
+      required: false,
+      note:
+        "Per-dimension scores with quoted evidence, the gates that ran, and the model version. " +
+        "Written by tools/rank_state.py on every ranked entry. Shape: framework/seen_store.schema.json.",
+    },
+  ],
+};
+
+/**
+ * The explanation attached to a ranked entry, field by field.
+ *
+ * It is a separate shape because it is the part a reader uses to check a
+ * score: Σ (weight × raw) × 100 is the stored `rank_score`, and every
+ * dimension either quotes the posting or says plainly that it has no quote.
+ */
+export const SEEN_EXPLANATION: ShapeSpec = {
+  name: "seenExplanation",
+  where: "workspace/seen_jobs.json, under `seen.<key>.explanation`",
+  fields: [
+    { name: "modelVersion", type: "string", required: true, note: "framework/scoring.json's scoringVersion. A score without it is not interpretable." },
+    { name: "stage", type: "string", required: false, note: "The stage row whose weights produced the score." },
+    { name: "judgmentVersion", type: "string", required: false, note: "The rubric version the agent used, when one was supplied." },
+    { name: "dimensions", type: "object[]", required: true, note: "One row per scored dimension: name, weight, raw (0..1), contribution, evidence, status." },
+    { name: "dimensions[].evidence", type: "string | null", required: true, note: "A quote from the posting, or null. Never an invented explanation." },
+    { name: "dimensions[].status", type: "scored | unattributed | not evaluated", required: true, note: "unattributed = a score with no quote; not evaluated = no score, weight removed from the sum." },
+    { name: "gates", type: "object[]", required: true, note: "gate, verdict (PASS|FAIL|FLAG) and the quoted note. A FAIL here is the rejection reason." },
+    { name: "notes", type: "string[]", required: false, note: "Advisories that inform but never veto, e.g. posting age." },
   ],
 };
 
@@ -167,6 +197,15 @@ export function contractDocument(): Record<string, unknown> {
       jobPosting: ENGINE_ROW,
       sourceNote: SOURCE_NOTE,
       seenEntry: SEEN_ENTRY,
+      seenExplanation: SEEN_EXPLANATION,
+    },
+    seenStoreSchema: {
+      file: "framework/seen_store.schema.json",
+      validatedBy: ["applyos/packages/core/src/schema.ts", "tools/seen_schema.py"],
+      command: "python3 tools/rank_state.py validate",
+      note:
+        "One schema, read by both runtimes. Unknown fields are allowed and ignored: " +
+        "the store is additive, hand-editable and merge-prone.",
     },
     tracker: {
       file: "workspace/job_search_tracker.csv",

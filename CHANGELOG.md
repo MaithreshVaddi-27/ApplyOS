@@ -87,6 +87,37 @@ methodology files tell you which of your customized files a release touched.
   non-goals with file/measure evidence. `docs/RELEASING.md` documents the manual vetting, versioning,
   tag and rollback procedure; `docs/research/ecosystem-map.md` lists each dependency's fallback.
   The README-assets test now asserts the worked example and these docs exist.
+- **`framework/seen_store.schema.json` — one schema for the seen-store, read by both runtimes.**
+  `workspace/seen_jobs.json` now has a declared shape (`entry`, `explanation`, per-dimension and
+  gate types, closed verdicts and statuses). The engine validates it from
+  `packages/core/src/schema.ts` and the Python tooling from `tools/seen_schema.py`;
+  `tests/fixtures/seen_store_cases.json` pins both to the same verdicts and the same violation
+  paths. Unknown fields stay allowed and ignored, so the store stays additive, hand-editable and
+  merge-prone.
+- **Per-dimension explanations are persisted, not dropped.** Every scored entry now carries its
+  `explanation`: dimension scores with quoted evidence (or an explicit `unattributed` marker when
+  no quote was supplied), the gates that ran with their verdicts and notes, the model version,
+  and the reject reasons. The /rank contract has always promised a score explanation for every
+  dimension; the engine built one in memory and the writer dropped it. The TUI's `detail` view
+  now shows the stored evidence instead of inventing one, and strips control characters and ANSI
+  escapes before a row reaches the terminal.
+- **Bounded retries, a total deadline, backoff, jitter and `Retry-After` in the shared fetch.**
+  Each outbound request has a per-attempt timeout *and* a total deadline (capped at `MAX_RETRIES`
+  attempts), so a dead host cannot hold a run; exponential backoff with jitter spreads concurrent
+  callers; `Retry-After` is honoured (both seconds and HTTP-date); and a permanent 4xx is never
+  retried.
+- **Robots policy lifecycle and sitemap discovery.** A parsed `robots.txt` is cached per origin
+  for `DEFAULT_ROBOTS_TTL_MS` (one hour) and refetched after expiry; an expired policy that cannot
+  be read is a refusal, never the stale copy. `discoverSitemaps` returns the declared sitemap URLs
+  and resolves relative ones against the origin, but a sitemap is discovery only — the postings it
+  lists are still subject to `robotsAllows` one by one.
+- **Dependency hygiene is a CI gate.** `tools/check_dependencies.py` fails when a workspace
+  package declares an `@applyos/*` workspace dependency it never imports, or imports one it never
+  declares, in both directions. The dead `@applyos/matching` link the TUI package still declared
+  is gone from the manifest and the lockfile.
+- **`tools/rank_state.py validate` — a read-only contract check.** Reads the store against the
+  canonical schema and reports each violation, so an agent can check the store before trusting a
+  write.
 
 ### Changed
 
@@ -118,8 +149,10 @@ methodology files tell you which of your customized files a release touched.
   shared contract, `spec_parity.py` makes the divergence machine-visible, and `engine:` gates
   the switch.
 - **`tools/rank_state.py` stays.** It is the spec's own state engine, and the parity harness
-  proved it matches the spec exactly, value for value. The engine — not the tooling — is the
-  outlier on scoring, and that is Phase 5's work.
+  proved it matches the spec exactly, value for value. Step 4 now persists the explanation the
+  ranker produced in memory, so the TUI and every re-read can show actual evidence; the write
+  boundary validates the store against `framework/seen_store.schema.json` before it replaces a
+  byte. The engine — not the tooling — is the outlier on scoring, and that is Phase 5's work.
 - **The engine's type pins now match its runtime pin.** `@types/bun` and `bun-types` move from
   1.4.2 to 1.4.3 across all six engine packages, matching `applyos/.bun-version`.
 - **`remoteok` is implemented once.** The board's parsing, fetching, filtering, URL building,
@@ -310,6 +343,75 @@ methodology files tell you which of your customized files a release touched.
 
 ### Fixed
 
+- **The robots gate now implements RFC 9309 instead of a prefix test.** It read only `Disallow`
+  rules from the last `User-agent` line, matched them with `startsWith`, and ignored the query
+  string. So `Allow:` was ignored (a site publishing `Disallow: /` plus `Allow: /jobs/` lost the
+  shortlist it had permitted), `*` and `$` patterns never matched (`Disallow: /search*` did not
+  cover `/search?q=x`), and a `*` listed before `Googlebot` was dropped entirely. The gate now
+  merges groups per RFC 9309, honours `Allow`, supports wildcards and a trailing `$`, matches the
+  path **and** query, and percent-decodes both sides. Its policy is the one
+  `tools/robots_check.py` already applied, and `tests/fixtures/robots_cases.json` now pins both
+  implementations to the same answers (`tests/test_robots_parity.py`,
+  `applyos/packages/core/tests/robots-parity.test.ts`). Only a trailing `$` anchors in either
+  parser now: the Python one compiled every `$` to an anchor, so `Disallow: /a$b` could not match
+  anything.
+- **An unreachable robots.txt is no longer permission.** A timeout, a 5xx, a 403 or a 200 serving
+  an HTML error page all cached "no rules", which read as "fetch everything" for the rest of the
+  run. RFC 9309 §2.3.1.4 says an unreadable policy means complete disallow, and that is what the
+  gate returns now — uncached, so a later run retries the policy file. A 404 still means no
+  published policy and stays cached. Sources skipped this way are reported as `robots
+  unconfirmed`, distinct from a site's own `robots disallow`.
+- **Every outbound JSON request identifies itself.** `fetchJson` now sends the canonical
+  `applyos/0.1 (personal use)` User-Agent, as `fetchText` and the provider SDK already did. The
+  Arbeitnow portal's API requests previously went out under the runtime's default client.
+- **Tracker writes are atomic, durable and preserve the file's line endings.** The tracker is the
+  candidate's application history, and it was written in place: a crash mid-write could truncate
+  it. Both it and the seen store now go through one shared writer
+  (`applyos/packages/core/src/atomic.ts`): temp file beside the target, `fsync`, then rename, so a
+  reader sees the old file or the new one and never a partial one. A CRLF tracker keeps CRLF
+  instead of being rewritten line by line.
+- **The unsafe writer fallback is gone.** When the rename was refused — the Windows case, usually a
+  virus scanner or indexer holding the file — both writers fell back to truncating the target in
+  place, which reopened the exact window the atomic write closes. The shared writer retries the
+  rename briefly, then fails loudly with the original file untouched and no temp file left behind.
+- **A typo in a numeric gate floor fails loudly.** `--grad-year`, `--stipend-floor` and
+  `--ctc-floor` were coerced with `Number(...)`, so `--stipend-floor thirty` became `NaN` and
+  silently disabled the gate it was meant to configure. They now fail with the registered
+  `bad-number` code.
+- **`/rank` validates persisted verdicts before the veto reads them.** An agent-authored
+  `language_gate: "fail"` slipped past the equality check on `"FAIL"`; verdicts are now
+  normalised to upper case, an unknown value is an error row, and nothing is written for that
+  entry, so a recorded blocker cannot be silently disarmed or stored misspelled.
+- **The contract's seen-entry status vocabulary matches what is written.** It advertised
+  `seen` and `scored`; `/scrape` writes `new` and `/rank` stores `ranked`/`expired`, while
+  `scored` is only the scoring agent's input status.
+- **`applyos-tui shortlist`/`detail` actually show the ranking.** The views only rendered what a
+  caller-injected scorer produced, and the bundled binary never injected one, so the shipped
+  command could not show a shortlist at all. They now read `/rank`'s own output
+  (`workspace/seen_jobs.json`): entries with status `ranked` and a numeric `rank_score`, ordered by
+  score, addressed by URL for `detail`. A workspace with nothing ranked says so and points at
+  `applyos rank` instead of rendering `0 of 0` as if nothing matched, and an unreadable store is
+  reported rather than shown as an empty shortlist. `pipeline` still reads only the tracker.
+- **The TUI's empty state was in the wrong view.** A missing tracker returned "No tracker found"
+  for *every* view, hiding a ranked shortlist behind a CSV the shortlist does not read. That
+  hint is now scoped to `pipeline`.
+- **`applyos-tui` no longer runs its CLI on import.** The entry point parsed `argv` at module
+  scope, so importing the exported `runTui()` printed a view and could `exit(1)` in the importer's
+  process; it is now behind `import.meta.main`.
+- **A 4xx is no longer retried.** `fetchJson`/`fetchText` retried every failed status once, so a
+  404 or 403 doubled the traffic a site saw for an answer that cannot change. Only 408, 425, 429
+  and 5xx are retried now, and both fetchers frame a failure the same way, naming the URL once.
+- **The seen store is validated by key in TypeScript too.** `tools/rank_state.py` refused a store
+  whose `seen` values were not objects, with the offending key; the TypeScript reader accepted
+  them and failed later, three frames into whichever consumer touched the value first. Both
+  readers now report the same problem the same way.
+- **The persisted verdict vocabulary has one definition.** `PASS`/`FAIL`/`FLAG` for
+  `location_verdict` and `PASS`/`FAIL` for `language_gate` live in `rank_state.py` and now also as
+  `LOCATION_VERDICTS`/`LANGUAGE_VERDICTS` in `state.ts`; `tests/test_verdict_vocabulary.py`
+  compares the two, and the contract's copy, so adding a word in one place fails CI.
+- **The single-apply path keeps its registered error codes.** A missing or invalid profile was
+  flattened to `apply-failed`; `profile-not-found` and `profile-invalid` are emitted now,
+  matching `--batch`.
 - **Engine help text now states the real gate count.** `applyos --help` and the `apply` options
   comment said seven gates; the ranker runs the canonical nine in `framework/scoring.json`.
 - **Scrapes can no longer hang on a fan-out (P-M12).** The SDK's `providerFetch` enforces a total

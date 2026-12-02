@@ -21,11 +21,61 @@
 //     legacy-location normalisation: an early store kept a verdict in the
 //     `location` field, which then read as a place.
 
-import { existsSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { writeFileAtomic } from "./atomic.js";
+import { validateSeenStore } from "./schema.js";
 
 /** The version this module reads and writes. */
 export const SEEN_STORE_VERSION = 1;
+
+/**
+ * One dimension of a stored explanation.
+ *
+ * `status` distinguishes the three honest cases:
+ *   scored        - a score and a quote from the posting
+ *   unattributed  - a score with no quote; it counted, and nothing is invented
+ *   not evaluated - no score at all; its weight was removed from the sum
+ * The TypeScript matcher emits the first and third; tools/rank_state.py emits
+ * the first and second (its agent supplies every dimension score).
+ */
+export interface SeenDimension {
+  name: string;
+  /** Effective weight; the weights of unevaluated dimensions are removed. */
+  weight: number;
+  /** 0..1. Zero for an unevaluated dimension. */
+  raw: number;
+  /** weight × raw. Σ contribution × 100 is the stored score. */
+  contribution: number;
+  /** A quote from the posting, or null when none was supplied. */
+  evidence: string | null;
+  status: "scored" | "unattributed" | "not evaluated";
+}
+
+/** One gate the run applied, with the verdict and its quoted note. */
+export interface SeenGate {
+  gate: string;
+  verdict: "PASS" | "FAIL" | "FLAG";
+  note?: string;
+}
+
+/**
+ * The explanation persisted with a score.
+ *
+ * The spec's /rank contract has always said "every score carries a
+ * ScoreExplanation"; before this the engine produced one in memory and the
+ * writer dropped it, so the TUI could not show why a job ranked where it did.
+ */
+export interface SeenExplanation {
+  /** framework/scoring.json's version, so a stored score stays interpretable. */
+  modelVersion: string;
+  /** The stage row whose weights produced the score. */
+  stage?: string;
+  judgmentVersion?: string;
+  dimensions: SeenDimension[];
+  gates: SeenGate[];
+  /** Advisories that inform but never veto (for example posting age). */
+  notes?: string[];
+}
 
 /** One posting's stored state. */
 export interface SeenEntry {
@@ -37,7 +87,7 @@ export interface SeenEntry {
   portal?: string;
   /** ISO date. snake_case here, unlike the provider result's `date`. */
   posted_date?: string | null;
-  /** seen | scored | ranked | skipped | expired */
+  /** new | ranked | skipped | expired (`scored` is the scoring agent's input, never stored) */
   status?: string;
   scores?: Record<string, number>;
   rank_score?: number;
@@ -50,6 +100,8 @@ export interface SeenEntry {
   deadline?: string | null;
   strengths?: string[];
   gaps?: string[];
+  /** Per-dimension scores, quoted evidence and gate verdicts. */
+  explanation?: SeenExplanation;
   [key: string]: unknown;
 }
 
@@ -60,7 +112,17 @@ export interface SeenStore {
   seen: Record<string, SeenEntry>;
 }
 
-const VERDICTS = new Set(["PASS", "FAIL", "FLAG"]);
+/**
+ * The verdict vocabularies the spec and tools/rank_state.py persist.
+ *
+ * They are exported so the Python writer's tuples and this module's constants
+ * can be compared by a test (tests/test_verdict_vocabulary.py) instead of
+ * drifting as two copies of the same four words.
+ */
+export const LOCATION_VERDICTS = ["PASS", "FAIL", "FLAG"] as const;
+export const LANGUAGE_VERDICTS = ["PASS", "FAIL"] as const;
+
+const VERDICTS: ReadonlySet<string> = new Set(LOCATION_VERDICTS);
 
 /**
  * The legacy-location migration.
@@ -94,8 +156,25 @@ export function migrate(store: SeenStore, toVersion: number = SEEN_STORE_VERSION
         "A newer ApplyOS wrote it - update before reading.",
     );
   }
+  // The store is hand-editable and merge-prone, so a non-object value is
+  // reported by key rather than crashing three frames into a consumer. This
+  // mirrors tools/rank_state.py's check: the two readers agree on what a valid
+  // entry is, so a store one accepts is not rejected by the other.
+  const raw = store.seen ?? {};
+  const malformed = Object.entries(raw)
+    .filter(([, entry]) => !entry || typeof entry !== "object" || Array.isArray(entry))
+    .map(([key]) => key);
+  if (malformed.length) {
+    const shown = malformed.slice(0, 5).map((k) => JSON.stringify(k)).join(", ");
+    const more = malformed.length > 5 ? ` (+${malformed.length - 5} more)` : "";
+    throw new Error(
+      `the seen store has ${malformed.length} entr${malformed.length === 1 ? "y" : "ies"} that ` +
+        `${malformed.length === 1 ? "is" : "are"} not an object: ${shown}${more}. ` +
+        `Each key must map to a job-entry object.`,
+    );
+  }
   const seen: Record<string, SeenEntry> = {};
-  for (const [key, entry] of Object.entries(store.seen ?? {})) {
+  for (const [key, entry] of Object.entries(raw)) {
     seen[key] = normaliseLegacyLocation(entry);
   }
   return { ...store, schemaVersion: SEEN_STORE_VERSION, seen };
@@ -117,27 +196,28 @@ export function readSeenStore(path: string): SeenStore {
 }
 
 /**
- * Write a store atomically.
+ * Write a store atomically, after validating it against the canonical schema.
  *
  * A half-written seen_jobs.json loses the candidate's entire search history,
- * so the file is written beside the target and renamed over it.
+ * so it goes through the one shared atomic writer (`atomic.ts`). There is no
+ * in-place fallback: a refused replacement is reported, and the previous store
+ * survives intact.
+ *
+ * The schema check runs on the way OUT, not on the way in: legacy on-disk data
+ * that an older writer produced must stay readable, but a document this build
+ * emits has to match the contract every reader was told about.
  */
 export function writeSeenStore(path: string, store: SeenStore): void {
   const doc = { schemaVersion: SEEN_STORE_VERSION, ...store, seen: store.seen ?? {} };
-  const tmp = `${path}.tmp`;
-  writeFileSync(tmp, JSON.stringify(doc, null, 2) + "\n", "utf8");
-  try {
-    renameSync(tmp, path);
-  } catch {
-    // Windows can refuse a rename onto an existing file. The store still has
-    // to be written, so fall back to a direct write and drop the temp file.
-    writeFileSync(path, JSON.stringify(doc, null, 2) + "\n", "utf8");
-    try {
-      unlinkSync(tmp);
-    } catch {
-      /* a leftover temp file is harmless; the store itself is written */
-    }
+  const violations = validateSeenStore(doc);
+  if (violations.length) {
+    const shown = violations.slice(0, 5).map((v) => v.path).join(", ");
+    const more = violations.length > 5 ? ` (+${violations.length - 5} more)` : "";
+    throw new Error(
+      `refusing to write ${path}: ${violations.length} value(s) break framework/seen_store.schema.json: ${shown}${more}`,
+    );
   }
+  writeFileAtomic(path, JSON.stringify(doc, null, 2) + "\n");
 }
 
 /** The entries a store holds, in insertion order. */

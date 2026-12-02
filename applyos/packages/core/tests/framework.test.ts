@@ -5,13 +5,14 @@
 //   errors.ts  — the error vocabulary both layers emit
 //   state.ts   — the seen-store format, its version, and its migration
 import { expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, writeFileSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   SCORING, stageWeights, bandFor, gateDefinition, gateRunsFor, GATES, BANDS, DIMENSIONS,
   isKnownCode, normaliseCode, isRetryable, errorSpec,
   SEEN_STORE_VERSION, migrate, normaliseLegacyLocation, readSeenStore, writeSeenStore,
+  LOCATION_VERDICTS, LANGUAGE_VERDICTS,
 } from "../src/index";
 
 // --- scoring -------------------------------------------------------------
@@ -166,4 +167,28 @@ test("a malformed store says so", () => {
   const path = join(dir, "seen_jobs.json");
   writeFileSync(path, "{not json", "utf8");
   expect(() => readSeenStore(path)).toThrow(/not valid JSON/);
+});
+
+test("a non-object entry is refused by key, matching the Python reader", () => {
+  // tools/rank_state.py exits with the offending key. Before this, the
+  // TypeScript reader accepted the value and failed later, three frames into
+  // whichever consumer touched it.
+  expect(() => migrate({ seen: { a: "just a string" } } as never)).toThrow(/"a"/);
+  expect(() => migrate({ seen: { a: [] } } as never)).toThrow(/not an object/);
+});
+
+test("the verdict vocabularies are exported for parity with the writer", () => {
+  // tests/test_verdict_vocabulary.py compares these with rank_state.py's
+  // tuples, so the four persisted words have one meaning across both readers.
+  expect([...LOCATION_VERDICTS]).toEqual(["PASS", "FAIL", "FLAG"]);
+  expect([...LANGUAGE_VERDICTS]).toEqual(["PASS", "FAIL"]);
+});
+
+test("a store write is atomic and leaves no temp file", () => {
+  const dir = mkdtempSync(join(tmpdir(), "applyos-state-"));
+  const path = join(dir, "seen_jobs.json");
+  writeSeenStore(path, { seen: { a: { title: "A" } } });
+  writeSeenStore(path, { seen: { a: { title: "B" } } });
+  expect(readdirSync(dir)).toEqual(["seen_jobs.json"]);
+  expect(JSON.parse(readFileSync(path, "utf8")).seen.a.title).toBe("B");
 });

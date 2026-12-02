@@ -11,6 +11,7 @@
 // The writer never restructures the file: it edits only the named columns of
 // the named row and preserves every other byte, including malformed fields.
 import { existsSync, readFileSync } from "node:fs";
+import { writeFileAtomic } from "./atomic.js";
 import { TRACKER_COLUMNS, TRACKER_STATUSES } from "./contract.js";
 
 export const TRACKER_SCHEMA_VERSION = 1;
@@ -55,6 +56,8 @@ export interface TrackerDocument {
   header: string;
   /** Raw physical lines including the header, so untouched bytes survive. */
   lines: string[];
+  /** The file's line ending. Re-joining with the wrong one rewrites every line. */
+  eol: string;
   rows: TrackerRow[];
   version: number;
 }
@@ -122,6 +125,9 @@ export function splitCsvRaw(line: string): string[] {
 /** Read a tracker without changing a byte. A missing file has only the header. */
 export function readTracker(text: string, version = TRACKER_SCHEMA_VERSION): TrackerDocument {
   const lines = text.split(/\r?\n/);
+  // Remember the file's line ending: joining CRLF input with "\n" would
+  // rewrite every byte of a Windows tracker on a one-column update.
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
   const header = lines[0] ?? TRACKER_COLUMNS.join(",");
   const columns = splitCsvLine(header);
   if (columns.join(",") !== TRACKER_COLUMNS.join(",")) {
@@ -136,7 +142,7 @@ export function readTracker(text: string, version = TRACKER_SCHEMA_VERSION): Tra
     TRACKER_COLUMNS.forEach((c, j) => { fields[c] = values[j] ?? ""; });
     rows.push({ fields, line: i, status: normalizeStatus(fields.status) as TrackerStatus });
   }
-  return { header, lines, rows, version };
+  return { header, lines, eol, rows, version };
 }
 
 /** Read a tracker file on disk, including its additive version sidecar. */
@@ -188,7 +194,20 @@ export function writeTracker(doc: TrackerDocument, update: TrackerUpdate): strin
   set("date", update.date);
   const lines = [...doc.lines];
   lines[match.line] = values.join(",");
-  return lines.join("\n");
+  return lines.join(doc.eol);
+}
+
+/**
+ * Write a tracker atomically.
+ *
+ * The tracker is the candidate's application history. It goes through the one
+ * shared atomic writer (`atomic.ts`): temp file, fsync, rename, and a loud
+ * failure - never a truncating in-place fallback - if the replacement cannot
+ * be made. `text` already carries the file's own line ending, so a CRLF
+ * workspace stays CRLF byte for byte.
+ */
+export function writeTrackerFile(path: string, text: string): void {
+  writeFileAtomic(path, text);
 }
 
 /**
@@ -211,7 +230,7 @@ export function migrateTracker(from: number, to: number, csv: string): string {
       // An unknown status is information the migration cannot safely map.
       throw new Error(`tracker invalid: row ${row.line} has unknown status "${original}" — refusing to migrate`);
     }
-    return lines.join("\n");
+    return lines.join(doc.eol);
   }
   throw new Error(`tracker invalid: no migration from ${from} to ${to}`);
 }

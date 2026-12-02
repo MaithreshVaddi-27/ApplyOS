@@ -1,0 +1,53 @@
+{
+  "$comment": "The canonical shape of workspace/seen_jobs.json. ONE description, read by both runtimes: applyos/packages/core/src/schema.ts (engine) and tools/seen_schema.py (Python tooling). Neither runtime keeps a second copy of these field names. tests/fixtures/seen_store_cases.json pins both validators to the same answers, and tests/fixtures/seen_jobs.json is the writer's own output. The data is additive: a field this file does not name is ALLOWED and ignored, because the store is hand-editable, merge-prone, and the scraper writes fields (first_seen, description) that /rank does not own.",
+  "schemaVersion": 1,
+  "root": "store",
+  "types": {
+    "store": {
+      "schemaVersion": { "type": "integer", "required": false },
+      "seen": { "type": "object", "of": "entry", "required": true }
+    },
+    "entry": {
+      "title": { "type": "string" },
+      "company": { "type": "string" },
+      "location": { "type": "string|null" },
+      "url": { "type": "string" },
+      "portal": { "type": "string" },
+      "posted_date": { "type": "string|null" },
+      "status": { "type": "string" },
+      "scores": { "type": "object", "of": "number" },
+      "rank_score": { "type": "number" },
+      "rank_verdict": { "type": "string" },
+      "rank_date": { "type": "string" },
+      "rank_history": { "type": "array", "of": "object" },
+      "location_verdict": { "type": "string", "enum": ["PASS", "FAIL", "FLAG"] },
+      "language_gate": { "type": "string", "enum": ["PASS", "FAIL"] },
+      "language_note": { "type": "string" },
+      "deadline": { "type": "string|null" },
+      "strengths": { "type": "array", "of": "string" },
+      "gaps": { "type": "array", "of": "string" },
+      "explanation": { "type": "explanation" }
+    },
+    "explanation": {
+      "modelVersion": { "type": "string", "required": true },
+      "stage": { "type": "string" },
+      "judgmentVersion": { "type": "string" },
+      "dimensions": { "type": "array", "of": "dimension", "required": true },
+      "gates": { "type": "array", "of": "gate", "required": true },
+      "notes": { "type": "array", "of": "string" }
+    },
+    "dimension": {
+      "name": { "type": "string", "required": true },
+      "weight": { "type": "number", "required": true },
+      "raw": { "type": "number", "required": true },
+      "contribution": { "type": "number", "required": true },
+      "evidence": { "type": "string|null", "required": true },
+      "status": { "type": "string", "enum": ["scored", "unattributed", "not evaluated"], "required": true }
+    },
+    "gate": {
+      "gate": { "type": "string", "required": true },
+      "verdict": { "type": "string", "enum": ["PASS", "FAIL", "FLAG"], "required": true },
+      "note": { "type": "string" }
+    }
+  }
+}

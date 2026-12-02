@@ -23,6 +23,21 @@ export function cliNumArg(flag: string, short: string | undefined, fallback: num
   return parseNumArg(cliArg(flag, short), fallback, max);
 }
 
+/**
+ * A validated numeric flag for a gate floor or threshold.
+ *
+ * Absent stays absent, but a value that is not a finite number fails loudly.
+ * Coercing it silently (`Number("thirty")` → NaN) made a typo disable the very
+ * gate it was meant to configure, with no signal that a gate had not run.
+ */
+export function cliNumValue(flag: string): number | undefined {
+  const raw = cliArg(flag);
+  if (raw === undefined) return undefined;
+  const n = Number(raw);
+  if (!Number.isFinite(n)) cliFail("bad-number", `${flag} must be a number (got ${raw})`);
+  return n;
+}
+
 /** Loud failure envelope: stderr {error, code} + exit 1, stdout stays empty. */
 export function cliFail(code: string, error: string): never {
   // An unregistered code is a bug, not a runtime condition: it would ship to

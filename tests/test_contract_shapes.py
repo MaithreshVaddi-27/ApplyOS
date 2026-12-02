@@ -108,6 +108,12 @@ class ContractShapeTests(unittest.TestCase):
     def test_the_contract_keeps_the_legacy_tracker_column(self):
         self.assertIn("cover_letter_file", self.contract)
 
+    def test_the_seen_entry_status_vocabulary_matches_what_is_written(self):
+        # /scrape writes "new"; /rank stores "ranked" and "expired"; both write
+        # "skipped". "scored" is the scoring agent's INPUT status and is never
+        # stored, and "seen" was never a status at all.
+        self.assertIn("new | ranked | skipped | expired", self.contract)
+
 
 if __name__ == "__main__":
     unittest.main()

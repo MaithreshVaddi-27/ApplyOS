@@ -32,7 +32,6 @@
       },
       "dependencies": {
         "@applyos/core": "workspace:*",
-        "@applyos/matching": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "1.4.3",

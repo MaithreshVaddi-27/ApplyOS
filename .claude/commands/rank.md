@@ -79,6 +79,16 @@ Each agent returns a JSON array, one object per job:
   "key": "<the job's key in seen_jobs.json>",
   "status": "scored" | "expired",
   "scores": { "technical": 0-100, "experience": 0-100, "behavioral": 0-100, "career": 0-100 },
+  "evidence": {
+    "technical": "<quote from the posting, or omit if none — omit means no quote, not a fake reason>",
+    "experience": "<">",
+    "behavioral": "<">",
+    "career": "<">"
+  },
+  "gates": [
+    {"gate": "<gate id, e.g. location>", "verdict": "PASS" | "FAIL" | "FLAG", "note": "<quoted posting text, empty when nothing triggered>"}
+  ],
+  "notes": ["<advisories that inform but never veto, e.g. posting age>"],
   "location_verdict": "PASS" | "FAIL" | "FLAG",
   "language_gate": "PASS" | "FAIL",
   "language_note": "<quoted working-language requirement, only when FAIL>",
@@ -90,6 +100,15 @@ Each agent returns a JSON array, one object per job:
 ```
 
 `language_gate`/`language_note` come from `04-job-evaluation.md`'s Language Gate (English-only: a job-condition working language that is not English fails) — distinct from `language` above, which just records what language the posting is written in.
+
+`evidence` is optional per dimension. A dimension with a score but no quote is recorded as
+unattributed — the score still counted, just with no quote behind it — so the reader is told
+which; never invent a reason for a score that was given without one. An unknown dimension name
+in `evidence` is an input error, never a silent drop, because a typo would otherwise lose the
+one quote that makes that score checkable.
+
+`gates` is optional and must be a list of `{gate, verdict, note}`. A `verdict` outside
+PASS|FAIL|FLAG is an input error. `notes` is optional and must be an array of strings.
 
 Scoring uses the dimension definitions from `04-job-evaluation.md` verbatim. The honesty rule applies to triage too: gaps are stated, never smoothed over, and a posting that is a poor fit gets a low score even if it looks prestigious.
 
@@ -145,6 +164,10 @@ python3 tools/rank_state.py apply --results "<path to that temporary file>" --st
 What it writes per entry - all additive to the scraper's schema:
 
 - Ranked jobs: `"status": "ranked"` plus `"rank_score": <overall>`, `"rank_verdict": "<band>"`, `"rank_date": "YYYY-MM-DD"`, `"location_verdict": "PASS"/"FAIL"/"FLAG"` (never the bare `location` key - that is the scraper's place field, e.g. "Bengaluru, India", and overwriting it with a verdict destroys the commute-filter data; an entry ranked before this rename may carry a legacy PASS/FAIL/FLAG string in `location`, which the tool reads as the verdict when `location_verdict` is absent and moves to `location_verdict` as it rewrites the entry), `"language_gate": "PASS"/"FAIL"` (binary per 04-job-evaluation.md — there is no FLAG), `"language_note"` (dropped when `language_gate` is `PASS`), `"deadline": "YYYY-MM-DD" | null` from the same Step 2 JSON (replacing the stored value when the agent returned a different one - a fresh fetch is the freshest source; left alone when the agent returned `null`, because absence is not a correction - a fetch that degraded to a listing page returns no deadline, and taking that as "the posting dropped its deadline" would erase a real date and, because rule 6 leaves an entry with no stored `deadline` alone, quietly make that job immortal to the sweep), plus `"strengths": [...]` and `"gaps": [...]` copied from the scoring agent's Step 2 JSON for that job. These veto fields are as important to persist as the score itself - without them, nothing later (a re-read of `seen_jobs.json`, a debugging session, the user asking "why was this excluded") can recover why a job did or didn't make the shortlist.
+
+  Plus the persisted explanation: `"explanation"` (an object with `modelVersion` from `scoring.json`'s `scoringVersion`, the stage row's name, `dimensions` (one per scoring dimension: `name`, `weight`, `raw`, `contribution`, `evidence` or `null`, `status` — `scored` / `unattributed`), `gates` (the run's validated gates — each `{"gate" "verdict" "note"}` — with their verdicts and quoted notes), and optional `"notes"` (advisories) and `"judgmentVersion"`). `Σ (weight × raw) × 100` is the stored `rank_score`, so the explanation reproduces the score exactly and the reader can check it from the rows stored beside it. A dimension with a score but no quote is marked `unattributed` with `evidence: null` — the score is real, the explanation for it is simply absent, and nothing is invented. A malformed `evidence`, `gates` or `notes` block is rejected for that entry before anything is written (same rule as an unknown verdict), so a typo does not silently corrupt the store.
+
+  The write boundary validates the whole store against `framework/seen_store.schema.json` before it replaces a byte; unknown fields (the scraper's `first_seen`, `description`, `description_date`) stay allowed and ignored so a legacy or hand-edited store that landed here earlier stays readable. The Python tooling's own `validate` subcommand runs the same check read-only, so an agent can inspect the store before trusting a write.
 - Dead or past-deadline jobs: `"status": "expired"`.
 - Entries retired by Step 3's rule 6 sweep: `"status": "expired"` for those too, written by `sweep --write`, with every other field on them untouched. The sweep reasons over entries this run never scored, so without its own write its conclusion would live only in the report and the same expiry would be re-derived from the same stored date on every future run.
 

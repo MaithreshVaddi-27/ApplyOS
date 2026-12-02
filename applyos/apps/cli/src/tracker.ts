@@ -3,10 +3,10 @@
 // `applyos tracker` — the thin CLI over the shared tracker contract.
 // list is read-only; set is idempotent and never prompts (the agent asks the
 // human); migrate is dry-run by default.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   cliArg, cliFail, cliFormat,
-  loadTrackerFile, migrateTracker, readTracker, TRACKER_SIDECAR, writeTracker,
+  loadTrackerFile, migrateTracker, readTracker, TRACKER_SIDECAR, writeFileAtomic, writeTracker, writeTrackerFile,
 } from "@applyos/core";
 
 const TRACKER = "workspace/job_search_tracker.csv";
@@ -43,7 +43,7 @@ export function runTrackerSet(company: string, role: string): void {
     notes: cliArg("--notes"),
     date: cliArg("--date"),
   });
-  writeFileSync(TRACKER, updated, "utf8");
+  writeTrackerFile(TRACKER, updated);
   process.stdout.write(`Updated ${company} / ${role}\n`);
 }
 
@@ -59,8 +59,10 @@ export function runTrackerMigrate(): void {
     process.stdout.write(`Would migrate tracker ${doc.version} -> ${to} (dry-run; pass --write to apply)\n`);
     return;
   }
-  writeFileSync(TRACKER, migrated, "utf8");
-  writeFileSync(TRACKER_SIDECAR, `${to}\n`, "utf8");
+  writeTrackerFile(TRACKER, migrated);
+  // The sidecar names the schema the CSV is now in. A truncated one fails the
+  // next read loudly, so it gets the same atomic replacement as the CSV.
+  writeFileAtomic(TRACKER_SIDECAR, `${to}\n`);
   process.stdout.write(`Migrated tracker ${doc.version} -> ${to}\n`);
 }
 

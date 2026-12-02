@@ -48,6 +48,7 @@ def checks(have_bun: bool) -> list[Check]:
         Check("check_specs (8 conformance rules)", [PY, "tools/check_specs.py"]),
         Check("check_links", [PY, "tools/check_links.py"]),
         Check("spec_parity", [PY, "tools/spec_parity.py", "--quiet"]),
+        Check("dependency hygiene", [PY, "tools/check_dependencies.py"]),
     ]
     if have_bun:
         out += [

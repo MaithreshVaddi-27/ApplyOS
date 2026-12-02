@@ -573,5 +573,255 @@ class Apply(RankStateCase):
         self.assertIsNone(out["ranked"][0]["prev_score"])
 
 
+class VerdictValidation(RankStateCase):
+    """Agent-authored verdicts are validated before the veto reads them.
+
+    The veto is an equality check on "FAIL", so an unvalidated spelling either
+    slips past it (disarming a recorded blocker) or is stored as-is and
+    misleads every later reader.
+    """
+
+    def scores(self):
+        return {"technical": 80, "experience": 60, "behavioral": 70, "career": 75}
+
+    def results(self, payload):
+        path = self.tmp / "results.json"
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        return str(path)
+
+    def test_a_lowercase_fail_is_normalised_and_still_vetoes(self):
+        self.write_state({"a": entry()})
+        out = self.run_tool(
+            "apply",
+            "--results",
+            self.results(
+                [{"key": "a", "status": "scored", "scores": self.scores(), "language_gate": "fail"}]
+            ),
+        )
+        self.assertEqual([r["key"] for r in out["vetoed"]], ["a"])
+        self.assertEqual(self.read_state()["a"]["language_gate"], "FAIL")
+
+    def test_an_unknown_verdict_is_an_error_and_writes_nothing(self):
+        self.write_state({"a": entry()})
+        out = self.run_tool(
+            "apply",
+            "--results",
+            self.results(
+                [{"key": "a", "status": "scored", "scores": self.scores(), "location_verdict": "maybe"}]
+            ),
+            expect=1,
+        )
+        self.assertEqual(out["errors"][0]["key"], "a")
+        self.assertIn("location_verdict", out["errors"][0]["error"])
+        self.assertEqual(self.read_state()["a"]["status"], "new")
+
+    def test_flag_is_not_a_language_verdict(self):
+        # 04-job-evaluation.md defines the language gate as binary PASS/FAIL.
+        self.write_state({"a": entry()})
+        out = self.run_tool(
+            "apply",
+            "--results",
+            self.results(
+                [{"key": "a", "status": "scored", "scores": self.scores(), "language_gate": "FLAG"}]
+            ),
+            expect=1,
+        )
+        self.assertIn("language_gate", out["errors"][0]["error"])
+
+
+class Explanation(RankStateCase):
+    """Every stored score carries the evidence behind it.
+
+    /rank's Contracts section has always said "every score carries modelVersion
+    and a ScoreExplanation"; before this the writer dropped it, so nothing downstream
+    could show why a job ranked where it did without re-reading anything.
+    """
+
+    def scores(self):
+        return {"technical": 80, "experience": 60, "behavioral": 70, "career": 75}
+
+    def results(self, payload):
+        path = self.tmp / "results.json"
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        return str(path)
+
+    def test_the_explanation_reproduces_the_stored_score(self):
+        self.write_state({"a": entry()})
+        self.run_tool(
+            "apply",
+            "--results",
+            self.results(
+                [
+                    {
+                        "key": "a",
+                        "status": "scored",
+                        "scores": self.scores(),
+                        "evidence": {
+                            "technical": "python and distributed systems",
+                            "experience": "Backend Engineer",
+                        },
+                        "gates": [{"gate": "location", "verdict": "pass", "note": ""}],
+                        "notes": ["posted 12d ago"],
+                        "judgment_version": "rubric-2026-09",
+                    }
+                ]
+            ),
+        )
+        stored = self.read_state()["a"]
+        explanation = stored["explanation"]
+        self.assertEqual(explanation["modelVersion"], "1.0.0")
+        self.assertEqual(explanation["stage"], "experienced")
+        self.assertEqual(
+            [d["name"] for d in explanation["dimensions"]],
+            ["technical", "experience", "behavioral", "career"],
+        )
+        technical = explanation["dimensions"][0]
+        self.assertEqual(technical["evidence"], "python and distributed systems")
+        self.assertEqual(technical["status"], "scored")
+        self.assertEqual(technical["weight"], 0.30)
+        self.assertAlmostEqual(technical["raw"], 0.80)
+        # Σ contribution × 100 IS the stored score, so the number is checkable
+        # from the rows that were stored beside it.
+        total = sum(d["contribution"] for d in explanation["dimensions"]) * 100
+        self.assertAlmostEqual(total, stored["rank_score"], places=6)
+        self.assertEqual(explanation["gates"][0]["verdict"], "PASS", "a lowercase verdict is normalised")
+        self.assertEqual(explanation["notes"], ["posted 12d ago"])
+        self.assertEqual(explanation["judgmentVersion"], "rubric-2026-09")
+        # The document the writer just emitted still satisfies the one schema.
+        self.assertEqual(self.run_tool("validate")["valid"], True)
+
+    def test_a_dimension_without_a_quote_is_unattributed_never_invented(self):
+        self.write_state({"a": entry()})
+        self.run_tool(
+            "apply",
+            "--results",
+            self.results([{"key": "a", "status": "scored", "scores": self.scores()}]),
+        )
+        dimensions = self.read_state()["a"]["explanation"]["dimensions"]
+        for dimension in dimensions:
+            self.assertIsNone(dimension["evidence"])
+            self.assertEqual(dimension["status"], "unattributed")
+            self.assertGreater(dimension["contribution"], 0, "the score still counted")
+
+    def test_an_unknown_evidence_dimension_is_an_error_and_writes_nothing(self):
+        self.write_state({"a": entry()})
+        out = self.run_tool(
+            "apply",
+            "--results",
+            self.results(
+                [
+                    {
+                        "key": "a",
+                        "status": "scored",
+                        "scores": self.scores(),
+                        "evidence": {"techncial": "a typo must not silently lose the quote"},
+                    }
+                ]
+            ),
+            expect=1,
+        )
+        self.assertIn("not a scoring dimension", out["errors"][0]["error"])
+        self.assertEqual(self.read_state()["a"]["status"], "new")
+        self.assertNotIn("explanation", self.read_state()["a"])
+
+    def test_a_non_string_quote_is_rejected(self):
+        self.write_state({"a": entry()})
+        out = self.run_tool(
+            "apply",
+            "--results",
+            self.results(
+                [
+                    {
+                        "key": "a",
+                        "status": "scored",
+                        "scores": self.scores(),
+                        "evidence": {"technical": ["python"]},
+                    }
+                ]
+            ),
+            expect=1,
+        )
+        self.assertIn("evidence['technical']", out["errors"][0]["error"])
+
+    def test_an_unknown_gate_verdict_is_rejected(self):
+        self.write_state({"a": entry()})
+        out = self.run_tool(
+            "apply",
+            "--results",
+            self.results(
+                [
+                    {
+                        "key": "a",
+                        "status": "scored",
+                        "scores": self.scores(),
+                        "gates": [{"gate": "language", "verdict": "MAYBE", "note": ""}],
+                    }
+                ]
+            ),
+            expect=1,
+        )
+        self.assertIn("gates[0].verdict", out["errors"][0]["error"])
+
+    def test_a_re_score_replaces_the_explanation(self):
+        self.write_state(
+            {
+                "a": entry(
+                    status="ranked",
+                    rank_score=40,
+                    explanation={"modelVersion": "0.0.1", "dimensions": [], "gates": []},
+                )
+            }
+        )
+        self.run_tool(
+            "apply",
+            "--results",
+            self.results(
+                [
+                    {
+                        "key": "a",
+                        "status": "scored",
+                        "scores": {"technical": 90, "experience": 90, "behavioral": 90, "career": 90},
+                        "evidence": {"technical": "go services at scale"},
+                    }
+                ]
+            ),
+        )
+        explanation = self.read_state()["a"]["explanation"]
+        self.assertEqual(explanation["modelVersion"], "1.0.0")
+        self.assertEqual(len(explanation["dimensions"]), 4)
+        self.assertEqual(explanation["dimensions"][0]["evidence"], "go services at scale")
+
+    def test_the_validate_subcommand_reports_a_broken_store(self):
+        self.write_state({"a": entry(rank_score="seventy-two")})
+        proc = subprocess.run(
+            [sys.executable, str(TOOL), "validate", "--state", str(self.state), "--today", TODAY],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 1, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertFalse(payload["valid"])
+        self.assertIn('seen["a"].rank_score', payload["violations"][0])
+
+    def test_an_unrelated_legacy_entry_does_not_block_a_write(self):
+        # Legacy data elsewhere in the file is not this run's problem; the
+        # schema report is narrowed to the entries the run actually writes.
+        self.write_state(
+            {
+                "a": entry(),
+                "legacy": {"title": "Old", "status": "ranked", "rank_score": "seventy"},
+            }
+        )
+        out = self.run_tool(
+            "apply",
+            "--results",
+            self.results([{"key": "a", "status": "scored", "scores": self.scores()}]),
+        )
+        self.assertEqual(out["errors"], [])
+        self.assertEqual(self.read_state()["a"]["status"], "ranked")
+        # The legacy entry is left exactly as it was: untouched, unjudged.
+        self.assertEqual(self.read_state()["legacy"]["rank_score"], "seventy")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -96,17 +96,28 @@ def _groups(text):
     return out
 
 def _match(pattern, path):
-    """RFC 9309 wildcard match; returns match length or -1.
+    """RFC 9309 wildcard match; returns match length (specificity) or -1.
 
     The pattern is percent-decoded to match the already-decoded path. Without
     this, "Disallow: /foo%20bar" never matched "/foo bar" and the rule was
     silently skipped - a fail-open on any site that encodes its own rules.
+
+    Only a TRAILING '$' anchors the end; anywhere else it is a literal. The
+    previous translation emitted a bare '$' for every occurrence, so
+    "Disallow: /a$b" compiled to "^/a$b" - which can never match, silently
+    dropping the rule.
+
+    The returned length excludes the anchor and counts wildcards as one
+    character each; ``applyos/packages/core/src/robots.ts`` counts the same way,
+    which is what makes the two gates' tie-breaks agree.
     """
     if pattern == '':
         return -1
     pattern = unquote(pattern)
-    rx = '^' + ''.join('.*' if c == '*' else ('$' if c == '$' else re.escape(c)) for c in pattern)
-    return len(pattern) if re.match(rx, path) else -1
+    anchored = pattern.endswith('$')
+    body = pattern[:-1] if anchored else pattern
+    rx = '^' + ''.join('.*' if c == '*' else re.escape(c) for c in body) + ('$' if anchored else '')
+    return len(body) if re.match(rx, path) else -1
 
 def allowed(text, agent, path):
     g = _groups(text)

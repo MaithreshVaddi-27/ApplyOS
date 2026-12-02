@@ -1,0 +1,113 @@
+{
+  "$comment": "One corpus, two implementations. applyos/packages/core/src/robots.ts and tools/robots_check.py are both pinned to these answers (applyos/packages/core/tests/robots-parity.test.ts and tests/test_robots_parity.py), so the engine's crawl gate and the web-research retry gate cannot drift apart. `path` is already percent-decoded, which is what both implementations compare against.",
+  "cases": [
+    {
+      "why": "blank lines inside a record do not end it",
+      "body": "User-agent: *\n\n\nAllow: /\n\nDisallow: /cs/\n\nSitemap: https://x/sitemap.xml\n",
+      "path": "/cs/",
+      "allowed": false
+    },
+    {
+      "why": "another path on the same host is still allowed",
+      "body": "User-agent: *\n\n\nAllow: /\n\nDisallow: /cs/\n",
+      "path": "/careers/",
+      "allowed": true
+    },
+    {
+      "why": "longest match wins over file order (Allow listed first)",
+      "body": "User-agent: *\nAllow: /\nDisallow: /cs/\n",
+      "path": "/cs/deep/page",
+      "allowed": false
+    },
+    {
+      "why": "a longer Allow unblocks a root Disallow",
+      "body": "User-agent: *\nDisallow: /\nAllow: /jobs/\n",
+      "path": "/jobs/x",
+      "allowed": true
+    },
+    {
+      "why": "the rest of a root Disallow still applies",
+      "body": "User-agent: *\nDisallow: /\nAllow: /jobs/\n",
+      "path": "/other",
+      "allowed": false
+    },
+    {
+      "why": "equal specificity, Disallow first: the cautious tie-break holds",
+      "body": "User-agent: *\nDisallow: /a\nAllow: /a\n",
+      "path": "/a",
+      "allowed": false
+    },
+    {
+      "why": "equal specificity, Allow first: the tie-break still holds",
+      "body": "User-agent: *\nAllow: /a\nDisallow: /a\n",
+      "path": "/a",
+      "allowed": false
+    },
+    {
+      "why": "a wildcard prefix covers the query string",
+      "body": "User-agent: *\nDisallow: /search*\n",
+      "path": "/search?q=x",
+      "allowed": false
+    },
+    {
+      "why": "a wildcard suffix matches a file extension",
+      "body": "User-agent: *\nDisallow: /*.pdf$\n",
+      "path": "/a/b.pdf",
+      "allowed": false
+    },
+    {
+      "why": "the $ anchor does not match a longer URL",
+      "body": "User-agent: *\nDisallow: /*.pdf$\n",
+      "path": "/a/b.pdf?x=1",
+      "allowed": true
+    },
+    {
+      "why": "the query is part of the matched path",
+      "body": "User-agent: *\nDisallow: /*?page=\n",
+      "path": "/jobs?page=2",
+      "allowed": false
+    },
+    {
+      "why": "an encoded rule matches the decoded path",
+      "body": "User-agent: *\nDisallow: /foo%20bar\n",
+      "path": "/foo bar",
+      "allowed": false
+    },
+    {
+      "why": "an empty body permits everything",
+      "body": "",
+      "path": "/anything",
+      "allowed": true
+    },
+    {
+      "why": "an empty Disallow is not a rule",
+      "body": "User-agent: *\nDisallow:\n",
+      "path": "/anything",
+      "allowed": true
+    },
+    {
+      "why": "a directive before any User-agent is attributed to * rather than dropped",
+      "body": "Disallow: /private\n",
+      "path": "/private/x",
+      "allowed": false
+    },
+    {
+      "why": "a non-wildcard group does not constrain us",
+      "body": "User-agent: Googlebot\nDisallow: /\n",
+      "path": "/jobs",
+      "allowed": true
+    },
+    {
+      "why": "RFC 9309 group merging: a * among the agents applies to the group's rules",
+      "body": "User-agent: *\nUser-agent: Googlebot\nDisallow: /jobs\n",
+      "path": "/jobs/1",
+      "allowed": false
+    },
+    {
+      "why": "a new group after a rule does not inherit the wildcard",
+      "body": "User-agent: *\nDisallow: /a\nUser-agent: Googlebot\nDisallow: /b\n",
+      "path": "/b/1",
+      "allowed": true
+    }
+  ]
+}

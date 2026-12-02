@@ -11,6 +11,7 @@
 | [0007](0007-converge-engine-and-workflows.md) | Converge the engine and the spec layer onto one core | **proposed** | 2026-11-13 |
 | [0008](0008-single-provider-implementation.md) | One implementation per board, behind the SDK | accepted | 2026-11-13 |
 | [0009](0009-one-scoring-model.md) | One scoring model, with a versioned judgment input | accepted | 2026-11-26 |
+| [0010](0010-persisted-explanations-one-schema.md) | Explanations are persisted; one schema guards the seen store | accepted | 2026-12-02 |
 
 ## Lifecycle
 

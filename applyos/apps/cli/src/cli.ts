@@ -1,9 +1,9 @@
 // Origin: clean-room 2026-10-07, own CLI (no framework code reused). Author: OpenCode agent.
 import { existsSync, readFileSync } from "node:fs";
-import { toJsonPayload, toTable, toPlain, statusLines, cliArg, cliNumArg, cliFail, cliFormat, cliStage, cliType } from "@applyos/core";
+import { toJsonPayload, toTable, toPlain, statusLines, cliArg, cliNumArg, cliNumValue, cliFail, cliFormat, cliStage, cliType } from "@applyos/core";
 import { runUnifiedSearch } from "./scrape";
 import { runRank } from "./rank";
-import { runApply, runApplyBatch } from "./apply";
+import { runApply, runApplyBatch, applyErrorCode } from "./apply";
 import { runDoctor, formatDoctorTable } from "./doctor";
 import { runTrackerList, runTrackerSet, runTrackerMigrate } from "./tracker";
 import { buildSnapshot } from "./snapshot";
@@ -16,10 +16,13 @@ function splitList(v: string | undefined): string[] {
   return (v ?? "").split(",").map((s) => s.trim()).filter(Boolean);
 }
 
-/** An optional numeric gate floor: absent when the flag was not supplied. */
+/**
+ * An optional numeric gate floor: absent when the flag was not supplied, and a
+ * non-numeric value fails loudly. `Number("thirty")` is NaN, and a NaN floor
+ * silently turned the gate off instead of reporting the typo.
+ */
 function floorArg(name: string): number | undefined {
-  const raw = cliArg(name);
-  return raw === undefined ? undefined : Number(raw);
+  return cliNumValue(name);
 }
 
 /** The batch/stipend/ctc floors, resolved once for every apply-shaped command. */
@@ -141,9 +144,9 @@ async function cmdRank(): Promise<void> {
     maxPages: cliNumArg("--max-pages", undefined, 3, 20),
     skills: split(cliArg("--skills")),
     locations: split(cliArg("--locations")),
-    gradYear: cliArg("--grad-year") ? Number(cliArg("--grad-year")) : undefined,
-    stipendFloor: cliArg("--stipend-floor") ? Number(cliArg("--stipend-floor")) : undefined,
-    ctcFloor: cliArg("--ctc-floor") ? Number(cliArg("--ctc-floor")) : undefined,
+    gradYear: cliNumValue("--grad-year"),
+    stipendFloor: cliNumValue("--stipend-floor"),
+    ctcFloor: cliNumValue("--ctc-floor"),
     maxAge: cliNumArg("--max-age", undefined, 30, 3650),
   });
   if (format === "json") {
@@ -219,7 +222,10 @@ async function cmdApply(): Promise<void> {
       ].join("\n") + "\n",
     );
   } catch (e) {
-    cliFail("apply-failed", e instanceof Error ? e.message : String(e));
+    const message = e instanceof Error ? e.message : String(e);
+    // Shared with --batch: a missing or invalid profile keeps its registered
+    // code instead of being flattened into a generic apply failure.
+    cliFail(applyErrorCode(message), message);
   }
 }
 

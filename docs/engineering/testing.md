@@ -9,10 +9,10 @@
 
 | Suite | Count | Location | Network |
 |---|---|---|---|
-| Python tools | **492 pass, 1 skipped** | `tests/` | No |
-| Engine (Bun) | **168 pass, 0 fail**, 22 files | `applyos/**/tests/` | No |
+| Python tools | **666 pass, 1 skipped** (52 files) | `tests/` | No |
+| Engine (Bun) | **648 pass, 0 fail** (52 files) | `applyos/**/tests/` | No |
 | Provider CLIs | **~495 across 12 suites** | `.agents/skills/*/cli/tests/` | No |
-| **Total** | **~1,155 assertions-suites** | | |
+| **Total** | **~1,810 tests across 116 suites** | | |
 
 Verification command from the repo root:
 
@@ -115,13 +115,24 @@ ones:
 
 Stage weights, band boundaries, and the `notEvaluated` note for a missing description.
 
-### 4.4 Fetch and robots
+### 4.4 Fetch and robots — `fetch.test.ts`, `robots-lifecycle.test.ts`, `robots-parity.test.ts`
 
-- Timeout is enforced; the body read races the remaining budget explicitly.
-- Exactly one retry.
-- The robots gate denies a disallowed path.
-- **A headerless `robots.txt` is evaluated, not discarded** — the audit found this failing open,
-  which turned `Disallow: /` into "allow everything".
+**Fetch** (`packages/core/src/fetch.ts`) is one `request()` loop with two budgets: a per-attempt
+`timeoutMs` and a total `deadlineMs` that bounds the whole call, retries included. At most
+`MAX_RETRIES = 5` retries with exponential backoff and jitter, `Retry-After` is honoured, and a
+permanent 4xx is never retried — a 403 does not become five 403s. The body read races the
+remaining budget explicitly, so a stalled body cannot outlive the deadline.
+
+**Robots** (`packages/core/src/robots.ts`) caches one policy per origin with a
+`DEFAULT_ROBOTS_TTL_MS` (one hour) TTL. An expired policy that cannot be refetched **denies**:
+expiry is never read as permission. `discoverSitemaps()` is discovery only and never authorises a
+posting fetch; every posting still passes through `robotsAllows`. A headerless `robots.txt` is
+evaluated, not discarded — the audit found this failing open, which turned `Disallow: /` into
+"allow everything".
+
+`tests/test_robots_parity.py` pins the Python evaluator (`tools/robots_check.py`) to the same
+decisions through `tests/fixtures/robots_cases.json`, so the two runtimes cannot disagree about a
+URL while both claim to be polite.
 
 ---
 
@@ -131,12 +142,14 @@ Stage weights, band boundaries, and the `notEvaluated` note for a missing descri
 
 | Tool | Test file | Covers |
 |---|---|---|
-| `tools/rank_state.py` | `tests/test_rank_state.py` | Selection, projection, write-back, sweep, the legacy migration, the null-is-not-a-correction rule, and the `AttributeError` fix for a non-object entry |
+| `tools/rank_state.py` | `tests/test_rank_state.py` | Selection, projection, write-back, sweep, the legacy migration, the null-is-not-a-correction rule, the `AttributeError` fix for a non-object entry, the persisted explanation (per-dimension rows with `evidence` or `null`, validated gates, `modelVersion`), and the read-only `validate` subcommand |
 | `tools/verify_pdf.py` | `tests/test_verify_pdf.py` | Page count, text extraction, `--contains`, `--check-ats` |
 | `tools/lint_skills.py` | `tests/test_lint_skills.py` | The linter itself, plus a negative case |
 | `tools/security_guards.py` | `tests/test_security_guards.py` | Each guard fires on a violation |
 | `tools/check_framework_version.py` | `tests/test_check_framework_version.py` | Version mismatch detection |
-| `tools/robots_check.py` | `tests/test_robots_check.py` | Directive parsing, orphan blocks |
+| `tools/robots_check.py` | `tests/test_robots_check.py`, `tests/test_robots_parity.py` | Directive parsing, orphan blocks, and the fixture corpus it shares with the engine's evaluator |
+| `tools/seen_schema.py` | `tests/test_seen_schema.py` | The store schema, replayed from `tests/fixtures/seen_store_cases.json` — the same corpus `schema.test.ts` runs, so the Python and TypeScript validators cannot drift |
+| `tools/check_dependencies.py` | `tests/test_dependency_hygiene.py` | Drift between declared workspace dependencies and what the source actually imports |
 | `salary_lookup.py` | `tests/test_salary_lookup.py`, `test_salary_match.py` | Lookup and matching |
 
 ### 5.2 Spec conformance — `IMPLEMENTED`, Phase 8
@@ -234,7 +247,8 @@ flaky, slow, and in one case a ToS violation.
 
 No coverage percentage is stated, and none should be, until it is measured.
 
-**What is known.** The engine has 168 tests over 22 files covering all five packages. The gate
+**What is known.** The engine has 648 tests over 52 files covering every package and app; the
+Python suite has 666 tests over 52 files. The gate
 suite has explicit negative cases for every bug class the audit found. The Python suite is
 stdlib-only and covers every tool including negative cases for the security guards.
 

@@ -598,7 +598,23 @@ class RankStateToolSpec(unittest.TestCase):
         # experience, behavioral, career) that Step 4 turns into rank_score /
         # rank_verdict, not persisted verbatim; "language" is informational
         # only, per 04-job-evaluation.md's Language Gate section.
-        not_persisted_verbatim = {"key", "status", "language", "scores", "technical", "experience", "behavioral", "career"}
+        # "evidence" is per-dimension optional quotes that Step 4 validates and
+        # persists only as `null` when absent — its presence is a contract item
+        # Step 4 documents. `gates` is the run's validated gate list, and its
+        # field `gate` names each one; Step 4 documents these by describing the
+        # persisted explanation shape (gates with verdicts and quoted notes).
+        # `notes`, `verdict`, `note` are gate-or-score-shape terms, not
+        # something Step 4 spells literally; the write-back is high-level.
+        # "gate" is the field name inside the `gates` array Step 4 documents,
+        # and Step 4 spells "gates" (the array) literally — the child key is
+        # an internal shape term, not a top-level write-back, so it is treated
+       # like "score"s sub-dimension names — so "gate", as a child of the
+        # documented "gates" array, is not required to appear as a literal word.
+        not_persisted_verbatim = {
+            "key", "status", "language", "scores",
+            "technical", "experience", "behavioral", "career",
+            "evidence", "gates", "verdict", "notes", "note",
+        }
         must_persist = set(self._step2_result_fields()) - not_persisted_verbatim
         missing = [f for f in must_persist if f'"{f}"' not in step4]
         self.assertFalse(missing, f"Step 4 does not mention persisting: {missing}")

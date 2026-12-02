@@ -33,11 +33,24 @@ describe("robots", () => {
     __robotsCache.clear();
     expect(parseDisallows("User-agent: Googlebot\nDisallow: /x")).toEqual([]);
   });
+  test("a wildcard group survives a following User-agent line", () => {
+    // RFC 9309: consecutive User-agent lines form ONE group. Reading only the
+    // last line dropped the wildcard's Disallow rules - a fail-open gate.
+    const txt = "User-agent: *\nUser-agent: Googlebot\nDisallow: /jobs";
+    expect(parseDisallows(txt)).toEqual(["/jobs"]);
+  });
+  test("a new group after a rule does not inherit the wildcard", () => {
+    const txt = "User-agent: *\nDisallow: /a\nUser-agent: Googlebot\nDisallow: /b";
+    expect(parseDisallows(txt)).toEqual(["/a"]);
+  });
+  test("an empty Disallow is not a rule", () => {
+    expect(parseDisallows("User-agent: *\nDisallow:\nDisallow: /admin")).toEqual(["/admin"]);
+  });
   test("root Disallow: / blocks every path (never ignored)", async () => {
     __robotsCache.clear();
     try {
-      __robotsCache.set("https://blocked.example", ["/"]);
-      __robotsCache.set("https://open.example", ["/private/"]);
+      __robotsCache.set("https://blocked.example", { allow: [], disallow: ["/"] });
+      __robotsCache.set("https://open.example", { allow: [], disallow: ["/private/"] });
       const denied = await robotsAllows("https://blocked.example/jobs/123");
       expect(denied.allowed).toBe(false);
       expect(denied.reason).toContain("robots-disallow");

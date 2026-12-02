@@ -1,5 +1,8 @@
 // Phase 7.1–7.3 — the one tracker schema, byte-preserving writer and migration.
 import { expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import {
   FINAL_STATUSES,
   isFinalStatus,
@@ -10,6 +13,7 @@ import {
   splitCsvLine,
   TRACKER_SCHEMA_VERSION,
   writeTracker,
+  writeTrackerFile,
 } from "../src/tracker";
 import { TRACKER_COLUMNS, TRACKER_STATUSES } from "../src/contract";
 
@@ -78,4 +82,25 @@ test("migrations are pure, explicit and refuse to lose information", () => {
   expect(() => migrateTracker(1, 3, CSV)).toThrow(/no migration/);
   const unknown = `${HEADER}\n2026-11-20,Acme,t,r,f,p,possibly,c,8,n,cv,,,`;
   expect(() => migrateTracker(1, 2, unknown)).toThrow(/unknown status/);
+});
+
+test("a CRLF tracker keeps CRLF through an update and a migration", () => {
+  const crlf = `${HEADER}\r\n${ROW}\r\n`;
+  const out = writeTracker(readTracker(crlf), { company: "Acme", role: "Engineer", status: "interview" });
+  expect(out).toBe(crlf.replace(",applied,", ",interview,"));
+  expect(out).not.toMatch(/[^\r]\n/);
+  // The no-op migration must return the bytes untouched.
+  expect(migrateTracker(1, 2, crlf)).toBe(crlf);
+});
+
+test("the tracker is written atomically and leaves no temp file", () => {
+  const dir = mkdtempSync(join(tmpdir(), "applyos-tracker-"));
+  try {
+    const path = join(dir, "tracker.csv");
+    writeTrackerFile(path, CSV);
+    expect(readFileSync(path, "utf8")).toBe(CSV);
+    expect(readdirSync(dir)).toEqual(["tracker.csv"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

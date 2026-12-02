@@ -41,7 +41,7 @@ This is the executable surface of the repository. Every path below exists as tra
 | Application | Purpose |
 |---|---|
 | [`apps/cli`](applyos/apps/cli) | The `applyos` binary: `scrape`, `rank`, `apply` (with `--batch`), `tracker`, `snapshot`, `profile validate`, `eval`, `doctor`, `contract`, `--version`. Its surface is stable and additive-only; it never branches on which agent calls it. |
-| [`apps/tui`](applyos/apps/tui) | `applyos-tui`, a read-only terminal view over the tracker snapshot: pipeline state, ranked shortlist with verdict bands and gaps, and posting detail with the score explanation and quoted evidence. No framework, no write path. |
+| [`apps/tui`](applyos/apps/tui) | `applyos-tui`, a read-only terminal view. `pipeline` groups applications by status from the tracker snapshot; `shortlist` and `detail` read `/rank`'s own output (`workspace/seen_jobs.json`) and show score, band and gaps, with `detail` addressed by posting URL. A caller can inject its own `scoreSource` instead. A workspace with nothing ranked says so and points at `applyos rank` rather than showing an empty table. No framework, no write path. |
 
 ### Engine packages (`applyos/packages/`)
 

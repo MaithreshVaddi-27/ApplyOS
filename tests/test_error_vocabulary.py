@@ -31,6 +31,15 @@ def registered_codes() -> dict:
     return found
 
 
+def registered_tool_codes():
+    """Tool codes, layered for parity with the two runtime layers."""
+    text = VOCABULARY.read_text(encoding="utf-8")
+    found = {}
+    for m in re.finditer(r'\{\s*code:\s*"([^"]+)",\s*layer:\s*"(engine|provider|tool)\"', text):
+        found[m.group(1)] = m.group(2)
+    return found
+
+
 def engine_emitted_codes() -> set:
     """Codes the engine emits: cliFail() calls and the apply flow's map.
 
@@ -88,7 +97,7 @@ class VocabularyTests(unittest.TestCase):
             self.assertIn(layer, ("engine", "provider"), f"{code} has an odd layer")
 
     def test_every_engine_code_is_registered(self):
-        registered = registered_codes()
+        registered = registered_codes() | registered_tool_codes()
         for code in sorted(engine_emitted_codes()):
             self.assertIn(code, registered, f"the engine emits '{code}', which is not registered")
             self.assertEqual(registered[code], "engine",

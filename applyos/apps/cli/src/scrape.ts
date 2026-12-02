@@ -68,7 +68,10 @@ export async function gatedPortalRun(
   if (seed) {
     const gate = await robotsAllows(seed);
     if (!gate.allowed) {
-      return { rows: [], truncated: false, portal, error: `robots disallow (${gate.reason})` };
+      // "disallow" and "could not read the policy" are different notes: the
+      // first is the site's decision, the second is ours to retry later.
+      const what = gate.reason.startsWith("robots-disallow") ? "robots disallow" : "robots unconfirmed";
+      return { rows: [], truncated: false, portal, error: `${what} (${gate.reason})` };
     }
   }
   return safeRun(portal, fn);

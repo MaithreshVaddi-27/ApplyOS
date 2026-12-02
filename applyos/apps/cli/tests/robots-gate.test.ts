@@ -10,7 +10,7 @@ afterEach(() => {
 
 describe("gatedPortalRun", () => {
   test("a disallowed seed skips the source loudly without calling fetch", async () => {
-    __robotsCache.set("https://remoteok.com", ["/"]);
+    __robotsCache.set("https://remoteok.com", { allow: [], disallow: ["/"] });
     let called = false;
     const out = await gatedPortalRun("remoteok", async () => {
       called = true;
@@ -21,7 +21,7 @@ describe("gatedPortalRun", () => {
     expect(out.rows).toHaveLength(0);
   });
   test("an allowed seed runs the fetch", async () => {
-    __robotsCache.set("https://remoteok.com", ["/private/"]);
+    __robotsCache.set("https://remoteok.com", { allow: [], disallow: ["/private/"] });
     const out = await gatedPortalRun("remoteok", async () => ({ rows: [], truncated: false }));
     expect(out.error).toBeUndefined();
   });
@@ -30,15 +30,56 @@ describe("gatedPortalRun", () => {
       expect(portalSeedUrls[p]).toMatch(/^https:\/\//);
     }
   });
-  test("unreachable robots.txt fails open with reason unknown, not ok", async () => {
+  test("an unreachable robots.txt fails closed and is not cached", async () => {
+    // RFC 9309 §2.3.1.4: when the policy file cannot be read the crawler MUST
+    // assume a complete disallow. The old gate cached "no rules" instead, so a
+    // single timeout became a permanent grant for the rest of the run.
     const { robotsAllows } = await import("@applyos/core/robots");
     const realFetch = globalThis.fetch;
+    let calls = 0;
     globalThis.fetch = (async () => {
+      calls++;
       throw new Error("network down");
     }) as unknown as typeof fetch;
     try {
       const gate = await robotsAllows("https://unreachable.invalid/jobs");
-      expect(gate).toEqual({ allowed: true, reason: "unknown" });
+      expect(gate.allowed).toBe(false);
+      expect(gate.reason).toContain("robots-unreachable");
+      // Not cached: the next run gets a fresh attempt at the policy file.
+      await robotsAllows("https://unreachable.invalid/jobs");
+      expect(calls).toBe(2);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  test("a 404 robots.txt is permission and is cached", async () => {
+    const { robotsAllows } = await import("@applyos/core/robots");
+    const realFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = (async () => {
+      calls++;
+      return new Response("not found", { status: 404 });
+    }) as unknown as typeof fetch;
+    try {
+      const gate = await robotsAllows("https://no-policy.invalid/jobs");
+      expect(gate.allowed).toBe(true);
+      await robotsAllows("https://no-policy.invalid/other");
+      expect(calls).toBe(1);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  test("a 200 HTML error page grants nothing", async () => {
+    const { robotsAllows } = await import("@applyos/core/robots");
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = (async () =>
+      new Response("<html><body>Not Found</body></html>", { status: 200 })) as unknown as typeof fetch;
+    try {
+      const gate = await robotsAllows("https://soft-200.invalid/jobs");
+      expect(gate.allowed).toBe(false);
+      expect(gate.reason).toBe("robots-unreadable");
     } finally {
       globalThis.fetch = realFetch;
     }
@@ -48,17 +89,18 @@ describe("gatedPortalRun", () => {
 describe("runUnifiedSearch robots gate (offline)", () => {
   test("root-disallowed everywhere yields an empty, loud run with zero fetches", async () => {
     // Block every aggregator origin plus every company-board origin.
+    const block = { allow: [], disallow: ["/"] };
     for (const url of Object.values(portalSeedUrls)) {
-      __robotsCache.set(new URL(url).origin, ["/"]);
+      __robotsCache.set(new URL(url).origin, block);
     }
-    __robotsCache.set("https://boards-api.greenhouse.io", ["/"]);
-    __robotsCache.set("https://api.lever.co", ["/"]);
-    __robotsCache.set("https://api.smartrecruiters.com", ["/"]);
-    __robotsCache.set("https://www.amazon.jobs", ["/"]);
+    __robotsCache.set("https://boards-api.greenhouse.io", block);
+    __robotsCache.set("https://api.lever.co", block);
+    __robotsCache.set("https://api.smartrecruiters.com", block);
+    __robotsCache.set("https://www.amazon.jobs", block);
     for (const e of loadRegistry()) {
       if (e.board === "workday") {
         const [tenant = "", , n = "3"] = e.slug.split("/");
-        __robotsCache.set(`https://${tenant}.wd${n}.myworkdayjobs.com`, ["/"]);
+        __robotsCache.set(`https://${tenant}.wd${n}.myworkdayjobs.com`, block);
       }
     }
     let fetched = false;

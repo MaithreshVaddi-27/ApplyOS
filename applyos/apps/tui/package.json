@@ -11,9 +11,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@applyos/core": "workspace:*",
-    "@applyos/matching": "workspace:*"
+    "@applyos/core": "workspace:*"
   },
+  "description": "Read-only terminal view over the ApplyOS snapshot. No framework, no writes.",
   "devDependencies": {
     "typescript": "5.9.3",
     "@types/bun": "1.4.3",

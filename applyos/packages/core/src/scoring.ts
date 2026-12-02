@@ -61,20 +61,33 @@ export interface ScoringTables {
   gates: GateDefinition[];
 }
 
-/** Walk up from this file to the folder holding framework/scoring.json. */
-function findScoringFile(): string {
+/**
+ * Walk up from this file to a file under the repository's `framework/` folder.
+ *
+ * Framework content (the scoring tables, the seen-store schema) lives at the
+ * repository root, not inside a package: the Python tooling must read it with
+ * no Bun installed, and the engine must read it without depending on the
+ * tooling. One locator, so a second framework file does not grow a second copy
+ * of this walk.
+ */
+export function findFrameworkFile(name: string): string {
   let dir = import.meta.dir;
   for (let i = 0; i < 8; i++) {
-    const candidate = join(dir, "framework", "scoring.json");
+    const candidate = join(dir, "framework", name);
     if (existsSync(candidate)) return candidate;
     const parent = join(dir, "..");
     if (parent === dir) break;
     dir = parent;
   }
   throw new Error(
-    "framework/scoring.json not found. The canonical scoring tables live at the repository root; " +
-      "without them the engine cannot know the spec's dimensions, weights, bands, or gates.",
+    `framework/${name} not found. Framework content lives at the repository root; ` +
+      "without it the engine cannot know the spec's tables or contracts.",
   );
+}
+
+/** Walk up from this file to the folder holding framework/scoring.json. */
+function findScoringFile(): string {
+  return findFrameworkFile("scoring.json");
 }
 
 function load(): ScoringTables {

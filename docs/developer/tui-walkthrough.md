@@ -5,8 +5,12 @@ instead of embedding images: images rot, and the repository has no image depende
 
 ## The terminal view
 
-The TUI reads the Phase 10 snapshot through the shared core reader. It has no framework and no
-write path.
+Two sources, because they answer two different questions. `pipeline` reads the Phase 10 tracker
+snapshot through the shared core reader — what has been applied to. `shortlist` and `detail` read
+`/rank`'s own output, `workspace/seen_jobs.json` — what the ranker actually scored. The tracker
+carries no scores and the seen store carries no application history, so neither can stand in for
+the other. Nothing is re-derived: the CLI reads the store, and a caller may inject its own
+`scoreSource` instead. The TUI has no framework and no write path.
 
 ```bash
 bun run applyos/apps/tui/src/index.ts pipeline
@@ -41,18 +45,27 @@ SHORTLIST
 2 of 6 shown
 ```
 
-Posting detail shows the Phase 5 explanation, the gates and the quoted evidence:
+Posting detail is addressed by the posting's id — its URL — and shows the explanation `/rank`
+persisted: the dimension rows, the gates, the quoted evidence, and the model that produced it.
+
+```bash
+bun run applyos/apps/tui/src/index.ts detail --id "https://example.com/jobs/1"
+```
 
 ```
 Backend Engineer
 Acme
 82 · Strong Fit
 
+stage experienced
+
 DIMENSIONS
-   technical    raw 0.90  contrib 0.27
+    technical    raw 0.90  weight 0.30  contrib 0.27
       "python"
-   behavioral   raw 0.80  contrib 0.12
-      "works well in a small team"
+    behavioral   raw 0.80  weight 0.15  contrib 0.12
+      (no quoted evidence recorded for this dimension)
+  - career       raw 0.00  weight 0.00  contrib 0.00
+      not evaluated: no quoted evidence from the posting
 
 GATES (9)
   PASS  eligibility
@@ -64,8 +77,16 @@ GAPS
   - kubernetes
 ```
 
-A dimension that was never evaluated is shown with a `-` marker, not scored as zero. With no
-tracker the TUI prints a setup hint instead of crashing:
+A dimension that was never evaluated is shown with a `-` marker, not scored as zero. A dimension
+that was scored without a quote reads `(no quoted evidence recorded for this dimension)`: the
+score counted, and the view says plainly that the reason for it is absent rather than inventing
+one. An entry with no stored explanation says so and points at `applyos rank` instead of
+rendering a blank panel.
+
+Everything printed here comes from a scraped posting or a hand-editable store, so it is
+untrusted: `safeText` strips ANSI and control sequences and collapses whitespace first, which
+means a job title cannot move the cursor, clear the screen, or forge a second row of output. With
+no tracker the `pipeline` view prints a setup hint instead of crashing:
 
 ```
 No tracker found.
@@ -73,6 +94,10 @@ No tracker found.
 Run /setup to create your profile, then /scrape and /rank to build a shortlist.
 This view is read-only: writes go through `applyos tracker set` or the specs.
 ```
+
+A workspace with nothing ranked gets its own message — `No ranked postings in
+workspace/seen_jobs.json` plus the command that fills it — because an empty shortlist and a
+missing store need different fixes.
 
 ## The dashboard
 

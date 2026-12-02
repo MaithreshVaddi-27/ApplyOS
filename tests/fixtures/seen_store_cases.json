@@ -1,0 +1,189 @@
+{
+  "$comment": "One corpus, two validators. applyos/packages/core/src/schema.ts (TypeScript) and tools/seen_schema.py (Python) both read framework/seen_store.schema.json; these cases pin them to the same verdicts and the same violation paths. A case with expected_paths [] is valid; otherwise the validator must report exactly those paths (as a sorted set) and nothing else.",
+  "cases": [
+    {
+      "why": "an empty store is valid: a workspace has not been scraped yet",
+      "expected_paths": [],
+      "doc": { "seen": {} }
+    },
+    {
+      "why": "the version marker is optional and additive",
+      "expected_paths": [],
+      "doc": { "schemaVersion": 1, "seen": {} }
+    },
+    {
+      "why": "a fully populated ranked entry, including its explanation",
+      "expected_paths": [],
+      "doc": {
+        "schemaVersion": 1,
+        "seen": {
+          "a": {
+            "title": "Backend Engineer",
+            "company": "Acme",
+            "location": "Bengaluru, India",
+            "url": "https://boards.example/acme/1",
+            "portal": "naukri",
+            "posted_date": "2026-10-05",
+            "status": "ranked",
+            "scores": { "technical": 80, "experience": 60, "behavioral": 70, "career": 75 },
+            "rank_score": 72,
+            "rank_verdict": "Good Fit",
+            "rank_date": "2026-10-13",
+            "rank_history": [{ "score": 70, "verdict": "Good Fit", "date": "2026-09-01" }],
+            "location_verdict": "PASS",
+            "language_gate": "PASS",
+            "language_note": "",
+            "deadline": null,
+            "strengths": ["python"],
+            "gaps": ["dbt"],
+            "explanation": {
+              "modelVersion": "1.0.0",
+              "stage": "experienced",
+              "dimensions": [
+                { "name": "technical", "weight": 0.3, "raw": 0.8, "contribution": 0.24, "evidence": "python", "status": "scored" },
+                { "name": "experience", "weight": 0.25, "raw": 0.6, "contribution": 0.15, "evidence": null, "status": "unattributed" }
+              ],
+              "gates": [{ "gate": "location", "verdict": "PASS", "note": "" }],
+              "notes": ["posted 12d ago"]
+            }
+          }
+        }
+      }
+    },
+    {
+      "why": "an unknown field is additive and allowed - the scraper owns fields /rank does not",
+      "expected_paths": [],
+      "doc": { "seen": { "a": { "title": "QA", "first_seen": "2026-10-01", "custom": { "any": 1 } } } }
+    },
+    {
+      "why": "null is a stated absence, not a missing value",
+      "expected_paths": [],
+      "doc": { "seen": { "a": { "location": null, "posted_date": null, "deadline": null } } }
+    },
+    {
+      "why": "the seen map must be an object",
+      "expected_paths": ["seen"],
+      "doc": { "seen": [] }
+    },
+    {
+      "why": "a missing seen map is a broken store, not an empty one",
+      "expected_paths": ["seen"],
+      "doc": { "schemaVersion": 1 }
+    },
+    {
+      "why": "the version marker is an integer",
+      "expected_paths": ["schemaVersion"],
+      "doc": { "schemaVersion": "1", "seen": {} }
+    },
+    {
+      "why": "each entry is an object keyed by the job key",
+      "expected_paths": ["seen[\"a\"]"],
+      "doc": { "seen": { "a": "just a string" } }
+    },
+    {
+      "why": "the score is a number, never a numeric string",
+      "expected_paths": ["seen[\"a\"].rank_score"],
+      "doc": { "seen": { "a": { "rank_score": "72" } } }
+    },
+    {
+      "why": "the location verdict vocabulary is closed",
+      "expected_paths": ["seen[\"a\"].location_verdict"],
+      "doc": { "seen": { "a": { "location_verdict": "maybe" } } }
+    },
+    {
+      "why": "the language gate is binary - there is no FLAG",
+      "expected_paths": ["seen[\"a\"].language_gate"],
+      "doc": { "seen": { "a": { "language_gate": "FLAG" } } }
+    },
+    {
+      "why": "strengths is an array, not one string",
+      "expected_paths": ["seen[\"a\"].strengths"],
+      "doc": { "seen": { "a": { "strengths": "python" } } }
+    },
+    {
+      "why": "each strength bullet is a string",
+      "expected_paths": ["seen[\"a\"].strengths[0]"],
+      "doc": { "seen": { "a": { "strengths": [1] } } }
+    },
+    {
+      "why": "scores values are numbers",
+      "expected_paths": ["seen[\"a\"].scores[\"technical\"]"],
+      "doc": { "seen": { "a": { "scores": { "technical": "80" } } } }
+    },
+    {
+      "why": "rank_history is an array of objects",
+      "expected_paths": ["seen[\"a\"].rank_history"],
+      "doc": { "seen": { "a": { "rank_history": {} } } }
+    },
+    {
+      "why": "an explanation without its model version cannot be interpreted",
+      "expected_paths": ["seen[\"a\"].explanation.modelVersion"],
+      "doc": { "seen": { "a": { "explanation": { "dimensions": [], "gates": [] } } } }
+    },
+    {
+      "why": "an explanation is an object, never null",
+      "expected_paths": ["seen[\"a\"].explanation"],
+      "doc": { "seen": { "a": { "explanation": null } } }
+    },
+    {
+      "why": "dimension evidence quotes a posting or is null - it is never a number",
+      "expected_paths": ["seen[\"a\"].explanation.dimensions[0].evidence"],
+      "doc": {
+        "seen": {
+          "a": {
+            "explanation": {
+              "modelVersion": "1.0.0",
+              "gates": [],
+              "dimensions": [
+                { "name": "technical", "weight": 0.3, "raw": 0.8, "contribution": 0.24, "evidence": 1, "status": "scored" }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "why": "dimension status is one of three words, so a reader never guesses",
+      "expected_paths": ["seen[\"a\"].explanation.dimensions[0].status"],
+      "doc": {
+        "seen": {
+          "a": {
+            "explanation": {
+              "modelVersion": "1.0.0",
+              "gates": [],
+              "dimensions": [
+                { "name": "technical", "weight": 0.3, "raw": 0.8, "contribution": 0.24, "evidence": "python", "status": "bogus" }
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "why": "a gate verdict is PASS|FAIL|FLAG",
+      "expected_paths": ["seen[\"a\"].explanation.gates[0].verdict"],
+      "doc": {
+        "seen": {
+          "a": {
+            "explanation": {
+              "modelVersion": "1.0.0",
+              "dimensions": [],
+              "gates": [{ "gate": "language", "verdict": "MAYBE", "note": "" }]
+            }
+          }
+        }
+      }
+    },
+    {
+      "why": "explanation notes are strings",
+      "expected_paths": ["seen[\"a\"].explanation.notes[0]"],
+      "doc": {
+        "seen": {
+          "a": {
+            "explanation": { "modelVersion": "1.0.0", "dimensions": [], "gates": [], "notes": [1] }
+          }
+        }
+      }
+    }
+  ]
+}

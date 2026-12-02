@@ -15,7 +15,7 @@
 | Provider CLI envelope `{meta, results}` | Yes (ADR-0006) | `/scrape`, external tooling |
 | `JobPosting` row shape | Yes | Every adapter, every consumer |
 | Tracker CSV schema | **Not versioned yet** | `/outcome`, `/html-report`, `/notion-sync`, `/rank` |
-| `seen_jobs.json` shape | Internal | `/scrape`, `/rank` |
+| `seen_jobs.json` shape | Internal — pinned by [`framework/seen_store.schema.json`](../../framework/seen_store.schema.json) | `/scrape`, `/rank`, `applyos-tui` |
 | `input/` and `output/` layout | Yes | The candidate, `/setup` |
 | Python tool CLIs (`tools/*.py`) | Internal, but stable in practice | The specs, CI |
 | `salary_lookup.py` | Partly public | `/setup`, `/apply` |
@@ -216,7 +216,7 @@ on read, never written, so a workspace never needs rewriting to stay readable.
 |---|---|---|
 | **Stable** | Will not break without a major version | `applyos scrape --format json`, the provider envelope |
 | **Evolving** | May gain fields or commands in a minor version | `applyos rank --format json` |
-| **Internal** | May change in any release; not part of the contract | `seen_jobs.json` internals, `tools/*.py` arguments |
+| **Internal** | May change in any release; not part of the contract | `seen_jobs.json` internals (validated against `framework/seen_store.schema.json` at every write), `tools/*.py` arguments |
 
 **The rule for internal surfaces:** they are internal to a repo, but a **fork** may depend on
 them. When a fork dependency is known, promote the surface a tier and record it in

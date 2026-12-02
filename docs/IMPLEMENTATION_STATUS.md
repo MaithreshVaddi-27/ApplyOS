@@ -1,7 +1,8 @@
 # Implementation Status Ledger
 
 > **Purpose:** one authoritative table of what ApplyOS actually does today, with evidence.
-> Every row was verified against the repository at commit `78813db` on **2026-11-13**.
+> Every row was verified against the working tree at `add39b9` plus the uncommitted change set on
+> **2026-12-02**.
 > **Rule:** nothing is claimed here that was not read in source, exercised by a test, or
 > observed in a local run.
 
@@ -16,13 +17,14 @@
 | `DEPRECATED` | Present, scheduled for removal |
 | `UNKNOWN` | Not verified — see [OPEN_QUESTIONS.md](./OPEN_QUESTIONS.md) |
 
-**Verification commands used for this ledger** (all run locally on 2026-11-13):
+**Verification commands used for this ledger** (all run locally on 2026-12-02):
 
 ```
-python -m unittest discover -s tests -t .          → 526 pass, 1 skipped
-cd applyos && bun run test                        → 196 pass, 0 fail (23 files)
-cd applyos && bun run --filter "*" typecheck       → 6/6 exit 0
+python -m unittest discover -s tests -t .          → 666 pass, 1 skipped (52 files)
+cd applyos && bun test                             → 648 pass, 0 fail (52 files)
+cd applyos && bun run --filter "*" typecheck       → 8/8 exit 0
 bun run test (in each .agents/skills/*/cli)       → 12/12 suites, 0 fail
+python tools/check_contribution.py                 → 12/12 checks passed
 python tools/lint_skills.py                       → OK (34 skills, 12 commands)
 python tools/security_guards.py                   → OK
 python tools/check_links.py                       → OK
@@ -137,16 +139,16 @@ and [design/provider-sdk.md](./design/provider-sdk.md).
 | Package | State | Notes |
 |---|---|---|
 | `apps/cli` | `IMPLEMENTED` | `applyos scrape \| rank \| apply [--batch] \| tracker list/set/migrate \| snapshot \| profile validate \| eval \| doctor \| contract`, plus `--version`. Phase 10 froze the surface: additive only within a major version |
-| `packages/core` | `IMPLEMENTED` | `types.ts` (`JobPosting`, `SearchMeta`, `SourceNote`, `CandidateStage`), `fetch.ts` (20 s timeout, 1 retry, body-read race, 300 ms pacing, UA `applyos/0.1 (personal use)`), `robots.ts`, `dedupe.ts` (URL normalisation + requisition-spread collapse), `format.ts`, `stages.ts`, `guards.ts`, `cli-args.ts` |
+| `packages/core` | `IMPLEMENTED` | `types.ts` (`JobPosting`, `SearchMeta`, `SourceNote`, `CandidateStage`), `fetch.ts` (per-attempt timeout plus a total deadline, up to 5 retries with exponential backoff and jitter, `Retry-After` honoured, permanent 4xx never retried, body-read race, 300 ms pacing, UA `applyos/0.1 (personal use)`), `robots.ts` (per-origin policy cache, one-hour TTL, expired-and-unreadable denies, sitemap discovery only), `schema.ts` (the seen-store validator, reading `framework/seen_store.schema.json`), `atomic.ts` (temp-file-and-rename write), `dedupe.ts` (URL normalisation + requisition-spread collapse), `format.ts`, `stages.ts`, `guards.ts`, `cli-args.ts` |
 | `packages/company-scraper` | `IMPLEMENTED` | 5 connectors (amazon, greenhouse, lever, smartrecruiters, workday), all thin surfaces over the SDK, + `registry.yaml` with **7 seeded companies**. Verified live: groww, cred, Freshworks, jiostar |
 | `packages/provider` | `IMPLEMENTED` | The provider SDK. One implementation per board behind a typed interface; zero runtime dependencies; `ProviderError` with the shared vocabulary; a reusable `contractSuite`; `registry.yaml` as the unified 14-board registry with `providerStatus()` (`ok` / `disabled` / `skipped (not installed)`). All six aggregators — `remoteok`, `remotive`, `freehire`, `unstop`, `weworkremotely`, `arbeitnow` — plus eight ATS boards — `greenhouse`, `lever`, `smartrecruiters`, `workday`, `amazon`, `ashby`, `salesforce`, `eightfold` — are implemented |
 | `packages/portals` | `IMPLEMENTED` | 6 adapters, all thin surfaces over the SDK: `remoteok.ts`, `remotive.ts`, `freehire.ts`, `unstop.ts`, `weworkremotely.ts` and `arbeitnow.ts` |
 | `packages/matching` | `IMPLEMENTED` | The nine canonical gates (`gates.ts`) + one four-dimension scoring model (`score.ts`: technical/experience deterministic, behavioral/career from a versioned `JudgmentInput`) + `explain.ts` (`ScoreExplanation`, contributions sum to the score) + `weights.ts` (thin adapter over core's reader). Five canonical bands, `modelVersion` on every score. |
 | `packages/docgen` | `IMPLEMENTED` | Builds the pack: resume Markdown, pitch, follow-up, gaps, claim traces; Phase 6 adds the shared profile schema/reader (`profile.ts`) and the Document Manifest (`manifest.ts`) emitted with every pack |
 | `evals` | `IMPLEMENTED` | Phase 9: redacted, provenance-tagged corpus; four offline deterministic runners; measured baselines; a CI tolerance gate; `applyos eval [suite]` |
-| `apps/tui` | `IMPLEMENTED` | Phase 10: read-only terminal view over the shared snapshot — pipeline, shortlist with bands and gaps, posting detail with the Phase 5 explanation and quoted evidence. No framework, no write path |
+| `apps/tui` | `IMPLEMENTED` | Phase 10: read-only terminal view. `pipeline` groups applications by status from the shared snapshot; `shortlist` and `detail` read `/rank`'s store (`workspace/seen_jobs.json`), showing score, band, gaps and the explanation `/rank` persisted — per-dimension rows with their quote or an explicit `unattributed`, the gate verdicts, and the reasons an entry was vetoed. `safeText` strips ANSI/control sequences before anything reaches the terminal. A caller can inject its own `scoreSource`. No framework, no write path |
 | `examples/example-search` | `IMPLEMENTED` | Phase 12: worked, zero-dependency provider (Arbeitnow) re-exporting the SDK, with a fixture-only contract harness and its own CI job. Not a live portal — the contribution template |
-| `tools/check_contribution.py` | `IMPLEMENTED` | Phase 12: one cross-platform, offline command that runs everything CI runs (10/10 checks green); thin `scripts/check.sh` and `scripts/check.ps1` wrappers |
+| `tools/check_contribution.py` | `IMPLEMENTED` | Phase 12: one cross-platform, offline command that runs everything CI runs (12/12 checks green, including dependency hygiene); thin `scripts/check.sh` and `scripts/check.ps1` wrappers |
 
 **Known engine gaps:**
 
@@ -169,13 +171,13 @@ and [design/provider-sdk.md](./design/provider-sdk.md).
 
 | Tool | State | Purpose |
 |---|---|---|
-| `tools/rank_state.py` | `IMPLEMENTED` | `candidates` / `sweep` / `apply`; keeps `seen_jobs.json` out of the model context. Encodes `WEIGHTS` + `STAGE_WEIGHTS` (`rank_state.py:54-60`) mirroring `04-job-evaluation.md` |
+| `tools/rank_state.py` | `IMPLEMENTED` | `candidates` / `sweep` / `apply` / `validate`; keeps `seen_jobs.json` out of the model context. Encodes `WEIGHTS` + `STAGE_WEIGHTS` (`rank_state.py:54-60`) mirroring `04-job-evaluation.md`. `apply` persists an `explanation` per ranked entry (`modelVersion`, per-dimension weight/raw/contribution/`evidence`/status, validated gates, optional `notes` and `judgmentVersion`) and validates the whole store against the schema before replacing a byte; `validate` runs the same check read-only |
 | `tools/security_guards.py` | `IMPLEMENTED` | Allowlist parity, blanket-grant refusal, `defaultMode` check, gitignore rules, nested-`.gitignore` negation review, manifest scan over `.agents/**` **and** `applyos/` |
 | `tools/verify_pdf.py` | `IMPLEMENTED` | Page count, text-layer extraction (pypdf → Poppler), `--contains`, `--check-ats` |
 | `tools/lint_skills.py` | `IMPLEMENTED` | 34 skills, 12 commands, `settings.json` |
 | `tools/check_links.py` | `IMPLEMENTED` | Links, spec paths, `cd` targets, referenced tools, Mermaid sanity. Wired into CI as the `docs` job |
 | `tools/spec_parity.py` | `IMPLEMENTED` | Compares the spec, the tooling, and the engine. Wired into CI as a step in the `lint` job |
-| `tools/robots_check.py` | `IMPLEMENTED` | robots.txt evaluation; fail-closed on orphan blocks |
+| `tools/robots_check.py` | `IMPLEMENTED` | robots.txt evaluation; fail-closed on orphan blocks; pinned to the engine's evaluator by `tests/fixtures/robots_cases.json` and `tests/test_robots_parity.py` |
 | `tools/check_framework_version.py` | `IMPLEMENTED` | `framework_version` marker drift |
 | `tools/convert_salary_excel.py` | `IMPLEMENTED` | Salary spreadsheet → JSON |
 | `salary_lookup.py` | `PARTIAL` | Root-level. Requires `salary_data.json`, which **does not exist** in this checkout (only `salary_data.example.json`) |
@@ -230,7 +232,13 @@ engine now reads the same table, uses the five bands and nine canonical gates, a
 | `framework/scoring.json` | `IMPLEMENTED` | **The canonical scoring tables** — dimensions, stage weights, bands, and the gate definitions. One file, read by the spec layer (as the reference), the Python tooling, and the engine |
 | `applyos/packages/core/src/scoring.ts` | `IMPLEMENTED` | The engine's reader for the canonical tables, plus `bandFor()` and `gateRunsFor()` |
 | `applyos/packages/core/src/errors.ts` | `IMPLEMENTED` | The error vocabulary. Every code either layer can emit, with its meaning, its layer, and its retryability |
-| `applyos/packages/core/src/state.ts` | `IMPLEMENTED` | The seen-store contract: the format, `schemaVersion`, the legacy-location migration, and an atomic write |
+| `applyos/packages/core/src/state.ts` | `IMPLEMENTED` | The seen-store contract: the format, `schemaVersion`, the legacy-location migration, and a validated atomic write |
+| `framework/seen_store.schema.json` | `IMPLEMENTED` | **The one seen-store schema.** Read by `applyos/packages/core/src/schema.ts` and `tools/seen_schema.py`; both replay `tests/fixtures/seen_store_cases.json`, so the runtimes cannot drift. Unknown legacy fields stay allowed and ignored, so an older hand-edited store stays readable |
+| `applyos/packages/core/src/schema.ts` | `IMPLEMENTED` | The TypeScript half of that schema, applied by `writeSeenStore` before a write |
+| `applyos/packages/core/src/atomic.ts` | `IMPLEMENTED` | One temp-file-and-rename write, so an interrupted write leaves the previous store intact rather than a truncated one |
+| `tools/seen_schema.py` | `IMPLEMENTED` | The Python half. Stdlib only, because the `python-tests` CI job installs no Bun |
+| `tools/check_dependencies.py` | `IMPLEMENTED` | Fails on a declared workspace dependency no source imports (and the reverse); wired into `check_contribution.py` as the dependency-hygiene gate |
+| `tools/rank_state.py validate` | `IMPLEMENTED` | Read-only schema check of the store, so an agent can inspect it before trusting a write |
 | `tools/rank_state.py compact` | `IMPLEMENTED` | The answer to Q9. Drops entries that can never come back; dry-run by default |
 | `tests/test_error_vocabulary.py` | `IMPLEMENTED` | Scans every source file for emitted codes and asserts each is registered |
 | `tests/test_state_contract.py` | `IMPLEMENTED` | 12 tests over the compaction rule and the state contract |

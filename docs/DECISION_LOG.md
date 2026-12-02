@@ -17,6 +17,8 @@
 | 0006 | Every provider ships to one contract | accepted | 2026-10-07 | [record](architecture/adr/0006-portal-skill-contract.md) |
 | 0007 | Converge the engine and the spec layer onto one core | **accepted** | 2026-11-13 | [record](architecture/adr/0007-converge-engine-and-workflows.md) |
 | 0008 | One implementation per board, behind the SDK | **proposed** | 2026-11-13 | [record](architecture/adr/0008-single-provider-implementation.md) |
+| 0009 | One scoring model, with a versioned judgment input | accepted | 2026-11-26 | [record](architecture/adr/0009-one-scoring-model.md) |
+| 0010 | Explanations are persisted; one schema guards the seen store | accepted | 2026-12-02 | [record](architecture/adr/0010-persisted-explanations-one-schema.md) |
 
 ## One-line summaries
 
@@ -56,6 +58,20 @@ search the engine runs.
 Five boards had two implementations with different contracts. A shared provider SDK replaced both;
 all 14 boards now have one implementation and two thin surfaces. See
 [architecture/adr/0008-single-provider-implementation.md](architecture/adr/0008-single-provider-implementation.md).
+
+**ADR-0009 — One scoring model, with a versioned judgment input (ACCEPTED, Phase 5).**
+One weight table (`framework/scoring.json`), one band set, one gate list. The engine reads it at
+runtime instead of carrying a copy, and every score carries a `ScoreExplanation` and a
+`modelVersion`. See
+[architecture/adr/0009-one-scoring-model.md](architecture/adr/0009-one-scoring-model.md).
+
+**ADR-0010 — Explanations are persisted; one schema guards the seen store (ACCEPTED).**
+A ranked entry carries the derivation of its score — per-dimension rows with their quote or an
+explicit `unattributed`, the gate verdicts, the `modelVersion` — so "why was this excluded" is
+answered from the store instead of a re-run. `framework/seen_store.schema.json` is the one
+schema, implemented by both the engine and the Python tooling against a shared fixture corpus and
+enforced at the write boundary. See
+[architecture/adr/0010-persisted-explanations-one-schema.md](architecture/adr/0010-persisted-explanations-one-schema.md).
 
 ## Decisions deliberately *not* recorded as ADRs
 

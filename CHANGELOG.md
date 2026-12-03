@@ -343,6 +343,15 @@ methodology files tell you which of your customized files a release touched.
 
 ### Fixed
 
+- **The engineering baseline reports the estate that exists.** `docs/engineering/README.md`
+  still said Layer 4 did not exist and quoted 168 engine tests, 492 Python tests and a 6/6
+  typecheck; `docs/engineering/testing.md` quoted 648 engine tests and 12 provider CLIs;
+  `docs/IMPLEMENTATION_STATUS.md` quoted 8/8 typechecks, 12 CLI suites and 34 skills. Every
+  figure was re-measured on the clean tree at `4e27d76`: 660 engine tests over 52 files, 666
+  Python tests (1 skipped) over 52 files, 9/9 typechecks, 13 provider CLI suites with 525
+  tests, and lint at 35 skills. The two claims that had turned false rather than stale are
+  corrected as well: Phase 9 shipped the evaluation layer, and CI still has no coverage job —
+  so [testing.md](docs/engineering/testing.md) now says that instead of promising one.
 - **Dedupe no longer treats a shared title as an identity, and the corpus has no false merges
   left.** `collapseReqSpread` keyed an id-less posting by `company|title`, so two openings with
   the same title at one company collapsed into one row — the recorded case was a pair of

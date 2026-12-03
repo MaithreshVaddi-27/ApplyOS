@@ -35,11 +35,13 @@ python tools/check_framework_version.py           → OK
 
 ## 1. Workflow commands
 
-Twelve canonical specs in `.claude/commands/`, plus one skill-backed command
-(`/scrape` lives in `.claude/skills/job-scraper/SKILL.md`). All are `IMPLEMENTED` as
-specifications, and `tools/check_specs.py` checks every one in CI against eight conformance
-rules — status vocabulary, step order, declared contracts and files written — so the specs are
-checked, not merely trusted.
+Twelve canonical specs in `.claude/commands/`, plus two skill-backed commands
+(`/scrape` lives in `.claude/skills/job-scraper/SKILL.md`, `/upskill` in
+`.claude/skills/upskill/SKILL.md`). All are `IMPLEMENTED` as specifications.
+`tools/check_specs.py` checks the twelve canonical specs in CI against eight conformance
+rules — status vocabulary, step order, declared contracts and files written — and
+`tools/lint_skills.py` checks every skill's frontmatter, including the two skill-backed
+commands, so the specs are checked, not merely trusted.
 
 | Command | Canonical spec | State | Reads | Writes | Notes |
 |---|---|---|---|---|---|
@@ -56,6 +58,7 @@ checked, not merely trusted.
 | `/add-portal` | `.claude/commands/add-portal.md` | `IMPLEMENTED` | `linkedin-search` as reference, target portal | `.agents/skills/<name>/**` | Scaffolds a provider CLI to the portal-skill contract. Mandatory live test run before registration |
 | `/add-template` | `.claude/commands/add-template.md` | `IMPLEMENTED` | `templates/**/TEMPLATE.md`, user files | `templates/cv/<name>/**` or `templates/resume/<name>/**`, managed block in `05-cv-templates.md` | Mandatory test compile before activation. Exactly one managed block per document type |
 | `/reset` | `.claude/commands/reset.md` | `IMPLEMENTED` | profile files, `input/**` | profile files (restored), `input/*` deleted | Destructive. Requires typing `RESET` in caps |
+| `/upskill` | `.claude/skills/upskill/SKILL.md` | `IMPLEMENTED` | tracker, `workspace/seen_jobs.json`, `01-candidate-profile.md`, `output/reports/upskill/*` | `output/reports/upskill/report-YYYY-MM-DD.md` (targeted: `…-<company>-<role>.md`) | Aggregate mode reads ranked postings (`rank_score >= 45`); targeted mode takes a URL. Always saves the report |
 
 ---
 
@@ -80,7 +83,7 @@ checked, not merely trusted.
 
 | Runtime | Adapter | State | Evidence |
 |---|---|---|---|
-| OpenCode (reference) | `.opencode/command/*.md` (13 files) | `IMPLEMENTED` | Each is a 7-line thin pointer to a canonical spec |
+| OpenCode (reference) | `.opencode/command/*.md` (14 files) | `IMPLEMENTED` | Each is a 7-line thin pointer to a canonical spec |
 | Claude Code | `.claude/` native + `.claude/settings.json` | `IMPLEMENTED` | 23-entry Bash allowlist |
 | Codex CLI | `AGENTS.md` routing table + `.codex/agents/*.toml` | `IMPLEMENTED` | Adapter is a routing table, not a command set |
 | Antigravity | `.agents/skills/` auto-discovery | `IMPLEMENTED` | No dedicated adapter directory; discovery is native |
@@ -117,7 +120,7 @@ TypeScript, and satisfies the portal-skill contract.
 | `weworkremotely-search` | 28 | Remote global | **Migrated onto the provider SDK** — `applyos/packages/provider/src/weworkremotely.ts`; its engine adapter read a `<location>` tag the feed does not carry, so its rows had no place |
 | `freehire-search` | 76 | Aggregator | **Migrated onto the provider SDK** — `applyos/packages/provider/src/freehire.ts` |
 | `cutshort-search` | 30 | India, startup | |
-| `careers-search` | 56 | 8 ATS connectors | The company-portal scraper; see [COMPANY_PORTAL_SCRAPER.md](./COMPANY_PORTAL_SCRAPER.md) |
+| `careers-search` | 72 | 8 ATS connectors | The company-portal scraper; see [COMPANY_PORTAL_SCRAPER.md](./COMPANY_PORTAL_SCRAPER.md) |
 | `arbeitnow-search` | 14 | EU remote | **New in Phase 4.6** — a provider CLI over `applyos/packages/provider/src/arbeitnow.ts`; the board was engine-only before |
 
 **Shared plumbing:** `.agents/skills/cli-shared/src/{errors,flags,entities,text}.ts` — imported by
@@ -176,7 +179,7 @@ and [design/provider-sdk.md](./design/provider-sdk.md).
 | `tools/security_guards.py` | `IMPLEMENTED` | Allowlist parity, blanket-grant refusal, `defaultMode` check, gitignore rules, nested-`.gitignore` negation review, manifest scan over `.agents/**` **and** `applyos/` |
 | `tools/verify_pdf.py` | `IMPLEMENTED` | Page count, text-layer extraction (pypdf → Poppler), `--contains`, `--check-ats` |
 | `tools/lint_skills.py` | `IMPLEMENTED` | 35 skills, 12 commands, `settings.json` |
-| `tools/check_specs.py` | `IMPLEMENTED` | Eight conformance rules over the 12 command specs and the job-scraper skill — status vocabulary, step order, declared contracts, files written |
+| `tools/check_specs.py` | `IMPLEMENTED` | Eight conformance rules over the 12 command specs — status vocabulary, step order, declared contracts, files written. It does not read the skill-backed commands; `tools/lint_skills.py` checks those |
 | `tools/check_links.py` | `IMPLEMENTED` | Links, spec paths, `cd` targets, referenced tools, Mermaid sanity. Wired into CI as the `docs` job |
 | `tools/spec_parity.py` | `IMPLEMENTED` | Compares the spec, the tooling, and the engine. Wired into CI as a step in the `lint` job |
 | `tools/robots_check.py` | `IMPLEMENTED` | robots.txt evaluation; fail-closed on orphan blocks; pinned to the engine's evaluator by `tests/fixtures/robots_cases.json` and `tests/test_robots_parity.py` |
@@ -261,7 +264,7 @@ the same numbers from a file instead of hard-coding them.
 
 | Item | State | Notes |
 |---|---|---|
-| CI | `IMPLEMENTED` | `.github/workflows/ci.yml`: **11** jobs (lint, security-guards, **docs**, python-tests, dependency-review, latex-smoke, latex-smoke-bookworm, discover-clis, cli-checks, applyos-checks, placeholder-integrity). Actions pinned to commit SHAs; `permissions: contents: read` |
+| CI | `IMPLEMENTED` | `.github/workflows/ci.yml`: **14** jobs (lint, spec-conformance, security-guards, **docs**, python-tests, eval, dependency-review, latex-smoke, latex-smoke-bookworm, discover-clis, cli-checks, example-provider, applyos-checks, placeholder-integrity). Actions pinned to commit SHAs; `permissions: contents: read` |
 | Python test matrix | `IMPLEMENTED` | ubuntu + windows + macos, Python 3.12 only |
 | Engine CI matrix | `IMPLEMENTED` | Same 3 OSes, `bun run test` + `bun run --filter "*" typecheck` |
 | Portal CLI CI | `IMPLEMENTED` | Matrix **discovered** from `.agents/skills/*/cli/package.json`, so `/add-portal` additions are picked up automatically |
@@ -299,7 +302,7 @@ in those tables (`salary_lookup.py`); every other row reads `IMPLEMENTED` there.
 
 | Category | `IMPLEMENTED` | `PARTIAL` | `PROPOSED` | `DEPRECATED` | `MISSING` |
 |---|---|---|---|---|---|
-| Commands (13 incl. `/scrape`) | 13 | 0 | 0 | 0 | 0 |
+| Commands (14 incl. `/scrape`, `/upskill`) | 14 | 0 | 0 | 0 | 0 |
 | Methodology skills | 10 | 0 | 0 | 0 | 0 |
 | Runtime adapters | 6 | 0 | 0 | 0 | 0 |
 | Provider CLIs | 13 | 0 | 0 | 0 | 0 |

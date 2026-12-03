@@ -110,7 +110,7 @@ hand-implements dedupe. If a step is expressible as code, it is code.
 
 **Why this mattered.** At blueprint time the engine had 168 passing tests protecting code no
 workflow reached. Phase 2 made the core reachable from the spec layer; today the engine suite is
-546 tests and the Python tooling suite is 627, both running in CI.
+660 tests and the Python tooling suite is 666, both running in CI.
 
 ### 3.2 The provider SDK becomes the single extension point
 
@@ -233,7 +233,7 @@ This matters as much as what does.
 | **The portal-skill contract** | ADR-0006. Extended, not replaced — the CLI form stays for external contributors |
 | **Zero runtime dependencies for provider CLIs** | Keeps a CLI usable in any environment with `bun` and nothing else |
 | **The tracker CSV** | Human-inspectable, diffable, tool-agnostic |
-| **The 13 workflows** | The lifecycle is feature-complete; new commands face a high bar (`CONTRIBUTING.md`) |
+| **The 14 workflows** | The lifecycle is feature-complete; new commands face a high bar (`CONTRIBUTING.md`) |
 | **The permission allowlist model** | It works, and CI keeps it honest |
 | **The `applyos` CLI name and shape** | `scrape`, `rank`, `apply` — already good |
 

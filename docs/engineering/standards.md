@@ -91,7 +91,7 @@ assertion must be `toBeNull()` — not `toBeUndefined()`, not `toBe("")`.
 
 Documentation drift is this repository's most frequent defect class. The 2026-10-09 audit found
 `cd cv` paths that no longer existed, a "445 tests" claim that was never updated, a skill count
-of 20 that is now 34, and a `.zcode/` folder that does not exist.
+of 20 that is now 35, and a `.zcode/` folder that does not exist.
 
 **Rules.**
 

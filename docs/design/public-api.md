@@ -43,7 +43,8 @@ applyos <command> [flags] --format json
 - **No runtime-specific behaviour.** Nothing in the core or a spec branches on which agent is
   running. The MCP-capability mapping in `/gmail-sync` and `/notion-sync` is a binding a runtime
   provides, not a branch in the workflow.
-- **The 13 workflow commands** are the slash commands in `AGENTS.md`'s routing table; the engine
+- **The 14 workflow commands** are the slash commands in `AGENTS.md`'s routing table (12 command
+  specs plus the skill-backed `/scrape` and `/upskill`); the engine
   commands (`scrape`, `rank`, `apply`, `tracker`, `snapshot`, `profile validate`, `doctor`, `eval`,
   `contract`) are their deterministic core. The surface is **stable from Phase 10**: additive
   changes only within a major version. `--version` prints the core version.

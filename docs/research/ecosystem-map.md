@@ -8,7 +8,7 @@
 
 | Dependency | Type | How ApplyOS uses it | If abandoned |
 |---|---|---|---|
-| **Bun** | Runtime + package manager | The engine monorepo and all 12 provider CLIs; `bun test`, `bun run`, workspace linking | Rewrite the engine and CLIs for Node/Deno. The code is TypeScript with few Bun-only APIs (`bun:test`), so this is a port, not a redesign — but it is a real rewrite |
+| **Bun** | Runtime + package manager | The engine monorepo and all 13 provider CLIs; `bun test`, `bun run`, workspace linking | Rewrite the engine and CLIs for Node/Deno. The code is TypeScript with few Bun-only APIs (`bun:test`), so this is a port, not a redesign — but it is a real rewrite |
 | **Python 3.10+ (stdlib only)** | Runtime for `tools/` | Every guard, checker, PDF verifier, salary tool and the fetch helpers — no pip dependency at runtime | Rewrite `tools/` in another language; the stdlib-only discipline keeps this bounded. `pyyaml` is a CI-only convenience for the lint tool |
 | **TypeScript / `tsc`** | Dev-only type checker | Per-package `typecheck` scripts; never shipped at runtime | Drop static typing; the zero-runtime-dependency contract means nothing breaks at runtime, but review quality falls |
 

@@ -343,6 +343,16 @@ methodology files tell you which of your customized files a release touched.
 
 ### Fixed
 
+- **The living docs report the workflow routes, provider CLIs and CI jobs that exist.** The
+  routing table in `AGENTS.md` has 14 routes (12 canonical command specs plus the skill-backed
+  `/scrape` and `/upskill`), but `docs/IMPLEMENTATION_STATUS.md` counted 13, listed 13 OpenCode
+  adapters, and claimed `check_specs.py` checked every spec including the skill-backed ones when
+  it only reads `.claude/commands/*.md`. `docs/design/public-api.md` and
+  `docs/architecture/target-architecture.md` also said 13 workflow commands. Re-counted on the
+  clean tree: 14 OpenCode adapters, 14 CI jobs in `.github/workflows/ci.yml` (the ledger said
+  11 and omitted `spec-conformance`, `eval` and `example-provider`), 13 provider CLIs (not 12),
+  and 10 methodology skills (not 9). `careers-search` now reports its measured 72 tests rather
+  than 56, and the ledger's 546/627 test pair is the measured 660/666.
 - **The engineering baseline reports the estate that exists.** `docs/engineering/README.md`
   still said Layer 4 did not exist and quoted 168 engine tests, 492 Python tests and a 6/6
   typecheck; `docs/engineering/testing.md` quoted 648 engine tests and 12 provider CLIs;

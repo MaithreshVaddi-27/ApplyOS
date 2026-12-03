@@ -69,9 +69,9 @@ Every runtime reaches the same canonical specs. See ADR-0002 for why.
 | Path | Purpose |
 |---|---|
 | `.claude/commands/*.md` | The 12 workflow specs — **canonical** |
-| `.claude/skills/*/SKILL.md` | The 9 methodology skills — **canonical** |
+| `.claude/skills/*/SKILL.md` | The 10 methodology skills — **canonical** |
 | `.claude/skills/job-scraper/SKILL.md` | The `/scrape` spec |
-| `.agents/skills/*-search/cli/` | The 12 provider CLIs |
+| `.agents/skills/*-search/cli/` | The 13 provider CLIs |
 | `.agents/skills/cli-shared/src/` | Shared CLI plumbing |
 | `.opencode/`, `.codex/` | Thin-pointer adapters |
 | `applyos/` | The Bun/TypeScript engine |

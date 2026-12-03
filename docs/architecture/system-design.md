@@ -122,7 +122,7 @@ gate, not a convention.
 ```mermaid
 flowchart LR
   Q["search-queries.md<br/>Stage Profile + portal sets"] --> SPEC["job-scraper/SKILL.md"]
-  SPEC -->|"bun run .../cli.ts search"| CLIs["12 provider CLIs"]
+  SPEC -->|"bun run .../cli.ts search"| CLIs["13 provider CLIs"]
   CLIs -->|"{meta,results}"| SPEC
   SPEC -->|"dedupe vs seen store + tracker"| SEEN["workspace/seen_jobs.json"]
   SPEC -->|"present + referral links"| U["Candidate"]

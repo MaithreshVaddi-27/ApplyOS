@@ -47,7 +47,7 @@ consumers loudly) · `loose` (safe to change in isolation).
 |---|---|---|---|
 | A provider CLI's `cli.ts` | `/scrape` Step 1b (via the spec's documented flags) | tight | That CLI's own `bun run test`; the `cli-checks` CI matrix |
 | A provider CLI's `SKILL.md` | `/scrape` Step 1b reads it for flags; the health check toggles `enabled:` | tight | `tests/test_scrape_contract.py` |
-| `.agents/skills/cli-shared/src/*.ts` | 12 provider CLIs (relative imports) | tight | Every CLI suite; `tests/test_lint_skills.py` |
+| `.agents/skills/cli-shared/src/*.ts` | 13 provider CLIs (relative imports) | tight | Every CLI suite; `tests/test_lint_skills.py` |
 | `.agents/skills/cli-shared/src/flags.ts` | All 12 CLIs | **tight** | Every CLI suite. The tokenizer has **4 distinct modes** (`none`, `int-only`, `cutshort`, `careers`) that encode per-CLI negative-number semantics. Changing one mode changes one CLI's behaviour |
 | `.agents/skills/cli-shared/src/errors.ts` | All 12 CLIs | tight | Every CLI suite. The stderr `{error, code}` shape and exit 1 are the contract |
 | `.agents/skills/cli-shared/src/entities.ts` | 7+ CLIs | medium | LinkedIn (strictest) and careers (`&#x2F;`, `&#x3D;`) have different needs |

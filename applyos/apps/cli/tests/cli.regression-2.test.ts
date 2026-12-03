@@ -23,6 +23,14 @@ function expectFail(result: ReturnType<typeof run>, error: string, code: string)
   expect(JSON.parse(result.stderr)).toEqual({ error, code });
 }
 
+test("scrape --format bogus fails with bad-format instead of printing a table", () => {
+  expectFail(
+    run("scrape", "--format", "bogus"),
+    "--format must be json|table|plain (got bogus)",
+    "bad-format",
+  );
+});
+
 test("scrape --type bogus fails with bad-type", () => {
   expectFail(
     run("scrape", "--type", "bogus", "--format", "json"),

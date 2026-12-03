@@ -34,7 +34,8 @@ applyos <command> [flags] --format json
 ```
 
 - **One command, one flag vocabulary.** `--format` is `json`, `table` or `plain` everywhere it is
-  offered; `--stage`, `--limit`, `--jobage` and `--query` mean the same thing in every command that
+  offered, and an unlisted value fails with `bad-format` rather than falling back to `table`;
+  `--stage`, `--limit`, `--jobage` and `--query` mean the same thing in every command that
   accepts them. A command that does not offer a flag says so in its `--help`.
 - **The JSON output is the contract.** A runtime that cannot run a shell reads the same JSON a human
   sees in `--format table`. Errors go to stderr as `{ "error": "...", "code": "..." }` with exit 1;

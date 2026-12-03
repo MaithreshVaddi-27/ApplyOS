@@ -190,7 +190,7 @@ export function parseNextDataJobs(html: string): JobCard[] {
     return jobResults.map((j) => {
       const fullId = j.slug ? `${j.id}-${j.slug}` : j.id
       const company = jobToCompany.get(j.id) || null
-      const loc = j.locationNames && j.locationNames.length > 0 ? j.locationNames.join(", ") : "Remote"
+      const loc = j.locationNames && j.locationNames.length > 0 ? j.locationNames.join(", ") : j.remote ? "Remote" : null
 
       let date: string | null = null
       if (j.liveStartAt) {

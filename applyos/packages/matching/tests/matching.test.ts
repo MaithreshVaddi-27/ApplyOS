@@ -54,8 +54,11 @@ describe("gates", () => {
   });
   test("language gate fails non-English requirements", () => {
     expect(languageGate("must be fluent Hindi for client work").verdict).toBe("FAIL");
+    expect(languageGate("must be fluent in Hindi for client work").verdict).toBe("FAIL");
     expect(languageGate("great communication skills").verdict).toBe("PASS");
     expect(languageGate("must have fluent English communication").verdict).toBe("PASS");
+    expect(languageGate("must be fluent in English and fluent with SQL").verdict).toBe("PASS");
+    expect(languageGate("fluent written and spoken English").verdict).toBe("PASS");
     expect(languageGate("fluent English required, German essential").verdict).toBe("FAIL");
   });
   test("batch gate enforces exclusive windows", () => {

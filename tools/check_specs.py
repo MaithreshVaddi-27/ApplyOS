@@ -63,8 +63,6 @@ def rel(path: Path) -> str:
 
 
 def vocabularies() -> tuple[frozenset[str], frozenset[str]]:
-    doc = json.loads(SCORING.read_text(encoding="utf-8"))
-    tracker = frozenset(band["name"] for band in doc["bands"])  # overwritten below
     tracker = frozenset(
         ["drafted", "applied", "interview", "offer", "hired", "rejected",
          "no_response", "offer_declined", "withdrawn"]

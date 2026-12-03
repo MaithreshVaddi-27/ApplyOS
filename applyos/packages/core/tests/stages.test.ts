@@ -39,6 +39,7 @@ describe("applyStageFilters", () => {
   test("null location never matches and never passes remote-global", () => {
     const nullRow = row({ id: "9", title: "Backend Dev", location: null, url: "https://example.com/jobs/null-1" });
     expect(applyStageFilters([nullRow], { location: "bengaluru" })).toHaveLength(0);
+    expect(applyStageFilters([nullRow], { location: "null" })).toHaveLength(0);
     expect(applyStageFilters([nullRow], { stage: "remote-global" })).toHaveLength(0);
     expect(applyStageFilters([nullRow], {})).toHaveLength(1);
   });

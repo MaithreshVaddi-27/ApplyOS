@@ -97,13 +97,17 @@ export function locationGate(posting: JobPosting, candidate: Candidate): GateRes
 }
 
 /** Non-English working-language requirements fail in this English-only edition. */
+const NON_ENGLISH_LANGUAGES =
+  "hindi|kannada|tamil|telugu|malayalam|marathi|bengali|gujarati|punjabi|urdu|odia|assamese|" +
+  "german|french|spanish|japanese|mandarin|cantonese|korean|arabic|portuguese|italian|dutch|russian|polish|danish|swedish|norwegian";
+
 export function languageGate(description: string): GateResult {
   if (!hasText(description)) return notEvaluated("language");
-  const fluent = description.match(/fluent\s+([a-z]+)/i);
-  if (fluent && fluent[1].toLowerCase() !== "english") {
+  const fluent = description.match(new RegExp(`\\bfluent\\s+(?:in\\s+)?(${NON_ENGLISH_LANGUAGES})\\b`, "i"));
+  if (fluent) {
     return { gate: "language", verdict: "FAIL", note: `requires working language: "${fluent[0]}"` };
   }
-  const m = description.match(/(hindi|kannada|tamil|telugu|malayalam|marathi|bengali|german|french|spanish|japanese|mandarin)\s*(required|must|essential)/i);
+  const m = description.match(new RegExp(`\\b(${NON_ENGLISH_LANGUAGES})\\s*(required|must|essential)\\b`, "i"));
   if (m) return { gate: "language", verdict: "FAIL", note: `requires working language: "${m[0]}"` };
   return pass("language");
 }

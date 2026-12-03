@@ -15,7 +15,6 @@ Stdlib only. Never follows a redirect to a file:// or data:// URL.
 """
 
 import argparse
-import gzip
 import sys
 import urllib.error
 import urllib.parse
@@ -40,24 +39,56 @@ HEADERS = {
 }
 
 
-def fetch(url: str, out: Path, timeout: float = 45) -> str:
+MAX_BYTES = 10 * 1024 * 1024  # 10 MiB cap against hostile oversized bodies / zip bombs
+
+
+class _HttpOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects to non-HTTP(S) schemes such as file://, data://, or ftp://."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        target = urllib.parse.urljoin(req.full_url, newurl)
+        scheme = urllib.parse.urlsplit(target).scheme.lower()
+        if scheme not in ("http", "https"):
+            raise ValueError(f"refusing redirect to non-HTTP URL scheme: {scheme!r}")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_HttpOnlyRedirectHandler)
+
+
+def _read_bounded(response, max_bytes: int = MAX_BYTES) -> bytes:
+    chunk = response.read(max_bytes + 1)
+    if len(chunk) > max_bytes:
+        raise ValueError(f"response body exceeded {max_bytes} byte limit")
+    return chunk
+
+
+def _decompress_bounded(raw: bytes, wbits: int, max_bytes: int) -> bytes:
+    decomp = zlib.decompressobj(wbits)
+    out = decomp.decompress(raw, max_bytes + 1)
+    if len(out) > max_bytes or decomp.unconsumed_tail:
+        raise ValueError(f"decompressed body exceeded {max_bytes} byte limit")
+    return out
+
+
+def fetch(url: str, out: Path, timeout: float = 45, max_bytes: int = MAX_BYTES) -> str:
     parsed = urllib.parse.urlsplit(url)
-    if parsed.scheme not in ("http", "https"):
+    if parsed.scheme.lower() not in ("http", "https"):
         raise ValueError(f"refusing non-HTTP URL scheme: {parsed.scheme!r}")
     request = urllib.request.Request(url, headers=HEADERS, method="GET")
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            raw = response.read()
+        with _OPENER.open(request, timeout=timeout) as response:
+            raw = _read_bounded(response, max_bytes)
             status = response.status
     except urllib.error.HTTPError as exc:
         # An HTTP error still has a body that can show a challenge page.
-        raw = exc.read()
+        raw = _read_bounded(exc, max_bytes)
         status = exc.code
     if raw[:2] == b"\x1f\x8b":
-        raw = gzip.decompress(raw)
+        raw = _decompress_bounded(raw, 16 + zlib.MAX_WBITS, max_bytes)
     elif raw[:1] == b"\x78":
         try:
-            raw = zlib.decompress(raw)
+            raw = _decompress_bounded(raw, zlib.MAX_WBITS, max_bytes)
         except zlib.error:
             pass
     out.parent.mkdir(parents=True, exist_ok=True)

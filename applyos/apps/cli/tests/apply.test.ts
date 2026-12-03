@@ -131,6 +131,28 @@ describe("runApply (pasted description, offline)", () => {
     });
   });
 
+  test("canonical graduationYear and salary floors from /setup profile also trigger gates", async () => {
+    const setupProfile = {
+      ...testProfile,
+      stage: "student",
+      graduationYear: 2026,
+      salary: { stipendFloor: 15000, ctcFloor: 12 },
+    };
+    await withProfile(setupProfile, async (profilePath) => {
+      const { gated } = await runApply({
+        ref: "https://example.com/jobs/128",
+        profilePath,
+        description: "Only 2024 batch graduates. Stipend 5000 per month. CTC 8 LPA.",
+        skills: ["python"],
+        locations: ["Bengaluru"],
+      });
+      const byGate = Object.fromEntries(gated.map((g) => [g.gate, g.verdict]));
+      expect(byGate.batch).toBe("FAIL");
+      expect(byGate.stipend).toBe("FAIL");
+      expect(byGate.compensation).toBe("FLAG");
+    });
+  });
+
   test("a pasted posting states no location rather than the string Unknown", async () => {
     await withProfile(testProfile, async (profilePath) => {
       const { pack, gated } = await runApply({

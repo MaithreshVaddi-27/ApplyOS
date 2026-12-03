@@ -49,7 +49,7 @@ application tracker.
 | **ATS check** | Story provenance prevents invented numbers; a check stops a PDF whose numbers appear in neither the CV nor the article digest | Grounding Audit + `verify_pdf.py --check-ats` + the Document Manifest cross-checked against extracted PDF text | Comparable; ApplyOS's manifest makes it checkable |
 | **Cover letter** | Full generator, four angle prompts, A4 PDF | **None** | **career-ops ahead** — a real gap |
 | **Application autofill** | `prepare-application.mjs`, stops before Submit | Skill guidance only; no automation | **career-ops ahead** |
-| **Ghost-job / repost detection** | `detect-reposts.mjs`, `analyze-patterns.mjs`, `stats.mjs` | `/outcome` follow-up cadence plus a measured dedupe suite | **career-ops ahead**; ApplyOS's false-merge rate is now measured (0.6667) |
+| **Ghost-job / repost detection** | `detect-reposts.mjs`, `analyze-patterns.mjs`, `stats.mjs` | `/outcome` follow-up cadence plus a measured dedupe suite | **career-ops ahead**; ApplyOS's false-merge rate is measured (0.0000 on eight labelled pairs) |
 | **Contact discovery** | Finds the hiring manager, drafts a ≤300-character message | `/scrape` Step 4.5 generates referral contact links | Comparable |
 | **Portal coverage** | **55+ provider modules**; 100+ pre-seeded companies | 13 portal CLIs + 14 SDK boards + 7 seeded companies | **career-ops ahead by a wide margin** |
 | **Dashboard** | Go TUI (10 filter tabs, 8 sort modes) + an experimental web UI | Self-contained HTML report + a read-only TUI (`apps/tui`) | **career-ops ahead on filters**; ApplyOS is local and dependency-free |
@@ -80,7 +80,7 @@ Not "could have" — has, today, verified:
 3. **A CI-enforced thin-pointer invariant.** `tests/test_runtime_adapters.py` and
    `tests/test_skill_mirrors.py` make workflow drift a build failure.
 
-4. **A deterministic core with a testable gate model.** 546 engine tests and 624 Python tool
+4. **A deterministic core with a testable gate model.** 660 engine tests and 666 Python tool
    tests, plus four measured evaluation suites. The gate suite's negative cases encode decisions a
    naive implementation gets wrong, and the corpus was labelled before (never by) the code it
    checks.
@@ -91,8 +91,9 @@ Not "could have" — has, today, verified:
 6. **India-specific job intelligence.** Not a localisation — a different domain model.
 
 7. **Measured, not asserted, quality.** Phase 9 published real numbers (corpus hash
-   `f1818a007457b9dc`, model `1.0.0`): a 0.0000 gate false-reject rate, perfect ranking stability
-   under input reordering, and a 0.6667 dedupe false-merge rate that exposed a genuine edge.
+   `9a07043ffa64d1db`, model `1.0.0`): a 0.0000 gate false-reject rate, perfect ranking stability
+   under input reordering, and a dedupe suite that exposed — then fixed — two genuine false merges
+   (0.6667 on the first run, 0.0000 now).
    career-ops's star count is reach, not evidence of correctness.
 
 ### The positioning, frozen in Phase 12

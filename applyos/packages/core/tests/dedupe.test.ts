@@ -96,6 +96,15 @@ describe("collapseReqSpread", () => {
     expect(collapsed).toBe(1);
     expect(out[0].location).toBe("Bengaluru");
   });
+  test("the same title at one company is not an id: different URLs stay separate", () => {
+    const rows = [
+      row({ title: "Analyst", url: "https://example.com/jobs/2026-11-07/analyst", location: "Pune" }),
+      row({ id: "2", title: "Analyst", url: "https://example.com/jobs/2026-11-08/analyst", location: "Pune" }),
+    ];
+    const { rows: out, collapsed } = collapseReqSpread(rows);
+    expect(out).toHaveLength(2);
+    expect(collapsed).toBe(0);
+  });
   test("a hex-looking word inside a slug is not a requisition id", () => {
     const rows = [
       row({ title: "Frontend Engineer", url: "https://example.com/careers/facade-engineering", location: "Bengaluru" }),

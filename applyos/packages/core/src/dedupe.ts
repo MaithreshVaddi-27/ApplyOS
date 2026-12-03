@@ -66,8 +66,11 @@ export function interleave(pools: JobPosting[][]): JobPosting[][] {
 export function collapseReqSpread(rows: JobPosting[]): { rows: JobPosting[]; collapsed: number } {
   const groups = new Map<string, JobPosting[]>();
   for (const r of rows) {
-    // Company is part of the key: numeric IDs collide across boards.
-    const req = `${r.company.toLowerCase()}|${reqIdOf(r.url) ?? r.title.toLowerCase()}`;
+    // Company is part of the key: numeric IDs collide across boards. Without a
+    // readable id the URL is the identity — the same company and title is not
+    // enough, because two openings can share a title and differ only by URL.
+    const id = reqIdOf(r.url) ?? normalizeUrl(r.url);
+    const req = `${r.company.toLowerCase()}|${id || r.title.toLowerCase()}`;
     const list = groups.get(req) ?? [];
     list.push(r);
     groups.set(req, list);

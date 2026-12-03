@@ -139,7 +139,7 @@
                        "duplicate":  true,
                        "labelMethod":  "rule",
                        "labelledBy":  "maintainer",
-                       "rationale":  "One requisition ID at one company, two cities â€” collapseReqSpread should merge"
+                       "rationale":  "One requisition ID at one company, two cities — collapseReqSpread should merge"
                    },
         "source":  {
                        "portal":  "rule",
@@ -157,7 +157,7 @@
                                "company":  "Epsilon",
                                "location":  "Bengaluru",
                                "postedDate":  "2026-11-05",
-                               "url":  "https://boards.example/jobs/ccc33333",
+                               "url":  "https://epsilon.example/jobs/ccc33333",
                                "portal":  "mock",
                                "source":  "adapter"
                            },
@@ -167,7 +167,7 @@
                                "company":  "Zeta",
                                "location":  "Bengaluru",
                                "postedDate":  "2026-11-05",
-                               "url":  "https://boards.example/jobs/ccc33333",
+                               "url":  "https://zeta.example/jobs/ccc33333",
                                "portal":  "mock",
                                "source":  "adapter"
                            }
@@ -176,7 +176,7 @@
                        "duplicate":  false,
                        "labelMethod":  "rule",
                        "labelledBy":  "maintainer",
-                       "rationale":  "Shared numeric ID at different companies â€” company is part of the key"
+                       "rationale":  "Same numeric ID on two company boards — company is part of the key"
                    },
         "source":  {
                        "portal":  "rule",

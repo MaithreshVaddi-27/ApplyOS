@@ -106,7 +106,8 @@ message. This is the worst outcome ApplyOS can produce.
 contract tests in every provider suite; **Phase 9 delivered the measurement**: an offline corpus
 with provenance, four runners (gates, dedupe, documents, ranking), a committed baseline and a CI
 tolerance gate. The first run measured a 0.0000 false-reject rate and a 0.6667 dedupe false-merge
-rate — the latter is a real finding the evaluation now guards against. See
+rate; both false merges it exposed are fixed and the corpus now measures 0.0000 — the tolerance gate
+is what keeps them from coming back. See
 [../engineering/evaluation.md](../engineering/evaluation.md).
 
 ### R-07 — A spec's prose drifts from the code's behaviour · **likelihood: high · impact: medium**

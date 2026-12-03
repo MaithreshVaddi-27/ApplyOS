@@ -106,11 +106,13 @@ at least eight of them, and at least one digit — `9f8e7d6c5b4a`, `abc12345`, `
 `[0-9a-f-]{8,}` match read that as one requisition, merging two different roles at one company.
 Calendar dates (`2026-10-05`, `20261107`) are excluded before the shape test.
 
-Two postings from different companies that share an ID are separated by the company key. Two
-postings from the same company with different IDs are separate. A posting with no readable ID
-falls back to its title, which is why a same-title, date-shaped pair still merges — the recorded
-false merge in the baseline, not a hidden one. **The corpus probes four edges:** a shared ID across
-companies, different IDs at one company, a date-shaped segment, and a hex-looking slug word.
+Two postings from different companies that share an ID are separated by the company key — the
+corpus pair puts each company on its own host, as a real posting does. Two postings from the same
+company with different IDs are separate. A posting with no readable ID falls back to its
+**normalized URL**, never its title: two openings at one company can share a title, so a title
+match is not an identity. **The corpus probes four edges** — a shared ID across companies,
+different IDs at one company, a date-shaped segment, and a hex-looking slug word — and every one
+of them must stay apart.
 
 ### 3.3 Document fidelity
 
@@ -229,16 +231,16 @@ implementation would trivially score 100% and prove nothing.
 ## 5. The baseline file
 
 The live baseline is `applyos/evals/baselines/current.json`. Its measured values, all cited under
-corpus hash `f1818a027457b9dc` and model `1.0.0`:
+corpus hash `9a07043ffa64d1db` and model `1.0.0`:
 
 | Suite | Metric | Measured | Tolerance |
 |---|---|---|---|
 | gates | false-reject rate (headline) | 0.0000 | ±0.02 |
 | gates | false-accept rate | 0.2000 | ±0.02 |
 | gates | flag precision | 1.0000 | ±0.02 |
-| dedupe | precision | 0.6667 | ±0.02 |
+| dedupe | precision | 1.0000 | ±0.02 |
 | dedupe | recall | 1.0000 | ±0.02 |
-| dedupe | false-merge rate | 0.6667 | ±0.02 |
+| dedupe | false-merge rate | 0.0000 | ±0.02 |
 | documents | claim-in-PDF rate | 0.8000 | ±0.02 |
 | documents | ungrounded rate | 0.3333 | ±0.02 |
 | documents | gap preservation | 0.6667 | ±0.02 |
@@ -252,10 +254,12 @@ corpus hash `f1818a027457b9dc` and model `1.0.0`:
 **What the first measurement found.** The headline gate result is good: no labelled `KEEP` posting
 was rejected. The corpus also included a labelled `REJECT` the gates accepted (false-accept 0.20),
 which is expected with an advisory-only gate set — a false accept costs one scroll, not a lost
-opportunity. The dedupe measurement is the real finding: precision is 0.6667 because two labelled
-`DISTINCT` pairs were merged — a numeric ID shared across different companies and a date-shaped
-path segment. Both are edges the corpus was designed to probe, so the number exposes a genuine
-false-merge risk rather than a flattering average. The documents suite likewise shows that a
+opportunity. The dedupe suite measures precision 1.0000 and a false-merge rate of 0.0000 on eight labelled
+pairs — a perfect score on a deliberately small corpus. It says the four near-miss probes stay
+apart; it does not say dedupe is flawless. Two rules exist because the first measurement found
+the opposite: the company guard (a numeric ID shared across company boards) and the URL
+fallback (a same-title, date-shaped pair). Reverting either rule fails its corpus probe, so
+the pairs still measure something. The documents suite likewise shows that a
 manifest claim can be absent from the PDF text (0.80 in-PDF) and that a delivered manifest can carry
 an ungrounded claim; those are defects in the **fixtures**, deliberately included so the checker
 has something to catch, not defects in a delivered CV.

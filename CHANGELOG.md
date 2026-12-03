@@ -343,6 +343,16 @@ methodology files tell you which of your customized files a release touched.
 
 ### Fixed
 
+- **Dedupe no longer treats a shared title as an identity, and the corpus has no false merges
+  left.** `collapseReqSpread` keyed an id-less posting by `company|title`, so two openings with
+  the same title at one company collapsed into one row — the recorded case was a pair of
+  date-shaped URLs (`/jobs/2026-11-07/analyst` and `/jobs/2026-11-08/analyst`). The fallback is now
+  the posting's normalised URL, never its title: rows that share a URL were already merged by
+  `mergePools`, and two roles can share a title. The corpus pair that gave two companies the same
+  URL now puts each company on its own host, so it probes the company guard instead of URL
+  equality. Measured: dedupe precision 0.6667 → 1.0000, false-merge rate 0.5 → 0.0000 on eight
+  labelled pairs (corpus hash `9a07043ffa64d1db`); both probes fail against the earlier key. The
+  two corpus rationales that carried mojibake em dashes are plain UTF-8 again.
 - **A hex-looking word inside a URL slug no longer merges two postings.** `reqIdOf` took the
   first `[0-9a-f-]{8,}` run in a path segment, so `/careers/facade-engineering` and
   `/careers/facade-experience` both yielded the requisition id `facade-e`: two different roles

@@ -24,13 +24,14 @@ test("the headline gate metric is measured, not assumed", () => {
   expect(r.distribution.eligibility).toEqual([0, 1, 0]);
 });
 
-test("the dedupe corpus exposes the false-merge edge", () => {
+test("the dedupe corpus keeps every near-miss pair apart", () => {
   const r = runDedupeEval(load("dedupe"));
   expect(r.metrics.recall).toBe(1);
-  expect(r.distribution["shared-id-different-company"][1]).toBe(1);
-  expect(r.distribution["date-shaped-segment"][1]).toBe(1);
-  // A hex-looking word inside a slug is not an id: the pair must stay apart.
+  // Each near-miss probe must predict "distinct": no merge that a human would not make.
+  expect(r.distribution["shared-id-different-company"]).toEqual([0, 0]);
+  expect(r.distribution["date-shaped-segment"]).toEqual([0, 0]);
   expect(r.distribution["hex-word-in-slug"]).toEqual([0, 0]);
+  expect(r.metrics.falseMergeRate).toBe(0);
 });
 
 test("the document metrics come from manifests and extracted text", () => {

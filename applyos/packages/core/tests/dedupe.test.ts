@@ -65,6 +65,37 @@ describe("collapseReqSpread", () => {
     expect(out).toHaveLength(2);
     expect(collapsed).toBe(0);
   });
+  test("a blank first location never yields a leading-space spread note", () => {
+    const rows = [
+      row({ url: "https://example.com/jobs/9f8e7d6c5b4a", location: null }),
+      row({ id: "2", url: "https://example.com/jobs/9f8e7d6c5b4a", location: "Pune" }),
+    ];
+    const { rows: out, collapsed } = collapseReqSpread(rows);
+    expect(out).toHaveLength(1);
+    expect(collapsed).toBe(1);
+    expect(out[0].location).toBe("Pune");
+  });
+  test("blank locations are not counted as extra cities", () => {
+    const rows = [
+      row({ url: "https://example.com/jobs/9f8e7d6c5b4a", location: null }),
+      row({ id: "2", url: "https://example.com/jobs/9f8e7d6c5b4a", location: "Pune" }),
+      row({ id: "3", url: "https://example.com/jobs/9f8e7d6c5b4a", location: "  " }),
+    ];
+    const { rows: out, collapsed } = collapseReqSpread(rows);
+    expect(out).toHaveLength(1);
+    expect(collapsed).toBe(2);
+    expect(out[0].location).toBe("Pune");
+  });
+  test("one city spelled two ways is not a spread", () => {
+    const rows = [
+      row({ url: "https://example.com/jobs/9f8e7d6c5b4a", location: "Bengaluru" }),
+      row({ id: "2", url: "https://example.com/jobs/9f8e7d6c5b4a", location: "bengaluru" }),
+    ];
+    const { rows: out, collapsed } = collapseReqSpread(rows);
+    expect(out).toHaveLength(1);
+    expect(collapsed).toBe(1);
+    expect(out[0].location).toBe("Bengaluru");
+  });
   test("true hex req ids still collapse across cities", () => {
     const rows = [
       row({ title: "SDE Intern", url: "https://example.com/jobs/9f8e7d6c5b4a", location: "Bengaluru" }),

@@ -15,8 +15,8 @@ Five clauses, each of which maps to a concrete architectural change:
 | Clause | Today | Target |
 |---|---|---|
 | **One deterministic core** | Two independent implementations of scrape/rank/apply | One core; the spec layer delegates to it |
-| **Driven by any runtime** | 13 entry points, 3 adapter styles, a routing table | A single invocation contract every runtime can satisfy |
-| **Extended by anyone** | 12 provider CLIs with a documented contract, but no SDK | A versioned provider SDK with a plugin lifecycle |
+| **Driven by any runtime** | 14 entry points, 3 adapter styles, a routing table | A single invocation contract every runtime can satisfy |
+| **Extended by anyone** | 13 provider CLIs with a documented contract, but no SDK | A versioned provider SDK with a plugin lifecycle |
 | **Measured itself** | No evaluation harness | Reproducible offline evaluations for gates, dedupe, and documents |
 | **Privacy preserved** | Local-first, enforced in CI | Unchanged — plus a documented threat model and data inventory |
 

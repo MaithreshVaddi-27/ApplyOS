@@ -251,7 +251,7 @@ corpus hash `9a07043ffa64d1db` and model `1.0.0`:
 | ranking | band churn | 0.0000 | ±0.02 |
 | ranking | score σ | 0.0000 | ±0.5 points |
 
-**What the first measurement found.** The headline gate result is good: no labelled `KEEP` posting
+**What the measurements found.** The headline gate result is good: no labelled `KEEP` posting
 was rejected. The corpus also included a labelled `REJECT` the gates accepted (false-accept 0.20),
 which is expected with an advisory-only gate set — a false accept costs one scroll, not a lost
 opportunity. The dedupe suite measures precision 1.0000 and a false-merge rate of 0.0000 on eight labelled

@@ -1,8 +1,8 @@
 # Implementation Status Ledger
 
 > **Purpose:** one authoritative table of what ApplyOS actually does today, with evidence.
-> Every row was verified against the working tree at `add39b9` plus the uncommitted change set on
-> **2026-12-02**.
+> Every row was verified against the working tree at `e233efc` (clean tree) on **2026-12-03**, then
+> re-checked after the tracker record-parsing fix and the count corrections in §9.
 > **Rule:** nothing is claimed here that was not read in source, exercised by a test, or
 > observed in a local run.
 
@@ -17,11 +17,11 @@
 | `DEPRECATED` | Present, scheduled for removal |
 | `UNKNOWN` | Not verified — see [OPEN_QUESTIONS.md](./OPEN_QUESTIONS.md) |
 
-**Verification commands used for this ledger** (all run locally on 2026-12-02):
+**Verification commands used for this ledger** (all run locally on 2026-12-03):
 
 ```
 python -m unittest discover -s tests -t .          → 666 pass, 1 skipped (52 files)
-cd applyos && bun test                             → 648 pass, 0 fail (52 files)
+cd applyos && bun test                             → 652 pass, 0 fail (52 files)
 cd applyos && bun run --filter "*" typecheck       → 8/8 exit 0
 bun run test (in each .agents/skills/*/cli)       → 12/12 suites, 0 fail
 python tools/check_contribution.py                 → 12/12 checks passed
@@ -37,8 +37,9 @@ python tools/check_framework_version.py           → OK
 
 Twelve canonical specs in `.claude/commands/`, plus one skill-backed command
 (`/scrape` lives in `.claude/skills/job-scraper/SKILL.md`). All are `IMPLEMENTED` as
-specifications; **none has a machine-checked conformance test**, which is the gap Phase 8
-closes.
+specifications, and `tools/check_specs.py` checks every one in CI against eight conformance
+rules — status vocabulary, step order, declared contracts and files written — so the specs are
+checked, not merely trusted.
 
 | Command | Canonical spec | State | Reads | Writes | Notes |
 |---|---|---|---|---|---|
@@ -100,7 +101,7 @@ specs are checked by `tools/check_specs.py` (8 rules) in CI, not merely trusted.
 
 ## 4. Provider CLIs
 
-Twelve CLIs under `.agents/skills/*-search/cli/`. Every one is zero-runtime-dependency, Bun +
+Thirteen CLIs under `.agents/skills/*-search/cli/`. Every one is zero-runtime-dependency, Bun +
 TypeScript, and satisfies the portal-skill contract.
 
 | Provider | Tests | Board coverage | Notes |
@@ -154,11 +155,11 @@ and [design/provider-sdk.md](./design/provider-sdk.md).
 
 | Gap | Evidence | Phase |
 |---|---|---|
-| Engine is not reachable from any workflow spec | No `.claude/commands/*.md` references `applyos` | 2 |
+| ~~Engine is not reachable from any workflow spec~~ | **Closed in Phase 7**: seven specs call the engine — `apply`, `outcome`, `gmail-sync`, `notion-sync`, `html-report`, `add-portal` and `setup` all reference `applyos` | — |
 | No board is implemented twice (provider CLI **and** engine adapter) with different contracts | None — all six aggregators are surfaces over the SDK | 4 |
 | ~~Engine scoring (3 factors) diverges from spec scoring (4 dimensions)~~ | **Closed in Phase 5**: `weights.ts` reads core's canonical table; the parity manifest is empty | — |
 | ~~Engine score bands (70/45) differ from spec bands~~ | **Closed in Phase 5**: five canonical bands; `spec_parity` reports agreement | — |
-| Engine has no tracker or archive writer — `/apply` does that | `apply.ts` writes only the pack | 7 |
+| ~~Engine has no tracker or archive writer~~ | **Closed in Phase 7**: `core/tracker.ts` and `core/archive.ts` define both, and `applyos tracker list/set/migrate` writes through the same byte-preserving writer | — |
 | ~~Engine `apply` produces Markdown, not a PDF~~ | Partly closed in Phase 6: the pack now carries a Document Manifest cross-checked against the compiled PDF; the LaTeX compile itself stays in `/apply`. See [design/document-formats.md](design/document-formats.md) | — |
 | ~~Engine has no evaluation harness~~ | **Closed in Phase 9**: `applyos/evals/` with a redacted corpus, four offline runners, measured baselines, a CI gate and `applyos eval` | — |
 | `bun test` fails on a fresh clone until `bun install` runs | `Cannot find module '@applyos/core'` | 1 |
@@ -175,6 +176,7 @@ and [design/provider-sdk.md](./design/provider-sdk.md).
 | `tools/security_guards.py` | `IMPLEMENTED` | Allowlist parity, blanket-grant refusal, `defaultMode` check, gitignore rules, nested-`.gitignore` negation review, manifest scan over `.agents/**` **and** `applyos/` |
 | `tools/verify_pdf.py` | `IMPLEMENTED` | Page count, text-layer extraction (pypdf → Poppler), `--contains`, `--check-ats` |
 | `tools/lint_skills.py` | `IMPLEMENTED` | 34 skills, 12 commands, `settings.json` |
+| `tools/check_specs.py` | `IMPLEMENTED` | Eight conformance rules over the 12 command specs and the job-scraper skill — status vocabulary, step order, declared contracts, files written |
 | `tools/check_links.py` | `IMPLEMENTED` | Links, spec paths, `cd` targets, referenced tools, Mermaid sanity. Wired into CI as the `docs` job |
 | `tools/spec_parity.py` | `IMPLEMENTED` | Compares the spec, the tooling, and the engine. Wired into CI as a step in the `lint` job |
 | `tools/robots_check.py` | `IMPLEMENTED` | robots.txt evaluation; fail-closed on orphan blocks; pinned to the engine's evaluator by `tests/fixtures/robots_cases.json` and `tests/test_robots_parity.py` |
@@ -274,31 +276,35 @@ the same numbers from a file instead of hard-coding them.
 
 ---
 
-## 8. Local environment gaps (this machine, 2026-11-13)
+## 8. Local environment (this machine, 2026-12-03)
 
-These are **environment** gaps, not repository defects. They blocked two CI legs locally.
+These are **environment** facts, not repository defects. The two gaps that blocked CI legs
+locally on 2026-11-13 are closed.
 
-| Tool | Present? | Blocks |
+| Tool | Present? | Notes |
 |---|---|---|
-| `lualatex` | **No** | Local LaTeX smoke; `/apply` Step 5 |
-| `pdftotext` / `pdfinfo` (Poppler) | **No** | PDF text extraction (pypdf is an alternative, also absent) |
-| `pypdf` | **No** | `verify_pdf.py` text layer |
+| `lualatex` | **Yes** (MiKTeX) | Local LaTeX smoke and `/apply` Step 5 can run |
+| `pdftotext` / `pdfinfo` (Poppler) | **Yes** | PDF text extraction works without pypdf |
+| `pypdf` | **No** | `verify_pdf.py` uses its Poppler fallback |
 | Bun 1.4.3 | **No** (1.4.2 installed) | Pinned-version parity with CI |
-| Python 3.12 | Yes | — |
-| Git 2.55 | Yes | — |
+| Python 3.12.10 | Yes | — |
+| Git 2.56 | Yes | — |
 
 ---
 
 ## 9. Summary counts
 
+Counted from the tables above on 2026-12-03. A `PARTIAL` row is the one stated inline
+in those tables (`salary_lookup.py`); every other row reads `IMPLEMENTED` there.
+
 | Category | `IMPLEMENTED` | `PARTIAL` | `PROPOSED` | `DEPRECATED` | `MISSING` |
 |---|---|---|---|---|---|
-| Commands (13 incl. `/scrape`) | 11 | 2 | 0 | 0 | 0 |
-| Methodology skills | 9 | 1 | 0 | 0 | 0 |
-| Runtime adapters | 5 | 1 (ZCode, routing table only) | 0 | 0 | 0 |
-| Provider CLIs | 12 | 0 | 0 | 0 | 0 |
-| Engine packages | 5 | 2 | 0 | 0 | 0 |
-| Engine commands | 5 | 0 | 0 | 0 | 0 |
-| Python tools | 9 | 1 | 0 | 0 | 0 |
-| Shared contracts | 4 | 0 | 0 | 0 | 0 |
-| Infrastructure | 10 | 2 | 0 | 0 | 0 |
+| Commands (13 incl. `/scrape`) | 13 | 0 | 0 | 0 | 0 |
+| Methodology skills | 10 | 0 | 0 | 0 | 0 |
+| Runtime adapters | 6 | 0 | 0 | 0 | 0 |
+| Provider CLIs | 13 | 0 | 0 | 0 | 0 |
+| Engine packages and apps | 9 | 0 | 0 | 0 | 0 |
+| Engine command groups | 9 | 0 | 0 | 0 | 0 |
+| Python tools (§6) | 11 | 1 | 0 | 0 | 0 |
+| Shared contracts | 5 | 0 | 0 | 0 | 0 |
+| Infrastructure | 12 | 0 | 0 | 0 | 0 |

@@ -11,6 +11,7 @@ import {
   normalizeStatus,
   readTracker,
   splitCsvLine,
+  splitCsvRecords,
   TRACKER_SCHEMA_VERSION,
   writeTracker,
   writeTrackerFile,
@@ -60,6 +61,68 @@ test("the writer touches only the named columns, byte for byte", () => {
   const odd = `${HEADER}\n2026-11-20,Acme,t,r,f,p,applied,c,8,  padded  ,cv,,,`;
   const oddOut = writeTracker(readTracker(odd), { company: "Acme", role: "r", status: "offer" });
   expect(oddOut.split("\n")[1]).toContain(",  padded  ,");
+});
+
+// A quoted line break is legal CSV (RFC 4180 §2.6). Before the record-aware
+// reader, this row was read as two rows: `notes` was cut at the line break and
+// cv_file/source/deadline moved onto a phantom row with no company or role.
+const MULTILINE_ROW = `${HEADER}\n2026-11-20,Acme,tech,Engineer,full-time,portal,applied,c@example,8,"first line\nsecond line",cv.pdf,,https://x,2026-12-01\n`;
+
+test("a quoted line break stays inside one row", () => {
+  const doc = readTracker(MULTILINE_ROW);
+  expect(doc.rows).toHaveLength(1);
+  const row = doc.rows[0];
+  expect(row.fields.company).toBe("Acme");
+  expect(row.fields.role).toBe("Engineer");
+  expect(row.fields.notes).toBe("first line\nsecond line");
+  expect(row.fields.cv_file).toBe("cv.pdf");
+  expect(row.fields.deadline).toBe("2026-12-01");
+  expect(row.line).toBe(1);
+  expect(row.endLine).toBe(2);
+  // The single-line rows every other test uses still occupy one line.
+  expect(readTracker(CSV).rows[0].endLine).toBe(1);
+});
+
+test("records are split on quote parity, not on every newline", () => {
+  const lines = ["a,b", "1,\"two", "lines\"", "3,4", "", "5,\"six\""];
+  expect(splitCsvRecords(lines)).toEqual([
+    { start: 0, end: 0 },
+    { start: 1, end: 2 },
+    { start: 3, end: 3 },
+    { start: 5, end: 5 },
+  ]);
+  // An escaped quote does not close the field.
+  expect(splitCsvRecords(["1,\"a\"\"b\""])).toEqual([{ start: 0, end: 0 }]);
+  // An unterminated quote at EOF keeps its lines instead of dropping them.
+  expect(splitCsvRecords(["1,\"open"])).toEqual([{ start: 0, end: 0 }]);
+});
+
+test("a multi-line row survives an update and never grows a phantom row", () => {
+  const out = writeTracker(readTracker(MULTILINE_ROW), {
+    company: "Acme",
+    role: "Engineer",
+    status: "interview",
+  });
+  expect(out).toBe(MULTILINE_ROW.replace(",applied,", ",interview,"));
+  const reread = readTracker(out);
+  expect(reread.rows).toHaveLength(1);
+  expect(reread.rows[0].fields.notes).toBe("first line\nsecond line");
+  expect(reread.rows[0].fields.deadline).toBe("2026-12-01");
+});
+
+test("a note written into a CRLF tracker adopts CRLF", () => {
+  const crlf = `${HEADER}\r\n2026-11-20,Acme,tech,Engineer,full-time,portal,applied,c@example,8,"a\r\nb",cv.pdf,,https://x,2026-12-01\r\n`;
+  expect(readTracker(crlf).rows[0].fields.notes).toBe("a\r\nb");
+  const out = writeTracker(readTracker(crlf), {
+    company: "Acme",
+    role: "Engineer",
+    notes: "x\ny",
+  });
+  expect(out).not.toMatch(/[^\r]\n/);
+  const reread = readTracker(out);
+  expect(reread.rows).toHaveLength(1);
+  expect(reread.rows[0].fields.notes).toBe("x\r\ny");
+  expect(migrateTracker(1, 2, crlf)).toBe(crlf);
 });
 
 test("updates are idempotent", () => {

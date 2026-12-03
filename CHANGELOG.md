@@ -343,6 +343,15 @@ methodology files tell you which of your customized files a release touched.
 
 ### Fixed
 
+- **A tracker row with a multi-line `notes` field no longer becomes two rows.** The reader split the
+  file on every newline, so a quoted line break — legal CSV (RFC 4180 §2.6), and what a spreadsheet
+  writes when one note spans lines — cut the row in two: `notes` was truncated at the break, and
+  `cv_file`, `source` and `deadline` moved onto a phantom row with no company or role, which every
+  consumer (`applyos snapshot`, the TUI, `/outcome`'s follow-up rule) then listed as an
+  application. The reader now splits records on quote parity (`splitCsvRecords`), so one record may
+  span physical lines while `line`/`endLine` still address its bytes; the writer rewrites the whole
+  record and adopts the file's own line ending for a new value. Covered by
+  `applyos/packages/core/tests/tracker.test.ts` (read, byte-preserving update, CRLF tracker).
 - **The robots gate now implements RFC 9309 instead of a prefix test.** It read only `Disallow`
   rules from the last `User-agent` line, matched them with `startsWith`, and ignored the query
   string. So `Allow:` was ignored (a site publishing `Disallow: /` plus `Allow: /jobs/` lost the

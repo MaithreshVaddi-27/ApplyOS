@@ -46,8 +46,10 @@ export const ARCHIVE_ONLY_STATUSES = ["in_progress", "interview_only"] as const;
 export interface TrackerRow {
   /** Exact byte content of every field, keyed by column. */
   fields: Record<string, string>;
-  /** 1-based physical line number in the file, for byte-preserving updates. */
+  /** 1-based physical line where the record starts, for byte-preserving updates. */
   line: number;
+  /** 1-based physical line where it ends; `line` for every single-line row. */
+  endLine: number;
   status: TrackerStatus;
 }
 
@@ -93,6 +95,42 @@ export function splitCsvLine(line: string): string[] {
   return out;
 }
 
+/**
+ * Split physical lines into records.
+ *
+ * RFC 4180 §2.6 lets a quoted field contain a line break, so one record can
+ * span several physical lines. Splitting naively on newlines turned a row with
+ * a multi-line `notes` field into two rows: the real row lost its trailing
+ * columns (they landed on the phantom row) and every reader — the snapshot,
+ * the TUI, the follow-up rule — saw an application with no company or role.
+ */
+export function splitCsvRecords(lines: string[]): { start: number; end: number }[] {
+  const out: { start: number; end: number }[] = [];
+  let start = -1;
+  let quoted = false;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (start < 0) {
+      if (!line.trim()) continue; // a blank line outside a record is not a row
+      start = i;
+      quoted = false;
+    }
+    for (let j = 0; j < line.length; j++) {
+      if (line[j] !== '"') continue;
+      if (quoted && line[j + 1] === '"') { j++; continue; } // escaped quote
+      quoted = !quoted;
+    }
+    if (!quoted) {
+      out.push({ start, end: i });
+      start = -1;
+    }
+  }
+  // An unterminated quote at EOF keeps its lines as one record rather than
+  // dropping them: a malformed file stays readable, never truncated.
+  if (start >= 0) out.push({ start, end: lines.length - 1 });
+  return out;
+}
+
 /** Quote a field only when the CSV grammar requires it; leave others byte-exact. */
 export function encodeField(value: string): string {
   return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
@@ -134,13 +172,20 @@ export function readTracker(text: string, version = TRACKER_SCHEMA_VERSION): Tra
     throw new Error(`tracker invalid: header must have the 14 canonical columns in order`);
   }
   const rows: TrackerRow[] = [];
-  for (let i = 1; i < lines.length; i++) {
-    const raw = lines[i];
-    if (!raw.trim()) continue;
+  for (const record of splitCsvRecords(lines)) {
+    if (record.start === 0) continue; // the header is not a row
+    // Join a multi-line record with the file's own ending before parsing, so
+    // the field keeps the line break it was written with.
+    const raw = lines.slice(record.start, record.end + 1).join(eol);
     const values = splitCsvLine(raw);
     const fields: Record<string, string> = {};
     TRACKER_COLUMNS.forEach((c, j) => { fields[c] = values[j] ?? ""; });
-    rows.push({ fields, line: i, status: normalizeStatus(fields.status) as TrackerStatus });
+    rows.push({
+      fields,
+      line: record.start,
+      endLine: record.end,
+      status: normalizeStatus(fields.status) as TrackerStatus,
+    });
   }
   return { header, lines, eol, rows, version };
 }
@@ -183,17 +228,22 @@ export function writeTracker(doc: TrackerDocument, update: TrackerUpdate): strin
     (r) => r.fields.company === update.company && r.fields.role === update.role,
   );
   if (!match) throw new Error(`tracker invalid: no row for ${update.company} / ${update.role}`);
-  const values = splitCsvRaw(doc.lines[match.line]);
+  // A record can span several physical lines (a quoted line break in `notes`),
+  // so parse and rewrite the whole record, then put its lines back.
+  const record = doc.lines.slice(match.line, match.endLine + 1).join(doc.eol);
+  const values = splitCsvRaw(record);
   const set = (name: TrackerColumn, value: string | undefined): void => {
     if (value === undefined) return;
     const index = TRACKER_COLUMNS.indexOf(name);
-    values[index] = encodeField(value);
+    // A value written into this file adopts the file's line ending, so a
+    // Windows tracker never ends up with a stray LF inside a quoted field.
+    values[index] = encodeField(value.replace(/\r\n|\r|\n/g, doc.eol));
   };
   set("status", status);
   set("notes", update.notes);
   set("date", update.date);
   const lines = [...doc.lines];
-  lines[match.line] = values.join(",");
+  lines.splice(match.line, match.endLine - match.line + 1, ...values.join(",").split(doc.eol));
   return lines.join(doc.eol);
 }
 

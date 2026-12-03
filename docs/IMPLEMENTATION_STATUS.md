@@ -21,7 +21,7 @@
 
 ```
 python -m unittest discover -s tests -t .          → 666 pass, 1 skipped (52 files)
-cd applyos && bun test                             → 652 pass, 0 fail (52 files)
+cd applyos && bun test                             → 655 pass, 0 fail (52 files)
 cd applyos && bun run --filter "*" typecheck       → 8/8 exit 0
 bun run test (in each .agents/skills/*/cli)       → 12/12 suites, 0 fail
 python tools/check_contribution.py                 → 12/12 checks passed

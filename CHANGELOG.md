@@ -343,6 +343,14 @@ methodology files tell you which of your customized files a release touched.
 
 ### Fixed
 
+- **A requisition spread no longer invents a blank city.** `collapseReqSpread` built its spread
+  note around the first row's `location`, so when that row had none — common, because a board
+  often omits the city — and a later sibling row supplied one, the collapsed row came back as
+  " (+1 cities: Pune)": a note with a leading space and no city in front of it. Blank locations
+  were counted as cities, so `[null, "Pune", "Pune"]` still advertised a spread, and `Bengaluru`
+  plus `bengaluru` counted as two. The spread is now built from the distinct, non-blank,
+  case-folded locations in posting order: one real city reads as itself, and a note appears only
+  when two different cities exist. Covered by `applyos/packages/core/tests/dedupe.test.ts`.
 - **A tracker row with a multi-line `notes` field no longer becomes two rows.** The reader split the
   file on every newline, so a quoted line break — legal CSV (RFC 4180 §2.6), and what a spreadsheet
   writes when one note spans lines — cut the row in two: `notes` was truncated at the break, and

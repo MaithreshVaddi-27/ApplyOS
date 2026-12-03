@@ -79,11 +79,21 @@ export function collapseReqSpread(rows: JobPosting[]): { rows: JobPosting[]; col
       out.push(list[0]);
       continue;
     }
-    const cities = [...new Set(list.map((r) => r.location ?? ""))];
+    // A missing location is not a city, and one city spelled "Bengaluru" and
+    // "bengaluru" is still one city: count only distinct, non-blank locations.
+    const cities: string[] = [];
+    const seenCities = new Set<string>();
+    for (const r of list) {
+      const city = (r.location ?? "").trim();
+      if (!city || seenCities.has(city.toLowerCase())) continue;
+      seenCities.add(city.toLowerCase());
+      cities.push(city);
+    }
     // Duplicates that share one city get no spread note — "+0 cities: " is junk.
+    // The note always hangs off a real city, so it never starts with a space.
     const location = cities.length > 1
-      ? `${list[0].location ?? ""} (+${cities.length - 1} cities: ${cities.slice(1).join(", ")})`
-      : list[0].location;
+      ? `${cities[0]} (+${cities.length - 1} cities: ${cities.slice(1).join(", ")})`
+      : cities[0] ?? list[0].location;
     out.push({ ...list[0], location });
     collapsed += list.length - 1;
   }

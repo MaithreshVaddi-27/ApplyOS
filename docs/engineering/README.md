@@ -9,15 +9,15 @@
 
 ## The engineering baseline
 
-As of commit `78813db`, verified locally on 2026-11-13:
+Measured locally on 2026-12-03 at commit `4e27d76`, clean tree:
 
 | Gate | Command | Result |
 |---|---|---|
-| Python suite | `python -m unittest discover -s tests -t .` | 492 pass, 1 skipped |
-| Engine tests | `cd applyos && bun run test` | 168 pass, 0 fail |
-| Engine typecheck | `cd applyos && bun run --filter "*" typecheck` | 6/6 exit 0 |
-| Provider CLIs | `bun run test` in each of 12 | 12/12 green |
-| Skill lint | `python tools/lint_skills.py` | OK (34 skills, 12 commands) |
+| Python suite | `python -m unittest discover -s tests -t .` | 666 tests, 1 skipped (52 files) |
+| Engine tests | `cd applyos && bun run test` | 660 pass, 0 fail (52 files) |
+| Engine typecheck | `cd applyos && bun run --filter "*" typecheck` | 9/9 exit 0 |
+| Provider CLIs | `bun run test` in each of 13 | 13/13 suites, 525 tests, 0 fail |
+| Skill lint | `python tools/lint_skills.py` | OK (35 skills, 12 commands) |
 | Security guards | `python tools/security_guards.py` | OK |
 | Framework version | `python tools/check_framework_version.py` | OK |
 
@@ -34,8 +34,10 @@ flowchart TB
   L1 --> L2 --> L3 --> L4
 ```
 
-Layers 1–3 exist and pass. **Layer 4 does not exist** — this is the single largest gap in the
-project's quality infrastructure, and Phase 9 closes it.
+Layers 1–4 exist and pass. **Layer 4** shipped in Phase 9 — a redacted corpus, four offline
+runners, measured baselines and a CI tolerance gate ([evaluation.md](./evaluation.md)). What is
+still missing is coverage measurement, not the evaluation harness
+([testing.md](./testing.md#8-test-coverage-honestly)).
 
 ## Three rules that override convenience
 

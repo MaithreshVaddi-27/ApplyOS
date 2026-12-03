@@ -10,9 +10,9 @@
 | Suite | Count | Location | Network |
 |---|---|---|---|
 | Python tools | **666 pass, 1 skipped** (52 files) | `tests/` | No |
-| Engine (Bun) | **648 pass, 0 fail** (52 files) | `applyos/**/tests/` | No |
-| Provider CLIs | **~495 across 12 suites** | `.agents/skills/*/cli/tests/` | No |
-| **Total** | **~1,810 tests across 116 suites** | | |
+| Engine (Bun) | **660 pass, 0 fail** (52 files) | `applyos/**/tests/` | No |
+| Provider CLIs | **525 pass, 0 fail** (13 suites) | `.agents/skills/*/cli/tests/` | No |
+| **Total** | **1,851 tests across 117 suites** | | |
 
 Verification command from the repo root:
 
@@ -247,16 +247,17 @@ flaky, slow, and in one case a ToS violation.
 
 No coverage percentage is stated, and none should be, until it is measured.
 
-**What is known.** The engine has 648 tests over 52 files covering every package and app; the
-Python suite has 666 tests over 52 files. The gate
+**What is known.** The engine has 660 tests over 52 files covering every package and app; the
+Python suite has 666 tests over 52 files; the 13 provider CLIs add 525. The gate
 suite has explicit negative cases for every bug class the audit found. The Python suite is
 stdlib-only and covers every tool including negative cases for the security guards.
 
 **What is not known.** Line or branch coverage for any package. The engine's `tsc --noEmit`
 passes, which is a type guarantee, not a behavioural one.
 
-**Phase 9** produces the first measured numbers, and adds coverage reporting to the engine CI
-job.
+**Phase 9** produced the first measured accuracy numbers — gate precision, dedupe recall,
+document fidelity and the corpus that scores them ([evaluation.md](./evaluation.md)). Coverage
+reporting is still not wired into CI, so no coverage figure is quoted until it is.
 
 ---
 

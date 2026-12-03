@@ -22,10 +22,10 @@
 ```
 python -m unittest discover -s tests -t .          → 666 pass, 1 skipped (52 files)
 cd applyos && bun test                             → 660 pass, 0 fail (52 files)
-cd applyos && bun run --filter "*" typecheck       → 8/8 exit 0
-bun run test (in each .agents/skills/*/cli)       → 12/12 suites, 0 fail
+cd applyos && bun run --filter "*" typecheck       → 9/9 exit 0
+bun run test (in each .agents/skills/*/cli)       → 13/13 suites, 525 tests, 0 fail
 python tools/check_contribution.py                 → 12/12 checks passed
-python tools/lint_skills.py                       → OK (34 skills, 12 commands)
+python tools/lint_skills.py                       → OK (35 skills, 12 commands)
 python tools/security_guards.py                   → OK
 python tools/check_links.py                       → OK
 python tools/check_framework_version.py           → OK
@@ -175,7 +175,7 @@ and [design/provider-sdk.md](./design/provider-sdk.md).
 | `tools/rank_state.py` | `IMPLEMENTED` | `candidates` / `sweep` / `apply` / `validate`; keeps `seen_jobs.json` out of the model context. Encodes `WEIGHTS` + `STAGE_WEIGHTS` (`rank_state.py:54-60`) mirroring `04-job-evaluation.md`. `apply` persists an `explanation` per ranked entry (`modelVersion`, per-dimension weight/raw/contribution/`evidence`/status, validated gates, optional `notes` and `judgmentVersion`) and validates the whole store against the schema before replacing a byte; `validate` runs the same check read-only |
 | `tools/security_guards.py` | `IMPLEMENTED` | Allowlist parity, blanket-grant refusal, `defaultMode` check, gitignore rules, nested-`.gitignore` negation review, manifest scan over `.agents/**` **and** `applyos/` |
 | `tools/verify_pdf.py` | `IMPLEMENTED` | Page count, text-layer extraction (pypdf → Poppler), `--contains`, `--check-ats` |
-| `tools/lint_skills.py` | `IMPLEMENTED` | 34 skills, 12 commands, `settings.json` |
+| `tools/lint_skills.py` | `IMPLEMENTED` | 35 skills, 12 commands, `settings.json` |
 | `tools/check_specs.py` | `IMPLEMENTED` | Eight conformance rules over the 12 command specs and the job-scraper skill — status vocabulary, step order, declared contracts, files written |
 | `tools/check_links.py` | `IMPLEMENTED` | Links, spec paths, `cd` targets, referenced tools, Mermaid sanity. Wired into CI as the `docs` job |
 | `tools/spec_parity.py` | `IMPLEMENTED` | Compares the spec, the tooling, and the engine. Wired into CI as a step in the `lint` job |

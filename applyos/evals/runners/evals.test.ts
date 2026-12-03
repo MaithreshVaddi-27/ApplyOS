@@ -10,7 +10,7 @@ const load = (s: string) => JSON.parse(readFileSync(`evals/corpus/${s}.json`, "u
 
 test("every suite runs offline against the committed corpus", () => {
   expect(runGatesEval(load("gates")).labels).toBe(12);
-  expect(runDedupeEval(load("dedupe")).labels).toBe(7);
+  expect(runDedupeEval(load("dedupe")).labels).toBe(8);
   expect(runDocumentsEval(load("documents")).labels).toBe(3);
   expect(runRankingEval(load("ranking")).labels).toBe(6);
 });
@@ -29,6 +29,8 @@ test("the dedupe corpus exposes the false-merge edge", () => {
   expect(r.metrics.recall).toBe(1);
   expect(r.distribution["shared-id-different-company"][1]).toBe(1);
   expect(r.distribution["date-shaped-segment"][1]).toBe(1);
+  // A hex-looking word inside a slug is not an id: the pair must stay apart.
+  expect(r.distribution["hex-word-in-slug"]).toEqual([0, 0]);
 });
 
 test("the document metrics come from manifests and extracted text", () => {

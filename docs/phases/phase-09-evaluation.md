@@ -117,9 +117,9 @@ average hides that.
 **Metrics.** Pairwise precision and recall on the labelled pairs, broken down by pair kind:
 tracking variants, trailing slash, hash, multi-city spread, and near-misses.
 
-**Requirement.** The corpus must probe all three edges of `collapseReqSpread`'s key
-(`company | requisition-id`): a shared ID across companies, different IDs at one company, and a
-date-shaped path segment.
+**Requirement.** The corpus must probe all four edges of `collapseReqSpread`'s key
+(`company | requisition-id`): a shared ID across companies, different IDs at one company, a
+date-shaped path segment, and a hex-looking word inside a slug (which is not an ID).
 
 ### 9.5 — Implement the `documents` evaluation
 

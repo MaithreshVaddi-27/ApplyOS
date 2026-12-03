@@ -343,6 +343,18 @@ methodology files tell you which of your customized files a release touched.
 
 ### Fixed
 
+- **A hex-looking word inside a URL slug no longer merges two postings.** `reqIdOf` took the
+  first `[0-9a-f-]{8,}` run in a path segment, so `/careers/facade-engineering` and
+  `/careers/facade-experience` both yielded the requisition id `facade-e`: two different roles
+  at one company collapsed into one row, and the survivor kept the wrong title and URL. An id is
+  now a **whole ID-shaped token** — hex only, at least eight characters, at least one digit —
+  whether it is the segment (`9f8e7d6c5b4a`), a hyphenated segment (`dead-beef-1234`) or a token
+  inside a slug (`senior-engineer-9f8e7d6c5b4a`); a bare eight-digit run is still an id
+  (`SR12345678`), and the calendar-date guard still runs first. The labelling rule in
+  `evals/corpus/RUBRIC.md` and `docs/engineering/evaluation.md` is restated for the new shape, a
+  fourth corpus pair (`d-008`, kind `hex-word-in-slug`, labelled distinct) pins the edge, and the
+  dedupe baseline was re-measured: false-merge rate 0.6667 → 0.5, precision and recall unchanged.
+  Covered by `applyos/packages/core/tests/dedupe.test.ts`.
 - **An engine command no longer accepts a bad `--format` silently.** The flag was resolved as
   `json ? json : plain ? plain : table`, so any other value — a typo, or the `--format yaml` a
   runtime guessed — printed a human table on stdout with exit 0 while the caller waited for

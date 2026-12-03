@@ -53,9 +53,14 @@ class CorpusTests(unittest.TestCase):
             for row in item["pair"].values():
                 self.assertEqual(8, len(row), f"{item['id']} carries more than the eight JobPosting fields")
 
-    def test_dedupe_probes_all_three_requisition_edges(self):
+    def test_dedupe_probes_all_four_requisition_edges(self):
         kinds = {item["kind"] for item in self.suites["dedupe"]}
-        for kind in ("shared-id-different-company", "different-ids-same-company", "date-shaped-segment"):
+        for kind in (
+            "shared-id-different-company",
+            "different-ids-same-company",
+            "date-shaped-segment",
+            "hex-word-in-slug",
+        ):
             self.assertIn(kind, kinds)
 
     def test_the_corpus_is_not_generated_by_the_evaluated_code(self):

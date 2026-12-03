@@ -96,6 +96,34 @@ describe("collapseReqSpread", () => {
     expect(collapsed).toBe(1);
     expect(out[0].location).toBe("Bengaluru");
   });
+  test("a hex-looking word inside a slug is not a requisition id", () => {
+    const rows = [
+      row({ title: "Frontend Engineer", url: "https://example.com/careers/facade-engineering", location: "Bengaluru" }),
+      row({ id: "2", title: "Backend Engineer", url: "https://example.com/careers/facade-experience", location: "Pune" }),
+    ];
+    const { rows: out, collapsed } = collapseReqSpread(rows);
+    expect(out).toHaveLength(2);
+    expect(collapsed).toBe(0);
+  });
+  test("an id embedded in a slug still collapses across cities", () => {
+    const rows = [
+      row({ url: "https://example.com/careers/senior-engineer-9f8e7d6c5b4a", location: "Bengaluru" }),
+      row({ id: "2", url: "https://example.com/careers/senior-engineer-9f8e7d6c5b4a?ref=x", location: "Pune" }),
+    ];
+    const { rows: out, collapsed } = collapseReqSpread(rows);
+    expect(out).toHaveLength(1);
+    expect(collapsed).toBe(1);
+    expect(out[0].location).toContain("+1 cities");
+  });
+  test("a hyphenated id with a digit is still an id", () => {
+    const rows = [
+      row({ url: "https://example.com/jobs/dead-beef-1234", location: "Bengaluru" }),
+      row({ id: "2", url: "https://example.com/jobs/dead-beef-1234?ref=x", location: "Pune" }),
+    ];
+    const { rows: out, collapsed } = collapseReqSpread(rows);
+    expect(out).toHaveLength(1);
+    expect(collapsed).toBe(1);
+  });
   test("true hex req ids still collapse across cities", () => {
     const rows = [
       row({ title: "SDE Intern", url: "https://example.com/jobs/9f8e7d6c5b4a", location: "Bengaluru" }),

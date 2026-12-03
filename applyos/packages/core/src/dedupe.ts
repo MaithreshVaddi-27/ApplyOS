@@ -100,10 +100,35 @@ export function collapseReqSpread(rows: JobPosting[]): { rows: JobPosting[]; col
   return { rows: out, collapsed };
 }
 
+const DATE_IN_SEGMENT = /\d{4}-\d{2}-\d{2}/;
+const DATE_ONLY = /^(19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/;
+/** An id token: hex only, at least eight characters, and at least one digit. */
+const ID_TOKEN = /^[0-9a-f]{8,}$/;
+const ID_GROUPS = /^[0-9a-f]+(?:-[0-9a-f]+)+$/;
+
+/**
+ * The requisition id in one path segment, or null. An id is a whole token, not
+ * a hex-looking run inside a word: `.../facade-engineering` and
+ * `.../facade-experience` both yield `facade-e`, and reading that as an id
+ * merged two unrelated postings at the same company. Calendar dates keep their
+ * own exclusion.
+ */
+function reqIdInSegment(segment: string): string | null {
+  const seg = segment.toLowerCase();
+  if (!seg || DATE_IN_SEGMENT.test(seg) || DATE_ONLY.test(seg)) return null;
+  // A hyphenated id as the whole segment: `dead-beef-1234`, `abc-123-def`.
+  if (ID_GROUPS.test(seg) && seg.replace(/-/g, "").length >= 8 && /\d/.test(seg)) return seg;
+  for (const token of seg.split(/[-.]/)) {
+    // An id embedded in a slug is still a whole token: `senior-engineer-9f8e7d6c5b4a`.
+    if (ID_TOKEN.test(token) && /\d/.test(token) && !DATE_ONLY.test(token)) return token;
+    // A bare digit run is an id wherever it sits: `SR12345678`.
+    const digits = token.match(/\d{8,}/);
+    if (digits && !DATE_ONLY.test(digits[0])) return digits[0];
+  }
+  return null;
+}
+
 function reqIdOf(url: string): string | null {
-  // ID-shaped segments only: match inside one path segment so query/fragment
-  // noise never counts, and skip calendar dates (YYYY-MM-DD or YYYYMMDD)
-  // that otherwise read as hex/digit runs and wrongly collapse postings.
   let path: string;
   try {
     path = new URL(url).pathname;
@@ -111,12 +136,8 @@ function reqIdOf(url: string): string | null {
     path = (url ?? "").split(/[?#]/)[0];
   }
   for (const seg of path.split("/")) {
-    if (!seg) continue;
-    if (/\d{4}-\d{2}-\d{2}/.test(seg)) continue;
-    const m = seg.match(/[0-9a-f-]{8,}/i);
-    if (!m) continue;
-    if (/^(19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(m[0])) continue;
-    return m[0].toLowerCase();
+    const id = reqIdInSegment(seg);
+    if (id) return id;
   }
   return null;
 }

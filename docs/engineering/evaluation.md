@@ -95,14 +95,22 @@ different postings stay separate?
 
 **Metrics.** Pairwise precision and recall, plus a breakdown by pair kind: tracking-parameter
 variants, trailing-slash variants, hash variants, multi-city requisition spreads, and
-near-misses (different companies, different roles with the same ID).
+near-misses (different companies, different roles with the same ID, a hex-looking word inside a
+slug).
 
 **The known hard case.** `collapseReqSpread` groups by `company | requisition-id`, where the
-requisition ID is the first `[0-9a-f-]{8,}` path segment that is not a calendar date
-(`dedupe.ts:93-111`). Two postings from different companies that happen to share an ID are
-separated by the company key. Two postings from the same company with different IDs are
-separate. A posting whose URL contains a date-shaped segment is protected by the date guard.
-**The corpus must probe all three edges.**
+requisition ID is a **whole ID-shaped token** in the URL path (`dedupe.ts`): hex characters only,
+at least eight of them, and at least one digit — `9f8e7d6c5b4a`, `abc12345`, `dead-beef-1234`,
+`senior-engineer-9f8e7d6c5b4a`. A hex-looking *word* inside a slug is **not** an ID:
+`.../facade-engineering` and `.../facade-experience` both yield `facade-e`, and the earlier
+`[0-9a-f-]{8,}` match read that as one requisition, merging two different roles at one company.
+Calendar dates (`2026-10-05`, `20261107`) are excluded before the shape test.
+
+Two postings from different companies that share an ID are separated by the company key. Two
+postings from the same company with different IDs are separate. A posting with no readable ID
+falls back to its title, which is why a same-title, date-shaped pair still merges — the recorded
+false merge in the baseline, not a hidden one. **The corpus probes four edges:** a shared ID across
+companies, different IDs at one company, a date-shaped segment, and a hex-looking slug word.
 
 ### 3.3 Document fidelity
 

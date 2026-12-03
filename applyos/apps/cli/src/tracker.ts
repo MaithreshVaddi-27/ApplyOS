@@ -3,10 +3,10 @@
 // `applyos tracker` — the thin CLI over the shared tracker contract.
 // list is read-only; set is idempotent and never prompts (the agent asks the
 // human); migrate is dry-run by default.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import {
-  cliArg, cliFail, cliFormat,
-  loadTrackerFile, migrateTracker, readTracker, TRACKER_SIDECAR, writeFileAtomic, writeTracker, writeTrackerFile,
+  cliArg, cliFail,
+  loadTrackerFile, migrateTracker, TRACKER_SIDECAR, writeFileAtomic, writeTracker, writeTrackerFile,
 } from "@applyos/core";
 
 const TRACKER = "workspace/job_search_tracker.csv";
@@ -35,8 +35,7 @@ export function runTrackerList(format: string, status?: string): void {
 export function runTrackerSet(company: string, role: string): void {
   if (!existsSync(TRACKER)) cliFail("tracker-not-found", `${TRACKER} not found — run /apply first`);
   const doc = loadTrackerFile(TRACKER);
-  const raw = readFileSync(TRACKER, "utf8");
-  const updated = writeTracker(readTracker(raw, doc.version), {
+  const updated = writeTracker(doc, {
     company,
     role,
     status: cliArg("--status"),
@@ -53,7 +52,7 @@ export function runTrackerMigrate(): void {
   const dryRun = !process.argv.includes("--write");
   if (!existsSync(TRACKER)) cliFail("tracker-not-found", `${TRACKER} not found — run /apply first`);
   const doc = loadTrackerFile(TRACKER);
-  const raw = readFileSync(TRACKER, "utf8");
+  const raw = doc.lines.join(doc.eol);
   const migrated = migrateTracker(doc.version, Number(to), raw);
   if (dryRun) {
     process.stdout.write(`Would migrate tracker ${doc.version} -> ${to} (dry-run; pass --write to apply)\n`);

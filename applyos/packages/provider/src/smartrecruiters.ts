@@ -10,7 +10,7 @@
 // paged with an offset while reporting a separate `totalFound`.
 import { ProviderError } from "./errors.js";
 import { providerFetch } from "./fetch.js";
-import { asText, stripAtsHtml } from "./text.js";
+import { stripAtsHtml } from "./text.js";
 import type { PostingDetail, Provider, ProviderRow, SearchPage, SearchRequest } from "./types.js";
 
 /** One listing page. */

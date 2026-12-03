@@ -65,9 +65,8 @@ RUNTIME_FILES = frozenset({
     "salary_data.json",
 })
 
-# Directories the workflow writes into at running time. The directory itself
-# must exist; the files inside it are created per run.
-RUNTIME_DIRS = ("output/cv/", "output/applications/", "output/research/", "output/reports/")
+# GitHub UI paths that look like repository paths but are not files.
+GITHUB_UI = ("security/advisories/", "issues/new", "pulls/new")
 
 MERMAID_TYPES = (
     "flowchart", "graph", "sequenceDiagram", "classDiagram", "stateDiagram",
@@ -75,9 +74,6 @@ MERMAID_TYPES = (
     "pie", "gitGraph", "C4Context", "C4Container", "block-beta",
     "requirementDiagram", "architecture-beta",
 )
-
-# GitHub UI paths that look like repository paths but are not files.
-GITHUB_UI = ("security/advisories/", "issues/new", "pulls/new")
 
 # Paths that are expected to exist but only after a candidate runs /setup.
 # They are gitignored, so a fresh clone has them as .gitkeep placeholders.

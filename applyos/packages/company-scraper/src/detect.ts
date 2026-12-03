@@ -6,6 +6,10 @@ export interface DetectedBoard {
   hint: string;
 }
 
+function hostMatches(host: string, domain: string): boolean {
+  return host === domain || host.endsWith(`.${domain}`);
+}
+
 /** Identify which supported board owns a careers URL (used by `discover` + detail routing). */
 export function detectBoard(url: string): DetectedBoard {
   let u: URL;
@@ -14,21 +18,24 @@ export function detectBoard(url: string): DetectedBoard {
   } catch {
     return { board: "unknown", hint: "not a URL" };
   }
+  if (u.protocol !== "http:" && u.protocol !== "https:") {
+    return { board: "unknown", hint: "unsupported URL scheme" };
+  }
   const host = u.hostname.toLowerCase();
   const path = u.pathname;
-  if (host.includes("amazon.jobs")) return { board: "amazon", hint: "amazon.jobs search/detail API" };
-  if (host.includes("greenhouse.io") || host.includes("job-boards.greenhouse.io")) {
+  if (hostMatches(host, "amazon.jobs")) return { board: "amazon", hint: "amazon.jobs search/detail API" };
+  if (hostMatches(host, "greenhouse.io")) {
     const slug = path.split("/").filter(Boolean)[0];
     return { board: "greenhouse", slug, hint: `boards-api.greenhouse.io/v1/boards/${slug ?? "<slug>"}/jobs` };
   }
-  if (host.includes("lever.co")) {
+  if (hostMatches(host, "lever.co")) {
     const slug = path.split("/").filter(Boolean)[0];
     return { board: "lever", slug, hint: `api.lever.co/v0/postings/${slug ?? "<slug>"}?mode=json` };
   }
-  if (host.includes("smartrecruiters.com")) {
+  if (hostMatches(host, "smartrecruiters.com")) {
     return { board: "smartrecruiters", hint: "api.smartrecruiters.com/v1/companies/<id>/postings" };
   }
-  if (host.includes("myworkdayjobs.com")) {
+  if (hostMatches(host, "myworkdayjobs.com")) {
     // Slug packs tenant/site/instance (legacy "tenant/site[/n]" convention):
     // host <tenant>.wd<N> + first path segment after optional en-US locale.
     const tenant = host.split(".")[0];

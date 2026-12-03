@@ -22,8 +22,9 @@ export function wantsInternships(o: StageFilterOptions): boolean {
 export function applyStageFilters(rows: JobPosting[], o: StageFilterOptions): JobPosting[] {
   const loc = (o.location ?? "").toLowerCase();
   return rows.filter((r) => {
-    if (loc && !`${r.location}`.toLowerCase().includes(loc)) return false;
-    if (o.stage === "remote-global" && !loc && !/remote/i.test(`${r.location}`)) return false;
+    const place = r.location ?? "";
+    if (loc && !place.toLowerCase().includes(loc)) return false;
+    if (o.stage === "remote-global" && !loc && !/remote/i.test(place)) return false;
     if (wantsInternships(o)) {
       const hay = `${r.title}`.toLowerCase();
       if (!INTERN_WORDS.some((w) => hay.includes(w))) return false;

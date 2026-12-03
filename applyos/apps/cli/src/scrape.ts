@@ -41,7 +41,7 @@ export const portalSeedUrls: Record<string, string> = {
   remotive: "https://remotive.com/api/remote-jobs",
   weworkremotely: "https://weworkremotely.com/categories/remote-programming-jobs.rss",
   unstop: "https://unstop.com/api/public/opportunity/search-result",
-  freehire: "https://freehire.me/api/jobs",
+  freehire: "https://freehire.me/api/v1/agent/jobs/search",
   arbeitnow: "https://www.arbeitnow.com/api/job-board-api",
 };
 

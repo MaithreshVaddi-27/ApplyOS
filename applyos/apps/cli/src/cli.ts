@@ -169,16 +169,38 @@ async function cmdRank(): Promise<void> {
   process.stdout.write(lines.join("\n") + "\n");
 }
 
+/**
+ * First positional argument after the subcommand, skipping `--flag value` pairs.
+ * Ensures `apply --profile x` (no ref) still fails loudly while allowing flags
+ * like `--format json` before `<url|id>`.
+ */
+function positionalArgAfter(cmdIndex: number): string | undefined {
+  const valueFlags = new Set([
+    "--format", "--profile", "--description", "--skills", "--locations",
+    "--stage", "--grad-year", "--stipend-floor", "--ctc-floor", "--batch",
+  ]);
+  for (let i = cmdIndex + 1; i < process.argv.length; i++) {
+    const token = process.argv[i];
+    if (valueFlags.has(token)) {
+      i++;
+      continue;
+    }
+    if (token.startsWith("-")) continue;
+    return token;
+  }
+  return undefined;
+}
+
 async function cmdApply(): Promise<void> {
   const batchPath = cliArg("--batch");
   if (batchPath) {
     await cmdApplyBatch(batchPath);
     return;
   }
-  const ref = process.argv[3];
-  // A flag in ref position means the URL was forgotten (e.g. `apply --profile x`):
-  // fail loudly instead of building a junk pack titled "--profile".
-  if (!ref || ref.startsWith("-")) cliFail("missing-arg", "usage: applyos apply <url|id> [--profile profile.json] [--description text] [--format json|table]");
+  const ref = positionalArgAfter(2);
+  // Missing positional ref (e.g. `apply --profile x`): fail loudly instead of
+  // building a junk pack titled "--profile".
+  if (!ref) cliFail("missing-arg", "usage: applyos apply <url|id> [--profile profile.json] [--description text] [--format json|table]");
   const format = cliFormat();
   const split = splitList;
   const stage = cliStage(cliArg("--stage"));
@@ -366,9 +388,16 @@ else if (cmd === "profile") {
   const sub = process.argv[3];
   if (sub !== "validate") cliFail("unknown-command", `unknown profile subcommand: ${sub ?? "(none)"} (validate)`);
   const file = process.argv[4];
-  if (!file) cliFail("missing-arg", "profile validate <file.json> [--format json|table]");
-  const { warnings } = loadProfileFile(file);
-  if (cliFormat() === "json") {
+  if (!file || file.startsWith("-")) cliFail("missing-arg", "profile validate <file.json> [--format json|table]");
+  const format = cliFormat();
+  let warnings: string[];
+  try {
+    ({ warnings } = loadProfileFile(file));
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    cliFail(applyErrorCode(message), message);
+  }
+  if (format === "json") {
     process.stdout.write(JSON.stringify({ valid: true, warnings }, null, 2) + "\n");
   } else {
     process.stdout.write(`Profile valid. ${warnings.length} warning(s).\n`);

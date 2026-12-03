@@ -205,9 +205,9 @@ export async function runApply(o: ApplyOptions): Promise<ApplyOutcome> {
     stage: o.stage ?? profile.stage ?? "experienced",
     skills: o.skills?.length ? o.skills : profile.skills,
     locations: o.locations?.length ? o.locations : profile.location ? [profile.location] : [],
-    gradYear: o.gradYear ?? profile.gradYear,
-    stipendFloor: o.stipendFloor ?? profile.stipendFloor,
-    ctcFloor: o.ctcFloor ?? profile.ctcFloor,
+    gradYear: o.gradYear ?? profile.gradYear ?? profile.graduationYear,
+    stipendFloor: o.stipendFloor ?? profile.stipendFloor ?? profile.salary?.stipendFloor,
+    ctcFloor: o.ctcFloor ?? profile.ctcFloor ?? profile.salary?.ctcFloor,
   };
   const gated = runGates(posting, description, candidate, o.maxAge ?? 90);
   const scored = scorePosting(gated, candidate);

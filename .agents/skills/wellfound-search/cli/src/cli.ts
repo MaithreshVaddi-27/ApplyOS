@@ -20,7 +20,7 @@ const WELLFOUND_ALIASES = {
 }
 
 function parseFlags(argv: string[]): Flags {
-  return parseRawArgs(argv, WELLFOUND_ALIASES, "none")
+  return parseRawArgs(argv, WELLFOUND_ALIASES, "int-only")
 }
 
 const HELP = `wellfound-cli — search startup and tech jobs across India and globally
@@ -127,11 +127,31 @@ async function main(): Promise<number> {
     }
     const formatVal = flags.format === "table" || flags.format === "plain" ? flags.format : "json"
 
+    let experienceVal: number | undefined
+    if (flags.experience !== undefined) {
+      const s = String(flags.experience).trim()
+      if (!/^\d+$/.test(s)) {
+        writeError(`--experience must be a non-negative whole number, got "${flags.experience}"`, "INVALID_ARG")
+        return 1
+      }
+      experienceVal = Number(s)
+    }
+
+    let salaryVal: number | undefined
+    if (flags.salary !== undefined) {
+      const s = String(flags.salary).trim()
+      if (!/^\d+$/.test(s)) {
+        writeError(`--salary must be a non-negative whole number, got "${flags.salary}"`, "INVALID_ARG")
+        return 1
+      }
+      salaryVal = Number(s)
+    }
+
     const opts: SearchOpts = {
       query: typeof flags.query === "string" ? flags.query : undefined,
       location: typeof flags.location === "string" ? flags.location : undefined,
-      experience: flags.experience !== undefined && Number.isFinite(Number(flags.experience)) ? Number(flags.experience) : undefined,
-      salary: flags.salary !== undefined && Number.isFinite(Number(flags.salary)) ? Number(flags.salary) : undefined,
+      experience: experienceVal,
+      salary: salaryVal,
       page: pageNum,
       limit: limitNum,
       format: formatVal,

@@ -343,6 +343,13 @@ methodology files tell you which of your customized files a release touched.
 
 ### Fixed
 
+- **An engine command no longer accepts a bad `--format` silently.** The flag was resolved as
+  `json ? json : plain ? plain : table`, so any other value — a typo, or the `--format yaml` a
+  runtime guessed — printed a human table on stdout with exit 0 while the caller waited for
+  JSON. The engine now fails loudly with the new `bad-format` code and an empty stdout, which is
+  what the twelve provider CLIs have always done with an unknown format (`INVALID_FORMAT`). An
+  absent flag still means `table`, and the value is still case-insensitive. Covered by
+  `applyos/apps/cli/tests/cli.regression-2.test.ts`.
 - **A requisition spread no longer invents a blank city.** `collapseReqSpread` built its spread
   note around the first row's `location`, so when that row had none — common, because a board
   often omits the city — and a later sibling row supplied one, the collapsed row came back as

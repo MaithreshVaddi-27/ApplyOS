@@ -52,9 +52,14 @@ export function cliFail(code: string, error: string): never {
   process.exit(1);
 }
 
+/** Validated --format (defaults to "table", case-insensitive); anything else fails loudly. */
 export function cliFormat(): "json" | "table" | "plain" {
-  const f = (cliArg("--format") ?? "table").toLowerCase();
-  return f === "json" ? "json" : f === "plain" ? "plain" : "table";
+  const raw = cliArg("--format") ?? "table";
+  const f = raw.toLowerCase();
+  // A typo used to fall through to table: an agent that asked for JSON got
+  // human text with exit 0 and parsed nonsense. Absent still means table.
+  if (f === "json" || f === "table" || f === "plain") return f;
+  return cliFail("bad-format", `--format must be json|table|plain (got ${raw})`);
 }
 
 /** Validated --stage (undefined when absent); anything else fails loudly. */

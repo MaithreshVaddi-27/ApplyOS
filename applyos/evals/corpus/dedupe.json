@@ -257,5 +257,42 @@
                        "url":  "https://redacted.example/pair/d-007",
                        "captured":  "2026-11-26"
                    }
+    },
+    {
+        "id":  "d-008",
+        "kind":  "hex-word-in-slug",
+        "pair":  {
+                     "a":  {
+                               "id":  "15",
+                               "title":  "Frontend Engineer",
+                               "company":  "Iota",
+                               "location":  "Bengaluru",
+                               "postedDate":  "2026-11-09",
+                               "url":  "https://boards.example/careers/facade-engineering",
+                               "portal":  "mock",
+                               "source":  "adapter"
+                           },
+                     "b":  {
+                               "id":  "16",
+                               "title":  "Backend Engineer",
+                               "company":  "Iota",
+                               "location":  "Hyderabad",
+                               "postedDate":  "2026-11-09",
+                               "url":  "https://boards.example/careers/facade-experience",
+                               "portal":  "mock",
+                               "source":  "adapter"
+                           }
+                 },
+        "labels":  {
+                       "duplicate":  false,
+                       "labelMethod":  "rule",
+                       "labelledBy":  "maintainer",
+                       "rationale":  "A hex-looking slug word is not a requisition ID"
+                   },
+        "source":  {
+                       "portal":  "rule",
+                       "url":  "https://redacted.example/pair/d-008",
+                       "captured":  "2026-11-26"
+                   }
     }
 ]

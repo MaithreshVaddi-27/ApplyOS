@@ -31,7 +31,9 @@ from this rubric applied to the redacted text by a maintainer with the frame abo
 - `duplicate` — the same requisition: tracking parameters, trailing slash or fragment differ; or the
   posting is a multi-city spread of one requisition ID at one company.
 - `distinct` — different requisitions: a shared numeric ID at **different companies**, different
-  IDs at the same company, or a date-shaped path segment that looks ID-like but is not.
+  IDs at the same company, a date-shaped path segment that looks ID-like but is not, or a
+  hex-looking **word inside a slug** (`facade-engineering`, `facade-experience`) that shares a run
+  of letters with a sibling posting but is not a requisition ID.
 
 ## Documents
 

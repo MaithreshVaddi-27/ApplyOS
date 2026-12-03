@@ -153,7 +153,7 @@ was adopted, giving **nine canonical gates**:
 |---|---|---|
 | A **notice-period** gate | The Stage Profile's `notice_period:` field had no consumer. A posting requiring 90 days when the candidate can leave immediately is a real blocker | `IMPLEMENTED` — `noticeGate` |
 | A **timezone** gate | A remote role requiring a timezone the candidate cannot work is a hard stop | `IMPLEMENTED` — `timezoneGate` |
-| A **duplicate-requisition** check across portals | `collapseReqSpread` collapses within a run; a posting re-listed under a new ID on another board is a different failure | `PROPOSED` — not adopted; Phase 9's dedupe corpus measured the within-run path (false-merge 0.6667) |
+| A **duplicate-requisition** check across portals | `collapseReqSpread` collapses within a run; a posting re-listed under a new ID on another board is a different failure | `PROPOSED` — not adopted; Phase 9's dedupe corpus measured the within-run path (false-merge 0.6667 on the first run, 0.0000 after both merges were fixed on 2026-12-03) |
 
 **Requirement.** Any new gate must answer the same question the existing gates answer: *"should
 the candidate not see this at all?"* A gate that only informs is a flag, not a gate.

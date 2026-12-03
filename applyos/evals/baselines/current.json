@@ -1,5 +1,5 @@
 {
-  "corpusHash": "ec738abfb8502929",
+  "corpusHash": "9a07043ffa64d1db",
   "modelVersion": "1.0.0",
   "measured": "2026-12-03",
   "suites": {
@@ -17,9 +17,9 @@
     },
     "dedupe": {
       "metrics": {
-        "precision": 0.6666666666666666,
+        "precision": 1,
         "recall": 1,
-        "falseMergeRate": 0.5
+        "falseMergeRate": 0
       },
       "tolerance": {
         "precision": 0.02,

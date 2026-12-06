@@ -139,6 +139,18 @@ if (Get-Command bun -ErrorAction SilentlyContinue) {
   }
 }
 
+if ((Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path "applyos-rs\Cargo.toml")) {
+  Ok "rust $(cargo --version)"
+  if ($Global) {
+    Step "Installing native Rust ApplyOS CLI globally"
+    Push-Location "applyos-rs"
+    & cargo install --locked --path crates/cli | Out-Null
+    if ($LASTEXITCODE -eq 0) { Ok "installed applyos-rs binary" }
+    else { Warn "cargo install applyos-rs failed" }
+    Pop-Location
+  }
+}
+
 # ------------------------------------------------------------ verification
 
 if (-not $SkipTests) {
@@ -165,6 +177,13 @@ if (-not $SkipTests) {
     if ($LASTEXITCODE -eq 0) { Ok "engine test suite" } else { Fail "engine test suite - run: cd applyos && bun run test" }
     & bun run --filter "*" typecheck | Out-Null
     if ($LASTEXITCODE -eq 0) { Ok "engine typecheck" } else { Fail "engine typecheck" }
+    Pop-Location
+  }
+
+  if ((Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path "applyos-rs\Cargo.toml")) {
+    Push-Location "applyos-rs"
+    & cargo test --locked --workspace | Out-Null
+    if ($LASTEXITCODE -eq 0) { Ok "rust test suite" } else { Fail "rust test suite - run: cd applyos-rs && cargo test --workspace" }
     Pop-Location
   }
 }

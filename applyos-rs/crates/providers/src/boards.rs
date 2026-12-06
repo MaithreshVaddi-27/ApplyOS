@@ -3,8 +3,9 @@
 
 use crate::{
     ats, clean_opt_text, enterprise, fetch_public_json_text, iso_date_prefix, post_public_json_text,
-    strip_ats_html, ProviderRow, SUPPORTED_NATIVE_BOARDS,
+    strip_ats_html, PostingDetail, ProviderRow, SUPPORTED_NATIVE_BOARDS,
 };
+use applyos_core::{detect_board_host, validate_public_url, BoardKind};
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use reqwest::Client;
@@ -521,6 +522,175 @@ pub async fn scrape_boards_concurrent(
     (rows, errors)
 }
 
+#[derive(Debug, Deserialize)]
+struct RawGhDetail {
+    id: Option<u64>,
+    title: Option<String>,
+    absolute_url: Option<String>,
+    location: Option<RawGhDetailLoc>,
+    updated_at: Option<String>,
+    content: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawGhDetailLoc {
+    name: Option<String>,
+}
+
+pub fn parse_greenhouse_detail(company: &str, slug: &str, json_text: &str) -> Result<PostingDetail> {
+    let raw: RawGhDetail = serde_json::from_str(json_text).context("invalid greenhouse detail JSON")?;
+    let id = raw.id.map(|v| v.to_string()).unwrap_or_else(|| "unknown".into());
+    let title = clean_opt_text(raw.title.as_deref()).unwrap_or_else(|| "Untitled".into());
+    let location = clean_opt_text(raw.location.and_then(|l| l.name).as_deref());
+    let description = clean_opt_text(raw.content.as_deref().map(strip_ats_html).as_deref())
+        .unwrap_or_else(|| "(no description returned)".into());
+    let url = raw
+        .absolute_url
+        .unwrap_or_else(|| format!("https://boards.greenhouse.io/{slug}/jobs/{id}"));
+    Ok(PostingDetail {
+        row: ProviderRow {
+            id: format!("greenhouse:{slug}:{id}"),
+            title,
+            company: company.to_string(),
+            location,
+            date: iso_date_prefix(raw.updated_at.as_deref()),
+            url,
+            portal: "greenhouse".into(),
+            description: Some(description.clone()),
+        },
+        description,
+    })
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawSrDetail {
+    id: Option<String>,
+    name: Option<String>,
+    location: Option<RawSrLoc>,
+    released_date: Option<String>,
+    job_ad: Option<RawSrJobAd>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawSrJobAd {
+    sections: Option<serde_json::Map<String, serde_json::Value>>,
+}
+
+pub fn parse_smartrecruiters_detail(company: &str, slug: &str, json_text: &str) -> Result<PostingDetail> {
+    let raw: RawSrDetail = serde_json::from_str(json_text).context("invalid smartrecruiters detail JSON")?;
+    let id = clean_opt_text(raw.id.as_deref()).unwrap_or_else(|| "unknown".into());
+    let title = clean_opt_text(raw.name.as_deref()).unwrap_or_else(|| "Untitled".into());
+    let location = raw.location.and_then(|l| {
+        let parts: Vec<&str> = [l.city.as_deref(), l.country.as_deref()].into_iter().flatten().filter(|s| !s.trim().is_empty()).collect();
+        if parts.is_empty() { None } else { Some(parts.join(", ")) }
+    });
+    let mut section_texts = Vec::new();
+    if let Some(ad) = raw.job_ad.and_then(|a| a.sections) {
+        for val in ad.values() {
+            if let Some(txt) = val.get("text").and_then(|t| t.as_str()) {
+                let cleaned = strip_ats_html(txt);
+                if !cleaned.is_empty() {
+                    section_texts.push(cleaned);
+                }
+            }
+        }
+    }
+    let description = if section_texts.is_empty() {
+        "(no description returned)".into()
+    } else {
+        section_texts.join("\n\n")
+    };
+    Ok(PostingDetail {
+        row: ProviderRow {
+            id: format!("smartrecruiters:{slug}:{id}"),
+            title,
+            company: company.to_string(),
+            location,
+            date: iso_date_prefix(raw.released_date.as_deref()),
+            url: format!("https://jobs.smartrecruiters.com/{slug}/{id}"),
+            portal: "smartrecruiters".into(),
+            description: Some(description.clone()),
+        },
+        description,
+    })
+}
+
+/// Extract clean readable title + text body from any HTML job posting page.
+pub fn parse_html_detail_fallback(url: &str, company: &str, portal: &str, html: &str) -> PostingDetail {
+    let lower = html.to_lowercase();
+    let title = lower
+        .find("<title>")
+        .and_then(|s| lower[s + 7..].find("</title>").map(|e| strip_ats_html(&html[s + 7..s + 7 + e])))
+        .filter(|s| !s.is_empty())
+        .unwrap_or_else(|| "Job Posting".into());
+    let text = strip_ats_html(html);
+    let description: String = text.chars().take(4000).collect();
+    PostingDetail {
+        row: ProviderRow {
+            id: format!("{portal}:{url}"),
+            title,
+            company: company.to_string(),
+            location: None,
+            date: None,
+            url: url.to_string(),
+            portal: portal.to_string(),
+            description: Some(description.clone()),
+        },
+        description,
+    }
+}
+
+/// SSRF-safe live posting detail fetcher dispatching across official ATS APIs and public HTML pages.
+pub async fn fetch_posting_detail(client: &Client, raw_url: &str) -> Result<PostingDetail> {
+    let valid = validate_public_url(raw_url).map_err(|e| anyhow::anyhow!(e))?;
+    let detected = detect_board_host(raw_url);
+    let segs: Vec<&str> = valid.path_segments().map(|s| s.filter(|x| !x.is_empty()).collect()).unwrap_or_default();
+
+    match detected.board {
+        BoardKind::Greenhouse => {
+            let slug = detected.slug.as_deref().unwrap_or("");
+            if let Some(job_id) = segs.last().filter(|s| s.chars().all(|c| c.is_ascii_digit())) {
+                let api = format!("https://boards-api.greenhouse.io/v1/boards/{slug}/jobs/{job_id}?content=true");
+                let txt = fetch_public_json_text(client, &api).await?;
+                return parse_greenhouse_detail(slug, slug, &txt);
+            }
+        }
+        BoardKind::SmartRecruiters => {
+            let slug = detected.slug.as_deref().unwrap_or("");
+            if let Some(job_id) = segs.last() {
+                let api = format!("https://api.smartrecruiters.com/v1/companies/{slug}/postings/{job_id}");
+                let txt = fetch_public_json_text(client, &api).await?;
+                return parse_smartrecruiters_detail(slug, slug, &txt);
+            }
+        }
+        BoardKind::Lever => {
+            if let Some(slug) = detected.slug.as_deref() {
+                let rows = fetch_lever(client, slug, slug, "").await?;
+                if let Some(hit) = segs.last().and_then(|id| rows.into_iter().find(|r| r.url.contains(id))) {
+                    let desc = hit.description.clone().unwrap_or_else(|| "(no description returned)".into());
+                    return Ok(PostingDetail { row: hit, description: desc });
+                }
+            }
+        }
+        BoardKind::Amazon => {
+            if let Some(job_id) = segs.last() {
+                let rows = enterprise::fetch_amazon(client, job_id).await?;
+                if let Some(hit) = rows.into_iter().find(|r| r.id.ends_with(job_id)) {
+                    let desc = hit.description.clone().unwrap_or_else(|| "(no description returned)".into());
+                    return Ok(PostingDetail { row: hit, description: desc });
+                }
+            }
+        }
+        _ => {}
+    }
+
+    let portal = format!("{:?}", detected.board).to_lowercase();
+    let company = detected.slug.unwrap_or_else(|| "Unknown".into());
+    let html = fetch_public_json_text(client, raw_url).await?;
+    Ok(parse_html_detail_fallback(raw_url, &company, &portal, &html))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -562,5 +732,22 @@ mod tests {
         let seeds = load_registry_companies(&reg).unwrap();
         assert!(seeds.iter().any(|s| s.company == "Groww" && s.board == "greenhouse"));
         assert!(seeds.iter().any(|s| s.company == "CRED" && s.board == "lever"));
+    }
+
+    #[test]
+    fn parses_greenhouse_sr_and_html_detail_safely() {
+        let gh = r#"{"id":42,"title":"Systems Dev","location":{"name":"Bengaluru"},"updated_at":"2026-12-03T10:00:00Z","content":"&lt;p&gt;Rust &amp; SQL&lt;/p&gt;"}"#;
+        let ghd = parse_greenhouse_detail("Groww", "groww", gh).unwrap();
+        assert_eq!(ghd.row.title, "Systems Dev");
+        assert!(ghd.description.contains("Rust & SQL"));
+
+        let sr = r#"{"id":"99","name":"Platform Eng","location":{"city":"Chennai","country":"IN"},"releasedDate":"2026-12-01","jobAd":{"sections":{"jobDescription":{"text":"<p>Build Go & Rust</p>"}}}}"#;
+        let srd = parse_smartrecruiters_detail("Freshworks", "Freshworks", sr).unwrap();
+        assert!(srd.description.contains("Build Go & Rust"));
+
+        let html = "<html><head><title>Staff Rust Engineer - Acme</title></head><body><main>Distributed SQLite and Tokio</main></body></html>";
+        let fb = parse_html_detail_fallback("https://acme.example/jobs/1", "Acme", "unknown", html);
+        assert_eq!(fb.row.title, "Staff Rust Engineer - Acme");
+        assert!(fb.description.contains("Distributed SQLite"));
     }
 }

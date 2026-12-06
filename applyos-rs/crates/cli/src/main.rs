@@ -11,11 +11,12 @@ use applyos_docgen::{
     AtsCheckResult, CandidateProfile,
 };
 use applyos_providers::{
-    boards::{fetch_board_for_slug, load_registry_companies, scrape_boards_concurrent},
+    boards::{fetch_board_for_slug, fetch_posting_detail, load_registry_companies, scrape_boards_concurrent},
     build_http_client, run_external_portal_plugin,
 };
 use clap::{Parser, Subcommand, ValueEnum};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Parser)]
@@ -63,6 +64,10 @@ enum TrackerSubcommand {
     Import {
         #[arg(long)]
         csv_path: Option<PathBuf>,
+    },
+    Export {
+        #[arg(long)]
+        out: Option<PathBuf>,
     },
     Set {
         company: String,
@@ -149,8 +154,22 @@ enum Commands {
         latex_engine: Option<LatexChoice>,
         #[arg(long)]
         out_dir: Option<PathBuf>,
+        /// Fetch full live posting details over HTTPS when cached/pasted description is empty.
+        #[arg(long)]
+        fetch: bool,
     },
-    /// Manage application tracker entries in SQLite (`list`, `set`, `import`).
+    /// Fetch and display full details for one official posting URL (caching into SQLite).
+    Detail {
+        url: String,
+    },
+    /// Analyze missing high-demand skills across archived SQLite postings against profile skills.
+    Upskill {
+        #[arg(long)]
+        profile: Option<PathBuf>,
+        #[arg(long, default_value_t = 12)]
+        limit: usize,
+    },
+    /// Manage application tracker entries in SQLite (`list`, `set`, `import`, `export`).
     Tracker {
         #[command(subcommand)]
         sub: TrackerSubcommand,
@@ -201,6 +220,60 @@ struct BatchInputEntry {
     company: Option<String>,
     #[serde(default)]
     location: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+struct SkillGapItem {
+    skill: String,
+    demand_count: usize,
+    sample_roles: Vec<String>,
+}
+
+const TRACKED_SKILL_TOKENS: &[&str] = &[
+    "rust", "typescript", "javascript", "python", "go", "java", "c++", "sql", "sqlite",
+    "postgresql", "redis", "kafka", "docker", "kubernetes", "aws", "gcp", "azure", "react",
+    "next.js", "node.js", "graphql", "linux", "terraform", "pytorch", "microservices",
+];
+
+fn compute_skill_gaps(
+    postings: &[StoredPosting],
+    profile_skills: &[String],
+    limit: usize,
+) -> Vec<SkillGapItem> {
+    let owned: Vec<String> = profile_skills.iter().map(|s| s.trim().to_lowercase()).collect();
+    let mut freq: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for p in postings {
+        let hay = format!("{} {}", p.title, p.description).to_lowercase();
+        for &tok in TRACKED_SKILL_TOKENS {
+            if owned.iter().any(|s| s == tok || s.contains(tok)) {
+                continue;
+            }
+            if hay.contains(tok) {
+                let entry = freq.entry(tok).or_default();
+                let label = format!("{} @ {}", p.title, p.company);
+                if entry.len() < 3 && !entry.contains(&label) {
+                    entry.push(label);
+                } else if !entry.contains(&label) {
+                    entry.push(String::new());
+                }
+            }
+        }
+    }
+    let mut ranked: Vec<SkillGapItem> = freq
+        .into_iter()
+        .map(|(skill, mut hits)| {
+            let count = hits.len();
+            hits.retain(|h| !h.is_empty());
+            SkillGapItem {
+                skill: skill.to_string(),
+                demand_count: count,
+                sample_roles: hits,
+            }
+        })
+        .collect();
+    ranked.sort_by(|a, b| b.demand_count.cmp(&a.demand_count).then_with(|| a.skill.cmp(&b.skill)));
+    ranked.truncate(limit);
+    ranked
 }
 
 /// Build a single machine-readable JSON record for an `apply` run.
@@ -377,8 +450,11 @@ async fn main() -> Result<()> {
             let store = ApplyosStore::open(&paths.db_path)?;
             let model = find_scoring_model(&cwd);
             let cand = Candidate { stage, skills: skill_list, locations, grad_year, ..Default::default() };
-            let fts_q = if query.trim() == "*" || query.trim().is_empty() { "a OR e OR i OR o OR u" } else { query.trim() };
-            let rows = store.search_fts(fts_q, limit).unwrap_or_default();
+            let rows = if query.trim() == "*" || query.trim().is_empty() {
+                store.list_postings(limit).unwrap_or_default()
+            } else {
+                store.search_fts(query.trim(), limit).unwrap_or_default()
+            };
             let mut scored = Vec::new();
             for mut p in rows {
                 let eval = evaluate_posting(&p.title, &p.description, p.location.as_deref(), &cand, &model);
@@ -395,7 +471,7 @@ async fn main() -> Result<()> {
                 }
             }
         }
-        Commands::Apply { ref_url, batch, title, company, description, location, profile, template, compile, latex_engine, out_dir } => {
+        Commands::Apply { ref_url, batch, title, company, description, location, profile, template, compile, latex_engine, out_dir, fetch } => {
             let prof_path = profile.unwrap_or_else(|| paths.profile_dir.join("profile.json"));
             let prof = if prof_path.exists() {
                 CandidateProfile::from_file(&prof_path)?
@@ -428,9 +504,53 @@ async fn main() -> Result<()> {
             };
 
             let store = ApplyosStore::open(&paths.db_path)?;
+            let client = if fetch { Some(build_http_client()?) } else { None };
             let mut json_packs = Vec::with_capacity(entries.len());
-            for item in entries {
+            for mut item in entries {
                 let detected = detect_board_host(&item.ref_url);
+                if item.description.trim().is_empty() {
+                    if let Ok(Some(cached)) = store.find_posting_by_url(&item.ref_url) {
+                        if !cached.description.is_empty() {
+                            item.description = cached.description;
+                        }
+                        if item.title.is_none() {
+                            item.title = Some(cached.title);
+                        }
+                        if item.company.is_none() {
+                            item.company = Some(cached.company);
+                        }
+                        if item.location.is_none() {
+                            item.location = cached.location;
+                        }
+                    } else if let Some(ref c) = client {
+                        if let Ok(det) = fetch_posting_detail(c, &item.ref_url).await {
+                            item.description = det.description.clone();
+                            if item.title.is_none() {
+                                item.title = Some(det.row.title.clone());
+                            }
+                            if item.company.is_none() {
+                                item.company = Some(det.row.company.clone());
+                            }
+                            if item.location.is_none() {
+                                item.location = det.row.location.clone();
+                            }
+                            let key = compute_dedupe_key(&det.row.company, &det.row.title, det.row.location.as_deref(), &det.row.url);
+                            let _ = store.upsert_posting(&StoredPosting {
+                                id: det.row.id,
+                                dedupe_key: key,
+                                title: det.row.title,
+                                company: det.row.company,
+                                location: det.row.location,
+                                posted_date: det.row.date,
+                                url: det.row.url,
+                                portal: det.row.portal,
+                                description: det.description,
+                                rank_score: None,
+                                verdict: None,
+                            });
+                        }
+                    }
+                }
                 let role_title = item.title.or_else(|| title.clone()).unwrap_or_else(|| format!("{:?} Role", detected.board));
                 let comp = item.company.or_else(|| company.clone()).or(detected.slug).unwrap_or_else(|| "Unknown".into());
                 let item_loc = item.location.or_else(|| location.clone());
@@ -500,6 +620,55 @@ async fn main() -> Result<()> {
                 println!("{}", serde_json::to_string_pretty(&payload)?);
             }
         }
+        Commands::Detail { url } => {
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let client = build_http_client()?;
+            let det = fetch_posting_detail(&client, &url).await?;
+            let key = compute_dedupe_key(&det.row.company, &det.row.title, det.row.location.as_deref(), &det.row.url);
+            store.upsert_posting(&StoredPosting {
+                id: det.row.id.clone(),
+                dedupe_key: key,
+                title: det.row.title.clone(),
+                company: det.row.company.clone(),
+                location: det.row.location.clone(),
+                posted_date: det.row.date.clone(),
+                url: det.row.url.clone(),
+                portal: det.row.portal.clone(),
+                description: det.description.clone(),
+                rank_score: None,
+                verdict: None,
+            })?;
+            if cli.format == "json" {
+                println!("{}", serde_json::to_string_pretty(&det)?);
+            } else {
+                println!("{} — {} ({})\n\n{}", det.row.title, det.row.company, det.row.url, det.description);
+            }
+        }
+        Commands::Upskill { profile, limit } => {
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let prof_path = profile.unwrap_or_else(|| paths.profile_dir.join("profile.json"));
+            let prof_skills = if prof_path.exists() {
+                CandidateProfile::from_file(&prof_path).map(|p| p.skills).unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            let postings = store.list_postings(250)?;
+            let gaps = compute_skill_gaps(&postings, &prof_skills, limit);
+            if cli.format == "json" {
+                println!("{}", serde_json::to_string_pretty(&serde_json::json!({
+                    "postingsAnalyzed": postings.len(),
+                    "profileSkills": prof_skills,
+                    "topGaps": gaps,
+                }))?);
+            } else if gaps.is_empty() {
+                println!("No skill gaps found across {} stored posting(s).", postings.len());
+            } else {
+                println!("Top skill gaps across {} posting(s):", postings.len());
+                for g in gaps {
+                    println!("  {:<14} ({} posting(s)) -> {}", g.skill, g.demand_count, g.sample_roles.join(" | "));
+                }
+            }
+        }
         Commands::Tracker { sub } => {
             let store = ApplyosStore::open(&paths.db_path)?;
             match sub {
@@ -507,6 +676,15 @@ async fn main() -> Result<()> {
                     let src = csv_path.unwrap_or_else(|| paths.tracker_csv_path.clone());
                     let n = store.import_tracker_csv(&src)?;
                     println!("Imported {n} tracker row(s) from {}", src.display());
+                }
+                TrackerSubcommand::Export { out } => {
+                    let dest = out.unwrap_or_else(|| paths.tracker_csv_path.clone());
+                    let n = store.export_tracker_csv(&dest)?;
+                    if cli.format == "json" {
+                        println!("{}", serde_json::to_string_pretty(&serde_json::json!({ "exported": n, "path": dest }))?);
+                    } else {
+                        println!("Exported {n} tracker row(s) safely to {}", dest.display());
+                    }
                 }
                 TrackerSubcommand::Set { company, role, status, notes, date, url } => {
                     store.upsert_tracker(&TrackerEntry { date, company: company.clone(), role: role.clone(), status: status.clone(), notes, url })?;
@@ -539,7 +717,7 @@ async fn main() -> Result<()> {
             let store = ApplyosStore::open(&paths.db_path)?;
             if snapshot {
                 let tracker = store.list_tracker(None)?;
-                let postings = store.search_fts("a OR e OR i OR o OR u", 50).unwrap_or_default();
+                let postings = store.list_postings(50).unwrap_or_default();
                 let state = applyos_tui::TuiState::new(
                     if paths.is_global { "global".into() } else { "project".into() },
                     tracker,
@@ -660,5 +838,41 @@ mod tests {
         assert_eq!(val["company"], "Acme");
         assert_eq!(val["compiled"]["engine"], "XeLaTeX");
         assert_eq!(val["ats"]["extracted_chars"], 180);
+    }
+
+    #[test]
+    fn compute_skill_gaps_ranks_missing_skills_above_zero() {
+        let postings = vec![
+            StoredPosting {
+                id: "1".into(),
+                dedupe_key: "k1".into(),
+                title: "Systems Engineer".into(),
+                company: "Acme".into(),
+                location: None,
+                posted_date: None,
+                url: "https://acme.example/1".into(),
+                portal: "greenhouse".into(),
+                description: "Needs Rust, Docker, and Kubernetes experience".into(),
+                rank_score: None,
+                verdict: None,
+            },
+            StoredPosting {
+                id: "2".into(),
+                dedupe_key: "k2".into(),
+                title: "Platform Dev".into(),
+                company: "Beta".into(),
+                location: None,
+                posted_date: None,
+                url: "https://beta.example/2".into(),
+                portal: "lever".into(),
+                description: "Kubernetes and PostgreSQL cluster tuning".into(),
+                rank_score: None,
+                verdict: None,
+            },
+        ];
+        let gaps = compute_skill_gaps(&postings, &["Rust".into()], 5);
+        assert_eq!(gaps[0].skill, "kubernetes");
+        assert_eq!(gaps[0].demand_count, 2);
+        assert!(!gaps.iter().any(|g| g.skill == "rust"));
     }
 }

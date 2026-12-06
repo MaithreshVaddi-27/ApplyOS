@@ -403,6 +403,22 @@ jobs:
       - run: bun run --filter "*" typecheck
         working-directory: applyos
 
+  rust-checks:
+    # ApplyOS native Rust workspace (core, providers, docgen, tui, cli):
+    # uses preinstalled rustc/cargo/clippy on GitHub-hosted runners across all 3 OSes.
+    name: ApplyOS Rust checks (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - run: cargo test --locked --workspace
+        working-directory: applyos-rs
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+        working-directory: applyos-rs
+
   placeholder-integrity:
     name: Placeholder integrity (template repo only)
     if: github.repository == 'MaithreshVaddi-27/ApplyOS'

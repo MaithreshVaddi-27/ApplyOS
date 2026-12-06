@@ -50,6 +50,7 @@ pub fn parse_greenhouse(company: &str, slug: &str, json_text: &str, query: &str)
                 location: loc,
                 date: iso_date_prefix(j.updated_at.as_deref()),
                 portal: "greenhouse".into(),
+                description: None,
             })
         })
         .collect())
@@ -125,6 +126,7 @@ pub fn parse_darwinbox(company: &str, slug: &str, json_text: &str, query: &str) 
                 date: iso_date_prefix(j.published_on.as_deref().or(j.created_on.as_deref())),
                 url,
                 portal: "darwinbox".into(),
+                description: clean_opt_text(Some(&body)),
             })
         })
         .collect())
@@ -193,6 +195,7 @@ pub fn parse_keka(company: &str, slug: &str, json_text: &str, query: &str) -> Re
                 date: iso_date_prefix(j.published_date.as_deref().or(j.created_date.as_deref())),
                 url,
                 portal: "keka".into(),
+                description: clean_opt_text(Some(&body)),
             })
         })
         .collect())

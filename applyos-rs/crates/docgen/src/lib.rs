@@ -108,20 +108,59 @@ pub fn keyword_gaps(title: &str, description: &str, skills: &[String]) -> (Vec<S
     (covered, missing)
 }
 
-/// Rank existing profile bullets strictly by posting keyword matches; never invents bullets.
-pub fn select_grounded_bullets(profile: &CandidateProfile, keywords: &[String], take: usize) -> Vec<String> {
-    let mut all: Vec<(usize, String)> = profile
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ClaimTrace {
+    pub claim: String,
+    pub source: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ApplicationPack {
+    pub resume_markdown: String,
+    pub pitch: String,
+    pub follow_up: String,
+    pub traces: Vec<ClaimTrace>,
+    pub gaps: Vec<String>,
+    pub tex: String,
+    pub template_kind: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AtsCheckResult {
+    pub checked: bool,
+    pub ok: bool,
+    pub extracted_chars: usize,
+    pub reason: String,
+}
+
+/// Rank existing profile bullets strictly by posting keyword matches; preserve trace sources.
+pub fn select_grounded_traces(profile: &CandidateProfile, keywords: &[String], take: usize) -> Vec<ClaimTrace> {
+    let mut all: Vec<(usize, ClaimTrace)> = profile
         .experience
         .iter()
-        .flat_map(|e| e.bullets.iter())
-        .map(|b| {
-            let lower = b.text.to_lowercase();
-            let hits = keywords.iter().filter(|k| lower.contains(&k.to_lowercase())).count();
-            (hits, b.text.clone())
+        .enumerate()
+        .flat_map(|(i, e)| {
+            e.bullets.iter().enumerate().map(move |(j, b)| {
+                let lower = b.text.to_lowercase();
+                let hits = keywords.iter().filter(|k| lower.contains(&k.to_lowercase())).count();
+                let source = b
+                    .source
+                    .clone()
+                    .unwrap_or_else(|| format!("experience[{i}].bullets[{j}]"));
+                (hits, ClaimTrace { claim: b.text.clone(), source })
+            })
         })
         .collect();
     all.sort_by_key(|a| std::cmp::Reverse(a.0));
-    all.into_iter().take(take).map(|(_, text)| text).collect()
+    all.into_iter().take(take).map(|(_, t)| t).collect()
+}
+
+/// Rank existing profile bullets strictly by posting keyword matches; never invents bullets.
+pub fn select_grounded_bullets(profile: &CandidateProfile, keywords: &[String], take: usize) -> Vec<String> {
+    select_grounded_traces(profile, keywords, take)
+        .into_iter()
+        .map(|t| t.claim)
+        .collect()
 }
 
 /// Escape user/posting text cleanly so special chars (`# $ % & _ { } ~ ^ \`) never break LaTeX.
@@ -140,6 +179,149 @@ pub fn escape_latex(raw: &str) -> String {
         }
     }
     out
+}
+
+pub fn split_name(full_name: &str) -> (&str, &str) {
+    let trimmed = full_name.trim();
+    match trimmed.rsplit_once(char::is_whitespace) {
+        Some((first, last)) if !first.is_empty() && !last.is_empty() => (first.trim(), last.trim()),
+        _ => (trimmed, ""),
+    }
+}
+
+pub fn render_moderncv(profile: &CandidateProfile, bullets: &[String]) -> String {
+    let (first, last) = split_name(&profile.name);
+    let last_safe = if last.is_empty() { first } else { last };
+    let loc_line = profile
+        .location
+        .as_deref()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| format!("\\address{{{}}}{{}}{{}}\n", escape_latex(l)))
+        .unwrap_or_default();
+    let phone_line = profile
+        .phone
+        .as_deref()
+        .filter(|p| !p.trim().is_empty())
+        .map(|p| format!("\\phone[mobile]{{{}}}\n", escape_latex(p)))
+        .unwrap_or_default();
+    let summary_sec = profile
+        .summary
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| format!("\\section{{Profile Summary}}\n{}\n\n", escape_latex(s)))
+        .unwrap_or_default();
+    let skills = profile.skills.iter().map(|s| escape_latex(s)).collect::<Vec<_>>().join(", ");
+    let bullet_items = if bullets.is_empty() {
+        "  \\item No matching experience bullets provided in profile.".to_string()
+    } else {
+        bullets.iter().map(|b| format!("  \\item {}", escape_latex(b))).collect::<Vec<_>>().join("\n")
+    };
+
+    format!(
+        "\\documentclass[11pt,a4paper,sans]{{moderncv}}\n\
+\\moderncvstyle{{banking}}\n\
+\\moderncvcolor{{blue}}\n\
+\\usepackage[utf8]{{inputenc}}\n\
+\\usepackage[scale=0.80]{{geometry}}\n\
+\\name{{{}}}{{{}}}\n\
+{loc_line}{phone_line}\\email{{{}}}\n\n\
+\\begin{{document}}\n\
+\\makecvtitle\n\n\
+{summary_sec}\\section{{Core Skills}}\n\
+{skills}\n\n\
+\\section{{Relevant Highlights}}\n\
+\\begin{{itemize}}\n\
+{bullet_items}\n\
+\\end{{itemize}}\n\
+\\end{{document}}\n",
+        escape_latex(first),
+        escape_latex(last_safe),
+        escape_latex(&profile.email),
+    )
+}
+
+pub fn render_custom_template(
+    template: &str,
+    profile: &CandidateProfile,
+    company: &str,
+    title: &str,
+    bullets: &[String],
+) -> String {
+    let (first, last) = split_name(&profile.name);
+    let skills = profile.skills.iter().map(|s| escape_latex(s)).collect::<Vec<_>>().join(", ");
+    let bullet_items = bullets.iter().map(|b| format!("\\item {}", escape_latex(b))).collect::<Vec<_>>().join("\n");
+    template
+        .replace("{{NAME}}", &escape_latex(&profile.name))
+        .replace("{{FIRST_NAME}}", &escape_latex(first))
+        .replace("{{LAST_NAME}}", &escape_latex(last))
+        .replace("{{EMAIL}}", &escape_latex(&profile.email))
+        .replace("{{PHONE}}", &escape_latex(profile.phone.as_deref().unwrap_or("")))
+        .replace("{{LOCATION}}", &escape_latex(profile.location.as_deref().unwrap_or("")))
+        .replace("{{TARGET_COMPANY}}", &escape_latex(company))
+        .replace("{{TARGET_ROLE}}", &escape_latex(title))
+        .replace("{{SUMMARY}}", &escape_latex(profile.summary.as_deref().unwrap_or("")))
+        .replace("{{SKILLS}}", &skills)
+        .replace("{{BULLETS}}", &bullet_items)
+}
+
+pub fn build_application_pack(
+    profile: &CandidateProfile,
+    company: &str,
+    title: &str,
+    description: &str,
+    custom_template: Option<&str>,
+    use_moderncv: bool,
+) -> ApplicationPack {
+    let (covered, gaps) = keyword_gaps(title, description, &profile.skills);
+    let traces = select_grounded_traces(profile, &covered, 6);
+    let bullets: Vec<String> = traces.iter().map(|t| t.claim.clone()).collect();
+
+    let (tex, template_kind) = if let Some(tpl) = custom_template {
+        (render_custom_template(tpl, profile, company, title, &bullets), "custom".to_string())
+    } else if use_moderncv {
+        (render_moderncv(profile, &bullets), "moderncv".to_string())
+    } else {
+        (render_standalone_cv(profile, &bullets), "standalone".to_string())
+    };
+
+    let md_bullets = bullets.iter().map(|b| format!("- {b}")).collect::<Vec<_>>().join("\n");
+    let resume_markdown = format!(
+        "# {}\n{}\n\n## Core Skills\n{}\n\n## Relevant Highlights\n{}\n",
+        profile.name,
+        profile.email,
+        profile.skills.join(", "),
+        if md_bullets.is_empty() { "- (No matching bullets in profile)" } else { &md_bullets }
+    );
+    let pitch = format!(
+        "Applying for {title} at {company}. Core alignment: {}.",
+        if covered.is_empty() { "profile foundation".into() } else { covered.join(", ") }
+    )
+    .chars()
+    .take(600)
+    .collect();
+    let follow_up = format!("Following up on my application for {title} at {company}. Happy to share additional project details.");
+
+    ApplicationPack { resume_markdown, pitch, follow_up, traces, gaps, tex, template_kind }
+}
+
+/// Extract text layer via `pdftotext` when installed to confirm ATS readability.
+pub fn verify_pdf_ats(pdf_path: &Path, expected_name: &str) -> AtsCheckResult {
+    let Ok(out) = Command::new("pdftotext").arg(pdf_path).arg("-").output() else {
+        return AtsCheckResult { checked: false, ok: false, extracted_chars: 0, reason: "pdftotext not found".into() };
+    };
+    if !out.status.success() {
+        return AtsCheckResult { checked: true, ok: false, extracted_chars: 0, reason: "pdftotext exited non-zero".into() };
+    }
+    let text = String::from_utf8_lossy(&out.stdout);
+    let trimmed = text.trim();
+    let has_name = expected_name.trim().is_empty() || trimmed.to_lowercase().contains(&expected_name.trim().to_lowercase());
+    let ok = trimmed.len() >= 40 && has_name;
+    AtsCheckResult {
+        checked: true,
+        ok,
+        extracted_chars: trimmed.len(),
+        reason: if ok { "extractable ATS text layer verified".into() } else { "extracted PDF text too short or missing candidate name".into() },
+    }
 }
 
 pub fn render_standalone_cv(profile: &CandidateProfile, bullets: &[String]) -> String {
@@ -257,5 +439,10 @@ mod tests {
         let tex = render_standalone_cv(&prof, &selected);
         assert!(tex.contains("40\\%"));
         assert!(!tex.contains("kubernetes"));
+
+        let pack = build_application_pack(&prof, "Acme", "Rust Python Engineer", "Need Python and Kubernetes", None, true);
+        assert_eq!(pack.template_kind, "moderncv");
+        assert!(pack.tex.contains("\\documentclass[11pt,a4paper,sans]{moderncv}"));
+        assert_eq!(pack.traces[0].source, "exp[0]");
     }
 }

@@ -131,6 +131,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "applyos-core",
+ "chrono",
  "reqwest",
  "serde",
  "serde_json",

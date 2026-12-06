@@ -7,7 +7,7 @@
 import { readFileSync, existsSync } from "node:fs";
 import { registrySections, providerRegistryPath } from "@applyos/provider";
 
-export type BoardKind = "amazon" | "greenhouse" | "lever" | "smartrecruiters" | "workday";
+export type BoardKind = "amazon" | "greenhouse" | "lever" | "smartrecruiters" | "workday" | "ashby" | "darwinbox" | "keka";
 
 export interface CompanyEntry {
   company: string;
@@ -22,7 +22,7 @@ export function registryPath(): string {
   return providerRegistryPath();
 }
 
-const BOARDS: BoardKind[] = ["amazon", "greenhouse", "lever", "smartrecruiters", "workday"];
+const BOARDS: BoardKind[] = ["amazon", "greenhouse", "lever", "smartrecruiters", "workday", "ashby", "darwinbox", "keka"];
 const CATEGORIES: CompanyEntry["category"][] = ["mega-cap", "india-product", "gcc", "startup"];
 const REGIONS: CompanyEntry["region"][] = ["india", "global"];
 

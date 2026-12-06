@@ -34,11 +34,12 @@ function itemsFor(suite: string): any[] {
   return JSON.parse(readFileSync(resolve(CORPUS, `${suite}.json`), "utf8")) as any[];
 }
 
-/** A stable hash of the corpus contents, for citing a measured number. */
+/** A stable hash of the corpus contents, normalized to LF for cross-platform determinism. */
 export function corpusHash(): string {
-  const manifest = readFileSync(resolve(CORPUS, "MANIFEST.json"));
-  const files = ["gates", "dedupe", "documents", "ranking"].map((s) => readFileSync(resolve(CORPUS, `${s}.json`)));
-  return createHash("sha256").update(Buffer.concat([manifest, ...files])).digest("hex").slice(0, 16);
+  const readNormalized = (path: string) => readFileSync(path, "utf8").replace(/\r\n/g, "\n");
+  const manifest = readNormalized(resolve(CORPUS, "MANIFEST.json"));
+  const files = ["gates", "dedupe", "documents", "ranking"].map((s) => readNormalized(resolve(CORPUS, `${s}.json`)));
+  return createHash("sha256").update([manifest, ...files].join(""), "utf8").digest("hex").slice(0, 16);
 }
 
 /** Compare fresh measurements against a baseline. Pure and side-effect free. */

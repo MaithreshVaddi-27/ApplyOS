@@ -1,7 +1,7 @@
 // Origin: clean-room 2026-10-07, own URL-pattern table. Author: OpenCode agent.
 
 export interface DetectedBoard {
-  board: "amazon" | "greenhouse" | "lever" | "smartrecruiters" | "workday" | "unknown";
+  board: "amazon" | "greenhouse" | "lever" | "smartrecruiters" | "workday" | "ashby" | "darwinbox" | "keka" | "unknown";
   slug?: string;
   hint: string;
 }
@@ -47,6 +47,18 @@ export function detectBoard(url: string): DetectedBoard {
       slug: `${tenant}/${site}/${instance}`,
       hint: "<tenant>.wdN.myworkdayjobs.com/wday/cxs/<tenant>/<site>/jobs",
     };
+  }
+  if (hostMatches(host, "ashbyhq.com")) {
+    const slug = path.split("/").filter(Boolean)[0];
+    return { board: "ashby", slug, hint: `api.ashbyhq.com/non-authed/posting-api/job-board/${slug ?? "<slug>"}` };
+  }
+  if (hostMatches(host, "darwinbox.in") || hostMatches(host, "darwinbox.com")) {
+    const tenant = host.split(".")[0];
+    return { board: "darwinbox", slug: tenant, hint: `${tenant}.${host.endsWith(".com") ? "darwinbox.com" : "darwinbox.in"}/ms/candidateapi/careers/jobs` };
+  }
+  if (hostMatches(host, "keka.com")) {
+    const tenant = host.split(".")[0];
+    return { board: "keka", slug: tenant, hint: `${tenant}.keka.com/careers/api/jobs` };
   }
   return { board: "unknown", hint: "no supported board pattern matched" };
 }

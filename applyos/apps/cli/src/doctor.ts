@@ -2,6 +2,12 @@
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
+import {
+  detectLatexEngines,
+  resolvePaths,
+  type InstallScope,
+  type LatexEngineInfo,
+} from "@applyos/core";
 
 export type CheckStatus = "ok" | "warn" | "fail" | "skip";
 
@@ -48,6 +54,10 @@ export interface DoctorEnv {
    * default, because doctor stays offline.
    */
   gitRemoteVisibility: "public" | "private" | "unknown" | null;
+  /** Optional multi-engine LaTeX discovery & workspace scope (added for global/cross-platform mode). */
+  latexEngine?: LatexEngineInfo | null;
+  latexEngines?: LatexEngineInfo[];
+  scope?: "global" | "project";
 }
 
 /** Everything the report needs, as a single injectable value. */
@@ -74,10 +84,20 @@ export function buildReport(env: DoctorEnv): Check[] {
   }
 
   // --- Document toolchain --------------------------------------------
-  if (!env.lualatexVersion) {
+  if (env.latexEngine) {
+    const others = (env.latexEngines ?? []).filter((e) => e.name !== env.latexEngine?.name).map((e) => e.name);
+    const extra = others.length ? ` (also installed: ${others.join(", ")})` : "";
+    checks.push({
+      id: "latex",
+      label: env.latexEngine.name,
+      status: "ok",
+      detail: `${env.latexEngine.version} [${env.latexEngine.distribution}]${extra}`,
+      required: true,
+    });
+  } else if (!env.lualatexVersion) {
     checks.push({
       id: "latex", label: "lualatex", status: "fail",
-      detail: "not found — /apply Step 5 cannot compile documents (see SETUP.md#latex)",
+      detail: "not found (checked lualatex, xelatex, pdflatex) — /apply will emit .tex + Markdown",
       required: true,
     });
   } else {
@@ -236,10 +256,6 @@ function run(cmd: string, args: string[]): { ok: boolean; out: string } {
   }
 }
 
-function firstLine(s: string): string {
-  return s.split(/\r?\n/)[0]?.trim() ?? "";
-}
-
 /** Locate the repository root from the CLI's own location. */
 export function findRepoRoot(): string | null {
   // applyos/apps/cli/src -> applyos/apps/cli -> applyos/apps -> applyos -> <repo>
@@ -302,7 +318,8 @@ export function remoteVisibility(remote: string | null): DoctorEnv["gitRemoteVis
 }
 
 /** Collect the real environment. Never throws — a missing tool is a finding, not an error. */
-export function collectEnv(options: { checkRemote?: boolean } = {}): DoctorEnv {
+export function collectEnv(options: { checkRemote?: boolean; scope?: InstallScope } = {}): DoctorEnv {
+  const paths = resolvePaths({ scope: options.scope ?? "auto", moduleDir: import.meta.dir });
   const repoRoot = findRepoRoot();
   const bunVersion = run("bun", ["--version"]).out.replace(/^bun\s+/i, "") || null;
   const pinnedBunVersion = repoRoot ? readIfExists(join(repoRoot, "applyos", ".bun-version"))?.trim() ?? null : null;
@@ -310,14 +327,17 @@ export function collectEnv(options: { checkRemote?: boolean } = {}): DoctorEnv {
   const pythonCmd = run("python3", ["--version"]).ok ? "python3" : run("python", ["--version"]).ok ? "python" : "";
   const pythonVersion = pythonCmd ? (run(pythonCmd, ["--version"]).out.match(/Python\s+([\d.]+)/)?.[1] ?? null) : null;
 
-  const lualatexOut = run("lualatex", ["--version"]);
-  const lualatexVersion = lualatexOut.ok ? firstLine(lualatexOut.out) : null;
-  const moderncvAvailable = run("kpsewhich", ["moderncv.cls"]).ok;
+  const latexDiscovery = detectLatexEngines();
+  const lualatexEntry = latexDiscovery.available.find((e) => e.name === "lualatex");
+  const lualatexVersion = lualatexEntry?.version ?? null;
+  const moderncvAvailable = latexDiscovery.moderncvAvailable;
 
-  const popplerAvailable = run("pdftotext", ["-v"]).ok;
+  const popplerAvailable = latexDiscovery.pdftotextAvailable;
   const pypdfAvailable = pythonCmd ? run(pythonCmd, ["-c", "import pypdf"]).ok : false;
 
-  const engineInstalled = repoRoot ? existsSync(join(repoRoot, "applyos", "node_modules")) : false;
+  const engineInstalled = repoRoot
+    ? existsSync(join(repoRoot, "applyos", "node_modules"))
+    : existsSync(paths.configPath);
 
   const providerClis: DoctorEnv["providerClis"] = [];
   if (repoRoot) {
@@ -343,23 +363,32 @@ export function collectEnv(options: { checkRemote?: boolean } = {}): DoctorEnv {
     }
   }
 
-  const dirs = repoRoot
+  const dirs = repoRoot && paths.root === repoRoot
     ? {
         input: existsSync(join(repoRoot, "input")),
         output: existsSync(join(repoRoot, "output")),
         workspace: existsSync(join(repoRoot, "workspace")),
       }
-    : { input: false, output: false, workspace: false };
+    : {
+        input: existsSync(paths.inputDir),
+        output: existsSync(paths.outputDir),
+        workspace: existsSync(paths.workspaceDir),
+      };
 
-  const profilePath = repoRoot
+  const mdProfilePath = repoRoot
     ? join(repoRoot, ".claude", "skills", "job-application-assistant", "01-candidate-profile.md")
     : "";
-  const profile = profilePath ? readIfExists(profilePath) : null;
-  const profileFilePresent = profile !== null;
-  const profileIsPlaceholder = profile === null ? false : /\[YOUR_NAME\]|\[YOUR_EMAIL\]/.test(profile);
+  const jsonProfilePath = join(paths.profileDir, "profile.json");
+  const mdProfile = mdProfilePath ? readIfExists(mdProfilePath) : null;
+  const jsonProfile = readIfExists(jsonProfilePath);
+  const activeProfile = paths.scope === "global" || !mdProfile ? jsonProfile : mdProfile;
+  const profileFilePresent = activeProfile !== null;
+  const profileIsPlaceholder = activeProfile === null
+    ? false
+    : /\[YOUR_NAME\]|\[YOUR_EMAIL\]|"Your Name"|"you@example\.com"/.test(activeProfile);
 
-  const stage = repoRoot ? parseStage(readIfExists(join(repoRoot, ".claude", "skills", "job-scraper", "search-queries.md"))) : null;
-  const documentType = parseDocumentType(profile);
+  const stage = repoRoot ? parseStage(readIfExists(join(repoRoot, ".claude", "skills", "job-application-assistant", "search-queries.md"))) ?? parseStage(readIfExists(join(repoRoot, ".claude", "skills", "job-scraper", "search-queries.md"))) : null;
+  const documentType = parseDocumentType(mdProfile);
   const salaryDataPresent = repoRoot ? existsSync(join(repoRoot, "salary_data.json")) : false;
 
   let gitRemote: string | null = null;
@@ -393,6 +422,9 @@ export function collectEnv(options: { checkRemote?: boolean } = {}): DoctorEnv {
     salaryDataPresent,
     gitRemote,
     gitRemoteVisibility: options.checkRemote ? remoteVisibility(gitRemote) : "unknown",
+    latexEngine: latexDiscovery.selected,
+    latexEngines: latexDiscovery.available,
+    scope: paths.scope,
   };
 }
 
@@ -404,7 +436,7 @@ export interface DoctorOutcome {
 }
 
 /** Run every check and decide the exit code. */
-export function runDoctor(options: { checkRemote?: boolean } = {}): DoctorOutcome {
+export function runDoctor(options: { checkRemote?: boolean; scope?: InstallScope } = {}): DoctorOutcome {
   const checks = buildReport(collectEnv(options));
   const failed = requiredFailures(checks);
   const warned = warnings(checks);

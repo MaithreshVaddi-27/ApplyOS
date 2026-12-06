@@ -14,15 +14,17 @@ import {
 
 const TEXT = readFileSync(providerRegistryPath(), "utf8");
 
-test("the registry is the single source of truth: fourteen boards, each once", () => {
+test("the registry is the single source of truth: sixteen boards, each once", () => {
   const entries = loadProviderRegistry();
   const ids = providerIds();
-  expect(entries).toHaveLength(14);
+  expect(entries).toHaveLength(16);
   expect(new Set(ids).size).toBe(ids.length);
   expect(ids).toContain("remoteok");
   expect(ids).toContain("arbeitnow");
   expect(ids).toContain("greenhouse");
   expect(ids).toContain("eightfold");
+  expect(ids).toContain("darwinbox");
+  expect(ids).toContain("keka");
 });
 
 test("every board has exactly one implementation, and it exists", () => {

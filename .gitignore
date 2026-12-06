@@ -158,5 +158,8 @@ upskill/*.md
 # shape so a recurrence can never be committed.
 %APPDATA%/
 
+# Rust build artifacts
+applyos-rs/target/
+
 # Local QA evidence (never ship)
 .gstack/

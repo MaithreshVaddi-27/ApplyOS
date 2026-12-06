@@ -142,23 +142,52 @@ impl ApplyosStore {
              LIMIT ?2",
         )?;
         let rows = stmt
-            .query_map(params![query, limit as i64], |r| {
-                Ok(StoredPosting {
-                    id: r.get(0)?,
-                    dedupe_key: r.get(1)?,
-                    title: r.get(2)?,
-                    company: r.get(3)?,
-                    location: r.get(4)?,
-                    posted_date: r.get(5)?,
-                    url: r.get(6)?,
-                    portal: r.get(7)?,
-                    description: r.get(8)?,
-                    rank_score: r.get(9)?,
-                    verdict: r.get(10)?,
-                })
-            })?
+            .query_map(params![query, limit as i64], Self::row_to_posting)?
             .collect::<std::result::Result<Vec<_>, _>>()?;
         Ok(rows)
+    }
+
+    /// List stored postings directly without requiring an FTS5 token query.
+    pub fn list_postings(&self, limit: usize) -> Result<Vec<StoredPosting>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, dedupe_key, title, company, location, posted_date, url, portal, description, rank_score, verdict
+             FROM postings
+             ORDER BY COALESCE(rank_score, 0.0) DESC, updated_at DESC
+             LIMIT ?1",
+        )?;
+        let rows = stmt
+            .query_map(params![limit as i64], Self::row_to_posting)?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(rows)
+    }
+
+    /// Look up a cached posting by exact URL so `apply` can reuse its stored description offline.
+    pub fn find_posting_by_url(&self, url: &str) -> Result<Option<StoredPosting>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, dedupe_key, title, company, location, posted_date, url, portal, description, rank_score, verdict
+             FROM postings WHERE url = ?1 LIMIT 1",
+        )?;
+        let mut rows = stmt.query_map(params![url], Self::row_to_posting)?;
+        match rows.next() {
+            Some(row) => Ok(Some(row?)),
+            None => Ok(None),
+        }
+    }
+
+    fn row_to_posting(r: &rusqlite::Row<'_>) -> rusqlite::Result<StoredPosting> {
+        Ok(StoredPosting {
+            id: r.get(0)?,
+            dedupe_key: r.get(1)?,
+            title: r.get(2)?,
+            company: r.get(3)?,
+            location: r.get(4)?,
+            posted_date: r.get(5)?,
+            url: r.get(6)?,
+            portal: r.get(7)?,
+            description: r.get(8)?,
+            rank_score: r.get(9)?,
+            verdict: r.get(10)?,
+        })
     }
 
     pub fn upsert_tracker(&self, e: &TrackerEntry) -> Result<()> {
@@ -284,6 +313,55 @@ impl ApplyosStore {
         }
         Ok(count)
     }
+
+    /// Export tracker rows into canonical 14-column CSV with formula-injection neutralization.
+    pub fn export_tracker_csv(&self, path: &Path) -> Result<usize> {
+        if let Some(p) = path.parent() {
+            std::fs::create_dir_all(p)?;
+        }
+        let rows = self.list_tracker(None)?;
+        let mut out = String::from(
+            "date,company,sector,role,role_type,channel,status,contact_person,fit_rating,notes,cv_file,cover_letter_file,source,deadline\n",
+        );
+        for r in &rows {
+            let line = [
+                sanitize_csv_cell(&r.date),
+                sanitize_csv_cell(&r.company),
+                String::new(),
+                sanitize_csv_cell(&r.role),
+                String::new(),
+                String::new(),
+                sanitize_csv_cell(&r.status),
+                String::new(),
+                String::new(),
+                sanitize_csv_cell(&r.notes),
+                String::new(),
+                String::new(),
+                sanitize_csv_cell(&r.url),
+                String::new(),
+            ]
+            .join(",");
+            out.push_str(&line);
+            out.push('\n');
+        }
+        std::fs::write(path, out)?;
+        Ok(rows.len())
+    }
+}
+
+/// Neutralize spreadsheet formula triggers (`= + - @ \t \r`) and quote RFC-4180 delimiters.
+pub fn sanitize_csv_cell(raw: &str) -> String {
+    let trimmed = raw.trim();
+    let safe = if trimmed.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        format!("'{trimmed}")
+    } else {
+        trimmed.to_string()
+    };
+    if safe.contains([',', '"', '\n', '\r']) {
+        format!("\"{}\"", safe.replace('"', "\"\""))
+    } else {
+        safe
+    }
 }
 
 /// Minimal RFC-4180 CSV line parser matching ApplyOS's tracker contract.
@@ -365,6 +443,25 @@ mod tests {
         .unwrap();
         assert_eq!(store.import_seen_json(&seen_path).unwrap(), 1);
         assert_eq!(store.count_postings().unwrap(), 2);
+        assert_eq!(store.list_postings(10).unwrap().len(), 2);
+        assert!(store.find_posting_by_url("https://acme.example/jobs/1").unwrap().is_some());
+
+        // Formula neutralization + CSV export round-trip.
+        store
+            .upsert_tracker(&TrackerEntry {
+                date: "2026-12-06".into(),
+                company: "=SUM(1,2)".into(),
+                role: "Security Role".into(),
+                status: "saved".into(),
+                notes: "+cmd|'/C calc'".into(),
+                url: "https://example.com/1".into(),
+            })
+            .unwrap();
+        let exported_csv = dir.join("exported.csv");
+        assert_eq!(store.export_tracker_csv(&exported_csv).unwrap(), 2);
+        let raw_exp = std::fs::read_to_string(&exported_csv).unwrap();
+        assert!(raw_exp.contains("\"'=SUM(1,2)\""));
+        assert!(raw_exp.contains("'+cmd|'/C calc'"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

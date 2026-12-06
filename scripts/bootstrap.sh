@@ -164,6 +164,21 @@ if [ -n "$BUN_BIN" ]; then
   fi
 fi
 
+if command -v cargo >/dev/null 2>&1 && [ -f "applyos-rs/Cargo.toml" ]; then
+  ok "rust $(cargo --version 2>/dev/null | awk '{print $2}')"
+  if [ "$INSTALL_GLOBAL" -eq 1 ]; then
+    step "Installing native Rust ApplyOS CLI globally"
+    if (cd applyos-rs && cargo install --locked --path crates/cli >/dev/null 2>&1); then
+      ok "installed applyos-rs binary"
+      mkdir -p "$HOME/.local/bin" 2>/dev/null || true
+      ln -sf "$HOME/.cargo/bin/applyos-rs" "$HOME/.local/bin/applyos-rs" 2>/dev/null || true
+      ln -sf "$HOME/.cargo/bin/applyos-rs" "$HOME/.local/bin/applyos" 2>/dev/null || true
+    else
+      warn "cargo install applyos-rs failed — run: cd applyos-rs && cargo install --path crates/cli"
+    fi
+  fi
+fi
+
 # ------------------------------------------------------------ verification
 
 if [ "$SKIP_TESTS" -eq 0 ]; then
@@ -187,6 +202,14 @@ if [ "$SKIP_TESTS" -eq 0 ]; then
       ok "engine typecheck"
     else
       fail "engine typecheck — run: cd applyos && bun run --filter \"*\" typecheck"
+    fi
+  fi
+
+  if command -v cargo >/dev/null 2>&1 && [ -f "applyos-rs/Cargo.toml" ]; then
+    if (cd applyos-rs && cargo test --locked --workspace >/dev/null 2>&1); then
+      ok "rust test suite"
+    else
+      fail "rust test suite — run: cd applyos-rs && cargo test --workspace"
     fi
   fi
 

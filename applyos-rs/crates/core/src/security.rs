@@ -9,8 +9,13 @@ pub enum BoardKind {
     SmartRecruiters,
     Workday,
     Ashby,
+    Salesforce,
+    Eightfold,
     Darwinbox,
     Keka,
+    Freehire,
+    Unstop,
+    WeWorkRemotely,
     Unknown,
 }
 
@@ -70,12 +75,24 @@ pub fn detect_board_host(raw: &str) -> DetectedBoard {
         DetectedBoard { board: BoardKind::Workday, slug: tenant }
     } else if host_matches(&host, "ashbyhq.com") {
         DetectedBoard { board: BoardKind::Ashby, slug: first_seg }
+    } else if host_matches(&host, "careers.salesforce.com") {
+        DetectedBoard { board: BoardKind::Salesforce, slug: Some("salesforce".into()) }
+    } else if host_matches(&host, "eightfold.ai") {
+        let tenant = host.split('.').next().map(ToString::to_string);
+        DetectedBoard { board: BoardKind::Eightfold, slug: tenant }
     } else if host_matches(&host, "darwinbox.in") || host_matches(&host, "darwinbox.com") {
         let tenant = host.split('.').next().map(ToString::to_string);
         DetectedBoard { board: BoardKind::Darwinbox, slug: tenant }
     } else if host_matches(&host, "keka.com") {
         let tenant = host.split('.').next().map(ToString::to_string);
         DetectedBoard { board: BoardKind::Keka, slug: tenant }
+    } else if host_matches(&host, "freehire.me") {
+        let slug = u.path_segments().and_then(|mut s| s.nth(1)).map(ToString::to_string).or(first_seg);
+        DetectedBoard { board: BoardKind::Freehire, slug }
+    } else if host_matches(&host, "unstop.com") {
+        DetectedBoard { board: BoardKind::Unstop, slug: first_seg }
+    } else if host_matches(&host, "weworkremotely.com") {
+        DetectedBoard { board: BoardKind::WeWorkRemotely, slug: first_seg }
     } else {
         DetectedBoard { board: BoardKind::Unknown, slug: None }
     }

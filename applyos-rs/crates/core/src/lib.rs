@@ -17,4 +17,4 @@ pub use scoring::{
     timezone_gate, Band, Candidate, EvaluationResult, GateResult, GateVerdict, ScoringModel,
 };
 pub use security::{detect_board_host, validate_public_url, BoardKind, DetectedBoard};
-pub use store::{ApplyosStore, StoredPosting, TrackerEntry};
+pub use store::{sanitize_csv_cell, ApplyosStore, StoredPosting, TrackerEntry};

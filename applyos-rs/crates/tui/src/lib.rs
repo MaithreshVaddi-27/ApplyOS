@@ -1,4 +1,4 @@
-//! Interactive keyboard `ratatui` TUI (Pipeline / Shortlist / Search) over SQLite + FTS5.
+//! Interactive keyboard `ratatui` TUI (Pipeline / Shortlist / live FTS5 Search) over SQLite.
 
 use anyhow::Result;
 use applyos_core::{ApplyosStore, StoredPosting, TrackerEntry};
@@ -17,6 +17,14 @@ use ratatui::{
 use std::io;
 use std::time::Duration;
 
+const STATUS_FILTERS: &[Option<&str>] = &[
+    None,
+    Some("drafted"),
+    Some("applied"),
+    Some("interview"),
+    Some("offer"),
+];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TabView {
     Pipeline = 0,
@@ -30,6 +38,8 @@ pub struct TuiState {
     pub postings: Vec<StoredPosting>,
     pub selected: usize,
     pub query: String,
+    pub search_active: bool,
+    pub status_filter_idx: usize,
 }
 
 impl TuiState {
@@ -41,12 +51,25 @@ impl TuiState {
             postings,
             selected: 0,
             query: String::new(),
+            search_active: false,
+            status_filter_idx: 0,
+        }
+    }
+
+    pub fn current_status_filter(&self) -> Option<&'static str> {
+        STATUS_FILTERS[self.status_filter_idx % STATUS_FILTERS.len()]
+    }
+
+    pub fn filtered_tracker(&self) -> Vec<&TrackerEntry> {
+        match self.current_status_filter() {
+            None => self.tracker.iter().collect(),
+            Some(status) => self.tracker.iter().filter(|r| r.status == status).collect(),
         }
     }
 
     pub fn active_len(&self) -> usize {
         match self.tab {
-            TabView::Pipeline => self.tracker.len(),
+            TabView::Pipeline => self.filtered_tracker().len(),
             TabView::Shortlist => self.postings.len(),
         }
     }
@@ -73,6 +96,24 @@ impl TuiState {
         self.selected = 0;
     }
 
+    pub fn cycle_status_filter(&mut self) {
+        self.status_filter_idx = (self.status_filter_idx + 1) % STATUS_FILTERS.len();
+        self.selected = 0;
+    }
+
+    pub fn refresh_search(&mut self, store: &ApplyosStore) {
+        let q = self.query.trim();
+        let fts_q = if q.is_empty() {
+            "a OR e OR i OR o OR u".to_string()
+        } else {
+            format!("{q}*")
+        };
+        if let Ok(rows) = store.search_fts(&fts_q, 100) {
+            self.postings = rows;
+            self.selected = 0;
+        }
+    }
+
     pub fn render(&self, frame: &mut Frame<'_>) {
         let chunks = Layout::default()
             .direction(Direction::Vertical)
@@ -85,7 +126,7 @@ impl TuiState {
             .split(frame.area());
 
         let tabs = Tabs::new(vec![
-            format!("1 Pipeline ({})", self.tracker.len()),
+            format!("1 Pipeline ({})", self.filtered_tracker().len()),
             format!("2 Shortlist ({})", self.postings.len()),
         ])
         .select(self.tab as usize)
@@ -99,7 +140,8 @@ impl TuiState {
 
         match self.tab {
             TabView::Pipeline => {
-                let rows = self.tracker.iter().enumerate().map(|(idx, e)| {
+                let filtered = self.filtered_tracker();
+                let rows = filtered.iter().enumerate().map(|(idx, e)| {
                     let style = if idx == self.selected {
                         Style::default().add_modifier(Modifier::REVERSED)
                     } else {
@@ -113,6 +155,7 @@ impl TuiState {
                     ])
                     .style(style)
                 });
+                let filter_label = self.current_status_filter().unwrap_or("all");
                 let table = Table::new(
                     rows,
                     [
@@ -126,14 +169,17 @@ impl TuiState {
                     Row::new(["DATE", "COMPANY", "ROLE", "STATUS"])
                         .style(Style::default().add_modifier(Modifier::BOLD)),
                 )
-                .block(Block::default().borders(Borders::ALL).title("Applications"));
+                .block(
+                    Block::default()
+                        .borders(Borders::ALL)
+                        .title(format!("Applications [status: {filter_label}]")),
+                );
                 frame.render_widget(table, chunks[1]);
 
-                let detail = self
-                    .tracker
+                let detail = filtered
                     .get(self.selected)
                     .map(|e| format!("{} @ {} — {} ({})", e.role, e.company, e.notes, e.url))
-                    .unwrap_or_else(|| "No applications tracked yet. Run `applyos-rs apply` or import CSV.".into());
+                    .unwrap_or_else(|| "No applications tracked in this filter.".into());
                 frame.render_widget(
                     Paragraph::new(detail).block(Block::default().borders(Borders::ALL).title("Details")),
                     chunks[2],
@@ -156,6 +202,13 @@ impl TuiState {
                     ])
                     .style(style)
                 });
+                let search_title = if self.search_active {
+                    format!("Postings FTS5 [/{}]_", self.query)
+                } else if !self.query.is_empty() {
+                    format!("Postings FTS5 [filter: {}]", self.query)
+                } else {
+                    "Postings (SQLite FTS5)".into()
+                };
                 let table = Table::new(
                     rows,
                     [
@@ -170,14 +223,21 @@ impl TuiState {
                     Row::new(["SCORE", "VERDICT", "COMPANY", "TITLE", "LOCATION"])
                         .style(Style::default().add_modifier(Modifier::BOLD)),
                 )
-                .block(Block::default().borders(Borders::ALL).title("Postings (SQLite)"));
+                .block(Block::default().borders(Borders::ALL).title(search_title));
                 frame.render_widget(table, chunks[1]);
 
                 let detail = self
                     .postings
                     .get(self.selected)
-                    .map(|p| format!("{} — {} | {}", p.portal, p.url, p.description.chars().take(160).collect::<String>()))
-                    .unwrap_or_else(|| "No postings stored yet. Run `applyos-rs scrape` or `search`.".into());
+                    .map(|p| {
+                        format!(
+                            "{} — {} | {}",
+                            p.portal,
+                            p.url,
+                            p.description.chars().take(160).collect::<String>()
+                        )
+                    })
+                    .unwrap_or_else(|| "No matching postings in SQLite.".into());
                 frame.render_widget(
                     Paragraph::new(detail).block(Block::default().borders(Borders::ALL).title("Posting Preview")),
                     chunks[2],
@@ -185,8 +245,12 @@ impl TuiState {
             }
         }
 
-        let footer = Paragraph::new(" q: quit | Tab: switch view | j/k/Up/Down: navigate ");
-        frame.render_widget(footer, chunks[3]);
+        let footer_text = if self.search_active {
+            " Type FTS5 query | Enter/Esc: finish search | Backspace: delete "
+        } else {
+            " q: quit | Tab: view | f: status filter | /: FTS5 search | j/k: move "
+        };
+        frame.render_widget(Paragraph::new(footer_text), chunks[3]);
     }
 
     pub fn sanity_summary(&self) -> Result<String> {
@@ -199,7 +263,7 @@ impl TuiState {
     }
 }
 
-/// Interactive terminal session with guaranteed terminal restore on drop.
+/// Interactive terminal session with guaranteed terminal restore on exit.
 pub fn run_interactive_tui(scope_label: String, store: &ApplyosStore) -> Result<()> {
     let tracker = store.list_tracker(None)?;
     let postings = store.search_fts("a OR e OR i OR o OR u", 100).unwrap_or_default();
@@ -219,9 +283,29 @@ pub fn run_interactive_tui(scope_label: String, store: &ApplyosStore) -> Result<
                     if key.kind != KeyEventKind::Press {
                         continue;
                     }
+                    if state.search_active {
+                        match key.code {
+                            KeyCode::Esc | KeyCode::Enter => state.search_active = false,
+                            KeyCode::Backspace => {
+                                state.query.pop();
+                                state.refresh_search(store);
+                            }
+                            KeyCode::Char(c) => {
+                                state.query.push(c);
+                                state.refresh_search(store);
+                            }
+                            _ => {}
+                        }
+                        continue;
+                    }
                     match key.code {
                         KeyCode::Char('q') | KeyCode::Esc => break,
                         KeyCode::Tab | KeyCode::Char('1') | KeyCode::Char('2') => state.toggle_tab(),
+                        KeyCode::Char('f') => state.cycle_status_filter(),
+                        KeyCode::Char('/') => {
+                            state.tab = TabView::Shortlist;
+                            state.search_active = true;
+                        }
                         KeyCode::Down | KeyCode::Char('j') => state.next_row(),
                         KeyCode::Up | KeyCode::Char('k') => state.prev_row(),
                         _ => {}
@@ -244,36 +328,57 @@ mod tests {
     use ratatui::backend::TestBackend;
 
     #[test]
-    fn renders_both_pipeline_and_shortlist_tabs_headlessly() {
-        let backend = TestBackend::new(90, 24);
-        let mut terminal = Terminal::new(backend).unwrap();
-        let mut state = TuiState::new(
-            "project".into(),
-            vec![TrackerEntry {
-                date: "2026-12-01".into(),
-                company: "Groww".into(),
-                role: "Backend Engineer".into(),
-                status: "applied".into(),
-                notes: "Referred".into(),
-                url: "https://groww.in/jobs/1".into(),
-            }],
-            vec![StoredPosting {
+    fn renders_tabs_filters_and_live_fts_search_headlessly() {
+        let store = ApplyosStore::open_in_memory().unwrap();
+        store
+            .upsert_posting(&StoredPosting {
                 id: "1".into(),
                 dedupe_key: "https://groww.in/jobs/1".into(),
-                title: "Backend Engineer".into(),
+                title: "Rust Backend Engineer".into(),
                 company: "Groww".into(),
                 location: Some("Bengaluru".into()),
                 posted_date: Some("2026-12-01".into()),
                 url: "https://groww.in/jobs/1".into(),
                 portal: "greenhouse".into(),
-                description: "Python SQL APIs".into(),
-                rank_score: Some(82.0),
+                description: "SQLite FTS5 Rust systems".into(),
+                rank_score: Some(85.0),
                 verdict: Some("Strong Fit".into()),
-            }],
+            })
+            .unwrap();
+
+        let backend = TestBackend::new(90, 24);
+        let mut terminal = Terminal::new(backend).unwrap();
+        let mut state = TuiState::new(
+            "project".into(),
+            vec![
+                TrackerEntry {
+                    date: "2026-12-01".into(),
+                    company: "Groww".into(),
+                    role: "Backend Engineer".into(),
+                    status: "applied".into(),
+                    notes: "Referred".into(),
+                    url: "https://groww.in/jobs/1".into(),
+                },
+                TrackerEntry {
+                    date: "2026-12-02".into(),
+                    company: "CRED".into(),
+                    role: "SDE".into(),
+                    status: "drafted".into(),
+                    notes: "".into(),
+                    url: "https://cred.club/jobs/2".into(),
+                },
+            ],
+            Vec::new(),
         );
-        terminal.draw(|f| state.render(f)).unwrap();
-        state.toggle_tab();
-        terminal.draw(|f| state.render(f)).unwrap();
+        assert_eq!(state.active_len(), 2);
+        state.cycle_status_filter(); // "drafted"
         assert_eq!(state.active_len(), 1);
+        terminal.draw(|f| state.render(f)).unwrap();
+
+        state.toggle_tab();
+        state.query = "Rust".into();
+        state.refresh_search(&store);
+        assert_eq!(state.postings.len(), 1);
+        terminal.draw(|f| state.render(f)).unwrap();
     }
 }

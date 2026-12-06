@@ -1,6 +1,7 @@
 //! Unified ATS & job-board providers (native Rust + external `--format json` portal bridge).
 
 pub mod ats;
+pub mod boards;
 
 use anyhow::Result;
 use applyos_core::validate_public_url;
@@ -23,6 +24,8 @@ pub struct ProviderRow {
     pub date: Option<String>,
     pub url: String,
     pub portal: String,
+    #[serde(default)]
+    pub description: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -147,6 +150,7 @@ pub async fn run_external_portal_plugin(
             date: iso_date_prefix(r.date.as_deref()),
             url: r.url,
             portal: portal_name.to_string(),
+            description: None,
         })
         .collect())
 }

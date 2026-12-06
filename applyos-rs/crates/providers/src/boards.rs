@@ -1,0 +1,540 @@
+//! Native parsers & async fetchers for Lever, SmartRecruiters, Ashby, RemoteOK, Remotive,
+//! and Arbeitnow + seeded employer board discovery from `registry.yaml` + concurrent fan-in.
+
+use crate::{clean_opt_text, fetch_public_json_text, iso_date_prefix, strip_ats_html, ProviderRow};
+use anyhow::{Context, Result};
+use chrono::{DateTime, Utc};
+use reqwest::Client;
+use serde::Deserialize;
+use std::path::Path;
+
+fn iso_from_epoch_ms(ms: i64) -> Option<String> {
+    DateTime::<Utc>::from_timestamp_millis(ms).map(|dt| dt.format("%Y-%m-%d").to_string())
+}
+
+fn iso_from_epoch_secs(secs: i64) -> Option<String> {
+    DateTime::<Utc>::from_timestamp(secs, 0).map(|dt| dt.format("%Y-%m-%d").to_string())
+}
+
+// ---------------------------------------------------------------------------
+// Lever
+// ---------------------------------------------------------------------------
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawLeverPosting {
+    id: Option<String>,
+    text: Option<String>,
+    hosted_url: Option<String>,
+    categories: Option<RawLeverCategories>,
+    description: Option<String>,
+    created_at: Option<i64>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawLeverCategories {
+    location: Option<String>,
+}
+
+pub fn parse_lever(company: &str, slug: &str, json_text: &str, query: &str) -> Result<Vec<ProviderRow>> {
+    let list: Vec<RawLeverPosting> = serde_json::from_str(json_text).context("invalid lever JSON")?;
+    let q = query.trim().to_lowercase();
+    Ok(list
+        .into_iter()
+        .filter_map(|p| {
+            let id = clean_opt_text(p.id.as_deref())?;
+            let title = clean_opt_text(p.text.as_deref()).unwrap_or_else(|| "Untitled".into());
+            let loc = clean_opt_text(p.categories.as_ref().and_then(|c| c.location.as_deref()));
+            if !q.is_empty() && !title.to_lowercase().contains(&q) && !loc.as_deref().unwrap_or("").to_lowercase().contains(&q) {
+                return None;
+            }
+            let desc = clean_opt_text(p.description.as_deref().map(strip_ats_html).as_deref());
+            Some(ProviderRow {
+                id: format!("lever:{slug}:{id}"),
+                title,
+                company: company.to_string(),
+                location: loc,
+                date: p.created_at.and_then(iso_from_epoch_ms),
+                url: p.hosted_url.unwrap_or_else(|| format!("https://jobs.lever.co/{slug}/{id}")),
+                portal: "lever".into(),
+                description: desc,
+            })
+        })
+        .collect())
+}
+
+// ---------------------------------------------------------------------------
+// SmartRecruiters
+// ---------------------------------------------------------------------------
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawSrFeed {
+    content: Option<Vec<RawSrPosting>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawSrPosting {
+    id: Option<String>,
+    name: Option<String>,
+    location: Option<RawSrLoc>,
+    released_date: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawSrLoc {
+    city: Option<String>,
+    country: Option<String>,
+}
+
+pub fn parse_smartrecruiters(company: &str, slug: &str, json_text: &str, query: &str) -> Result<Vec<ProviderRow>> {
+    let feed: RawSrFeed = serde_json::from_str(json_text).context("invalid smartrecruiters JSON")?;
+    let q = query.trim().to_lowercase();
+    Ok(feed
+        .content
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|p| {
+            let id = clean_opt_text(p.id.as_deref())?;
+            let title = clean_opt_text(p.name.as_deref()).unwrap_or_else(|| "Untitled".into());
+            let loc = p.location.and_then(|l| {
+                let parts: Vec<&str> = [l.city.as_deref(), l.country.as_deref()]
+                    .into_iter()
+                    .flatten()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .collect();
+                if parts.is_empty() { None } else { Some(parts.join(", ")) }
+            });
+            if !q.is_empty() && !title.to_lowercase().contains(&q) && !loc.as_deref().unwrap_or("").to_lowercase().contains(&q) {
+                return None;
+            }
+            Some(ProviderRow {
+                id: format!("smartrecruiters:{slug}:{id}"),
+                title,
+                company: company.to_string(),
+                location: loc,
+                date: iso_date_prefix(p.released_date.as_deref()),
+                url: format!("https://jobs.smartrecruiters.com/{slug}/{id}"),
+                portal: "smartrecruiters".into(),
+                description: None,
+            })
+        })
+        .collect())
+}
+
+// ---------------------------------------------------------------------------
+// Ashby
+// ---------------------------------------------------------------------------
+#[derive(Debug, Deserialize)]
+struct RawAshbyFeed {
+    jobs: Option<Vec<RawAshbyPosting>>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RawAshbyPosting {
+    id: Option<String>,
+    title: Option<String>,
+    location: Option<String>,
+    job_url: Option<String>,
+    published_at: Option<String>,
+    description_plain: Option<String>,
+}
+
+pub fn parse_ashby(company: &str, slug: &str, json_text: &str, query: &str) -> Result<Vec<ProviderRow>> {
+    let feed: RawAshbyFeed = serde_json::from_str(json_text).context("invalid ashby JSON")?;
+    let q = query.trim().to_lowercase();
+    Ok(feed
+        .jobs
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|p| {
+            let id = clean_opt_text(p.id.as_deref())?;
+            let title = clean_opt_text(p.title.as_deref()).unwrap_or_else(|| "Untitled".into());
+            let loc = clean_opt_text(p.location.as_deref());
+            let desc = clean_opt_text(p.description_plain.as_deref());
+            if !q.is_empty()
+                && !title.to_lowercase().contains(&q)
+                && !loc.as_deref().unwrap_or("").to_lowercase().contains(&q)
+                && !desc.as_deref().unwrap_or("").to_lowercase().contains(&q)
+            {
+                return None;
+            }
+            Some(ProviderRow {
+                url: p.job_url.unwrap_or_else(|| format!("https://jobs.ashbyhq.com/{slug}/{id}")),
+                id: format!("ashby:{slug}:{id}"),
+                title,
+                company: company.to_string(),
+                location: loc,
+                date: iso_date_prefix(p.published_at.as_deref()),
+                portal: "ashby".into(),
+                description: desc,
+            })
+        })
+        .collect())
+}
+
+// ---------------------------------------------------------------------------
+// RemoteOK
+// ---------------------------------------------------------------------------
+#[derive(Debug, Deserialize)]
+struct RawRemoteOkItem {
+    id: Option<serde_json::Value>,
+    slug: Option<String>,
+    position: Option<String>,
+    company: Option<String>,
+    location: Option<String>,
+    date: Option<String>,
+    url: Option<String>,
+    description: Option<String>,
+    tags: Option<Vec<String>>,
+}
+
+pub fn parse_remoteok(json_text: &str, query: &str) -> Result<Vec<ProviderRow>> {
+    let list: Vec<RawRemoteOkItem> = serde_json::from_str(json_text).context("invalid remoteok JSON")?;
+    let q = query.trim().to_lowercase();
+    Ok(list
+        .into_iter()
+        .filter_map(|item| {
+            let id_val = item.id?;
+            let id = id_val.as_str().map(ToString::to_string).unwrap_or_else(|| id_val.to_string());
+            let title = clean_opt_text(item.position.as_deref())?;
+            let slug = clean_opt_text(item.slug.as_deref()).unwrap_or_default();
+            let url = clean_opt_text(item.url.as_deref()).or_else(|| {
+                if slug.is_empty() { None } else { Some(format!("https://remoteok.com/remote-jobs/{slug}")) }
+            })?;
+            let company = clean_opt_text(item.company.as_deref()).unwrap_or_default();
+            let loc = clean_opt_text(item.location.as_deref());
+            let desc = clean_opt_text(item.description.as_deref().map(strip_ats_html).as_deref());
+            let tags_joined = item.tags.unwrap_or_default().join(" ");
+            if !q.is_empty()
+                && !format!("{title} {company} {} {tags_joined} {}", loc.as_deref().unwrap_or(""), desc.as_deref().unwrap_or(""))
+                    .to_lowercase()
+                    .contains(&q)
+            {
+                return None;
+            }
+            Some(ProviderRow {
+                id: format!("remoteok:{id}"),
+                title,
+                company,
+                location: loc,
+                date: iso_date_prefix(item.date.as_deref()),
+                url,
+                portal: "remoteok".into(),
+                description: desc,
+            })
+        })
+        .collect())
+}
+
+// ---------------------------------------------------------------------------
+// Remotive
+// ---------------------------------------------------------------------------
+#[derive(Debug, Deserialize)]
+struct RawRemotiveFeed {
+    jobs: Option<Vec<RawRemotiveItem>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawRemotiveItem {
+    id: Option<serde_json::Value>,
+    title: Option<String>,
+    company_name: Option<String>,
+    candidate_required_location: Option<String>,
+    publication_date: Option<String>,
+    url: Option<String>,
+    description: Option<String>,
+}
+
+pub fn parse_remotive(json_text: &str, query: &str) -> Result<Vec<ProviderRow>> {
+    let feed: RawRemotiveFeed = serde_json::from_str(json_text).context("invalid remotive JSON")?;
+    let q = query.trim().to_lowercase();
+    Ok(feed
+        .jobs
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|item| {
+            let id_val = item.id?;
+            let id = id_val.as_str().map(ToString::to_string).unwrap_or_else(|| id_val.to_string());
+            let title = clean_opt_text(item.title.as_deref())?;
+            let company = clean_opt_text(item.company_name.as_deref()).unwrap_or_default();
+            let loc = clean_opt_text(item.candidate_required_location.as_deref());
+            let desc = clean_opt_text(item.description.as_deref().map(strip_ats_html).as_deref());
+            if !q.is_empty()
+                && !format!("{title} {company} {} {}", loc.as_deref().unwrap_or(""), desc.as_deref().unwrap_or(""))
+                    .to_lowercase()
+                    .contains(&q)
+            {
+                return None;
+            }
+            let url = clean_opt_text(item.url.as_deref()).unwrap_or_else(|| format!("https://remotive.com/remote-jobs/{id}"));
+            Some(ProviderRow {
+                id: format!("remotive:{id}"),
+                title,
+                company,
+                location: loc,
+                date: iso_date_prefix(item.publication_date.as_deref()),
+                url,
+                portal: "remotive".into(),
+                description: desc,
+            })
+        })
+        .collect())
+}
+
+// ---------------------------------------------------------------------------
+// Arbeitnow (created_at is Unix seconds; absent location stays None even when remote=true)
+// ---------------------------------------------------------------------------
+#[derive(Debug, Deserialize)]
+struct RawArbeitnowFeed {
+    data: Option<Vec<RawArbeitnowItem>>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawArbeitnowItem {
+    slug: Option<String>,
+    title: Option<String>,
+    company_name: Option<String>,
+    location: Option<String>,
+    created_at: Option<serde_json::Value>,
+    url: Option<String>,
+    description: Option<String>,
+}
+
+pub fn parse_arbeitnow(json_text: &str, query: &str) -> Result<Vec<ProviderRow>> {
+    let feed: RawArbeitnowFeed = serde_json::from_str(json_text).context("invalid arbeitnow JSON")?;
+    let q = query.trim().to_lowercase();
+    Ok(feed
+        .data
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|item| {
+            let slug = clean_opt_text(item.slug.as_deref())?;
+            let title = clean_opt_text(item.title.as_deref())?;
+            let company = clean_opt_text(item.company_name.as_deref()).unwrap_or_default();
+            let loc = clean_opt_text(item.location.as_deref());
+            let desc = clean_opt_text(item.description.as_deref().map(strip_ats_html).as_deref());
+            let date = match item.created_at {
+                Some(serde_json::Value::Number(n)) => n.as_i64().and_then(iso_from_epoch_secs),
+                Some(serde_json::Value::String(s)) => iso_date_prefix(Some(&s)),
+                _ => None,
+            };
+            if !q.is_empty()
+                && !format!("{title} {company} {} {}", loc.as_deref().unwrap_or(""), desc.as_deref().unwrap_or(""))
+                    .to_lowercase()
+                    .contains(&q)
+            {
+                return None;
+            }
+            let url = clean_opt_text(item.url.as_deref())?;
+            Some(ProviderRow {
+                id: format!("arbeitnow:{slug}"),
+                title,
+                company,
+                location: loc,
+                date,
+                url,
+                portal: "arbeitnow".into(),
+                description: desc,
+            })
+        })
+        .collect())
+}
+
+// ---------------------------------------------------------------------------
+// Async fetchers + seeded company discovery from registry.yaml
+// ---------------------------------------------------------------------------
+pub async fn fetch_lever(client: &Client, company: &str, slug: &str, query: &str) -> Result<Vec<ProviderRow>> {
+    let url = format!("https://api.lever.co/v0/postings/{slug}?mode=json");
+    parse_lever(company, slug, &fetch_public_json_text(client, &url).await?, query)
+}
+
+pub async fn fetch_smartrecruiters(client: &Client, company: &str, slug: &str, query: &str) -> Result<Vec<ProviderRow>> {
+    let url = format!("https://api.smartrecruiters.com/v1/companies/{slug}/postings?limit=50&offset=0");
+    parse_smartrecruiters(company, slug, &fetch_public_json_text(client, &url).await?, query)
+}
+
+pub async fn fetch_ashby(client: &Client, company: &str, slug: &str, query: &str) -> Result<Vec<ProviderRow>> {
+    let url = format!("https://api.ashbyhq.com/non-authed/posting-api/job-board/{slug}");
+    let valid = applyos_core::validate_public_url(&url).map_err(|e| anyhow::anyhow!(e))?;
+    let resp = client.post(valid).header("Content-Type", "application/json").body("{}").send().await?;
+    if !resp.status().is_success() {
+        anyhow::bail!("HTTP {} from ashby", resp.status());
+    }
+    parse_ashby(company, slug, &resp.text().await?, query)
+}
+
+pub async fn fetch_remoteok(client: &Client, query: &str) -> Result<Vec<ProviderRow>> {
+    parse_remoteok(&fetch_public_json_text(client, "https://remoteok.com/api").await?, query)
+}
+
+pub async fn fetch_remotive(client: &Client, query: &str) -> Result<Vec<ProviderRow>> {
+    parse_remotive(&fetch_public_json_text(client, "https://remotive.com/api/remote-jobs").await?, query)
+}
+
+pub async fn fetch_arbeitnow(client: &Client, query: &str) -> Result<Vec<ProviderRow>> {
+    parse_arbeitnow(&fetch_public_json_text(client, "https://www.arbeitnow.com/api/job-board-api").await?, query)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SeedCompany {
+    pub company: String,
+    pub board: String,
+    pub slug: String,
+}
+
+/// Parse the `companies:` section of `applyos/packages/provider/registry.yaml`.
+pub fn load_registry_companies(registry_path: &Path) -> Result<Vec<SeedCompany>> {
+    let raw = std::fs::read_to_string(registry_path)?;
+    let mut in_companies = false;
+    let mut out = Vec::new();
+    let mut company = String::new();
+    let mut board = String::new();
+    let mut slug = String::new();
+
+    let flush = |out: &mut Vec<SeedCompany>, c: &mut String, b: &mut String, s: &mut String| {
+        if !c.is_empty() && !b.is_empty() && !s.is_empty() {
+            out.push(SeedCompany {
+                company: std::mem::take(c),
+                board: std::mem::take(b),
+                slug: std::mem::take(s),
+            });
+        } else {
+            c.clear();
+            b.clear();
+            s.clear();
+        }
+    };
+
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed == "companies:" {
+            in_companies = true;
+            continue;
+        }
+        if !in_companies || trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+        if let Some(rest) = trimmed.strip_prefix("- ") {
+            flush(&mut out, &mut company, &mut board, &mut slug);
+            if let Some((k, v)) = rest.split_once(':') {
+                if k.trim() == "company" {
+                    company = v.trim().to_string();
+                }
+            }
+            continue;
+        }
+        if let Some((k, v)) = trimmed.split_once(':') {
+            match k.trim() {
+                "company" => company = v.trim().to_string(),
+                "board" => board = v.trim().to_string(),
+                "slug" => slug = v.trim().to_string(),
+                _ => {}
+            }
+        }
+    }
+    flush(&mut out, &mut company, &mut board, &mut slug);
+    Ok(out)
+}
+
+/// Concurrent board search fan-in returning collected rows and per-source warnings cleanly.
+pub async fn scrape_boards_concurrent(
+    client: &Client,
+    boards: &[String],
+    query: &str,
+    companies: &[SeedCompany],
+) -> (Vec<ProviderRow>, Vec<String>) {
+    let mut set = tokio::task::JoinSet::new();
+
+    for b in boards {
+        let c = client.clone();
+        let q = query.to_string();
+        let board_name = b.clone();
+        match b.as_str() {
+            "remoteok" => {
+                set.spawn(async move { fetch_remoteok(&c, &q).await.map_err(|e| format!("{board_name}: {e}")) });
+            }
+            "remotive" => {
+                set.spawn(async move { fetch_remotive(&c, &q).await.map_err(|e| format!("{board_name}: {e}")) });
+            }
+            "arbeitnow" => {
+                set.spawn(async move { fetch_arbeitnow(&c, &q).await.map_err(|e| format!("{board_name}: {e}")) });
+            }
+            _ => {
+                for seed in companies.iter().filter(|s| s.board == board_name) {
+                    let c2 = client.clone();
+                    let q2 = query.to_string();
+                    let s2 = seed.clone();
+                    set.spawn(async move {
+                        let res = match s2.board.as_str() {
+                            "greenhouse" => crate::ats::fetch_greenhouse(&c2, &s2.company, &s2.slug, &q2).await,
+                            "lever" => fetch_lever(&c2, &s2.company, &s2.slug, &q2).await,
+                            "smartrecruiters" => fetch_smartrecruiters(&c2, &s2.company, &s2.slug, &q2).await,
+                            "ashby" => fetch_ashby(&c2, &s2.company, &s2.slug, &q2).await,
+                            "darwinbox" => crate::ats::fetch_darwinbox(&c2, &s2.company, &s2.slug, &q2).await,
+                            "keka" => crate::ats::fetch_keka(&c2, &s2.company, &s2.slug, &q2).await,
+                            _ => Ok(Vec::new()),
+                        };
+                        res.map_err(|e| format!("{} ({}): {e}", s2.company, s2.board))
+                    });
+                }
+            }
+        }
+    }
+
+    let mut rows = Vec::new();
+    let mut errors = Vec::new();
+    while let Some(joined) = set.join_next().await {
+        match joined {
+            Ok(Ok(mut r)) => rows.append(&mut r),
+            Ok(Err(err)) => errors.push(err),
+            Err(join_err) => errors.push(format!("task panic: {join_err}")),
+        }
+    }
+    (rows, errors)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn parses_lever_sr_ashby_remoteok_remotive_arbeitnow_contracts() {
+        let lever = r#"[{"id":"L1","text":"Rust Backend","hostedUrl":"https://jobs.lever.co/cred/L1","categories":{"location":""},"createdAt":1700000000000}]"#;
+        let lr = parse_lever("CRED", "cred", lever, "rust").unwrap();
+        assert_eq!(lr.len(), 1);
+        assert_eq!(lr[0].location, None);
+        assert_eq!(lr[0].date.as_deref(), Some("2023-11-14"));
+
+        let sr = r#"{"content":[{"id":"SR1","name":"Data Engineer","location":{"city":"Chennai","country":"IN"},"releasedDate":"2026-12-01T12:00:00Z"}]}"#;
+        assert_eq!(parse_smartrecruiters("Freshworks", "Freshworks", sr, "").unwrap()[0].location.as_deref(), Some("Chennai, IN"));
+
+        let ashby = r#"{"jobs":[{"id":"A1","title":"Founding Engineer","location":"Remote","publishedAt":"2026-12-02","descriptionPlain":"Rust & TypeScript"}]}"#;
+        assert_eq!(parse_ashby("Linear", "linear", ashby, "rust").unwrap().len(), 1);
+
+        let rok = r#"[{"legal":"notice"},{"id":99,"position":"Rust Dev","company":"X","slug":"rust-dev","location":"Remote","date":"2026-12-04T00:00:00+00:00"}]"#;
+        let rokr = parse_remoteok(rok, "rust").unwrap();
+        assert_eq!(rokr.len(), 1);
+        assert_eq!(rokr[0].url, "https://remoteok.com/remote-jobs/rust-dev");
+
+        let rem = r#"{"jobs":[{"id":5,"title":"Python API","company_name":"Y","candidate_required_location":"Worldwide","url":"https://remotive.com/r/5"}]}"#;
+        assert_eq!(parse_remotive(rem, "python").unwrap().len(), 1);
+
+        // Arbeitnow: unix seconds + remote:true with blank location keeps None.
+        let arb = r#"{"data":[{"slug":"s1","title":"Go Dev","company_name":"Z","location":"","remote":true,"created_at":1700000000,"url":"https://arbeitnow.com/j/s1"}]}"#;
+        let ar = parse_arbeitnow(arb, "go").unwrap();
+        assert_eq!(ar[0].location, None);
+        assert_eq!(ar[0].date.as_deref(), Some("2023-11-14"));
+    }
+
+    #[test]
+    fn reads_real_registry_yaml_seeded_companies() {
+        let reg = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("..").join("..").join("..").join("applyos").join("packages").join("provider").join("registry.yaml");
+        let seeds = load_registry_companies(&reg).unwrap();
+        assert!(seeds.iter().any(|s| s.company == "Groww" && s.board == "greenhouse"));
+        assert!(seeds.iter().any(|s| s.company == "CRED" && s.board == "lever"));
+    }
+}

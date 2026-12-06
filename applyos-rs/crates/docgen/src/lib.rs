@@ -51,6 +51,14 @@ pub struct CandidateProfile {
     #[serde(default)]
     pub graduation_year: Option<u32>,
     #[serde(default)]
+    pub stipend_floor: Option<f64>,
+    #[serde(default)]
+    pub ctc_floor: Option<f64>,
+    #[serde(default)]
+    pub notice_period_days: Option<u32>,
+    #[serde(default)]
+    pub timezone: Option<String>,
+    #[serde(default)]
     pub skills: Vec<String>,
     #[serde(default)]
     pub experience: Vec<ExperienceEntry>,
@@ -69,7 +77,9 @@ impl CandidateProfile {
     }
 }
 
-/// Keyword coverage vs honest missing keywords (never stuffed into resume bullets).
+const SHORT_TECH_KEYWORDS: &[&str] = &["go", "sql", "aws", "gcp", "c++", "c#", "k8s", "git", "ts", "js", "py"];
+
+/// Keyword coverage vs honest missing keywords (preserves short tech terms like `go`/`sql`/`aws`).
 pub fn keyword_gaps(title: &str, description: &str, skills: &[String]) -> (Vec<String>, Vec<String>) {
     let noise: HashSet<&str> = [
         "with", "will", "from", "have", "this", "that", "team", "work", "role", "your", "their",
@@ -80,11 +90,12 @@ pub fn keyword_gaps(title: &str, description: &str, skills: &[String]) -> (Vec<S
 
     let mut freq: BTreeMap<String, usize> = BTreeMap::new();
     let add_words = |txt: &str, weight: usize, map: &mut BTreeMap<String, usize>| {
-        for tok in txt
+        for raw_tok in txt
             .to_lowercase()
             .split(|c: char| !c.is_ascii_alphanumeric() && !matches!(c, '+' | '#' | '.'))
         {
-            if tok.len() > 3 && !noise.contains(tok) {
+            let tok = raw_tok.trim_matches('.');
+            if (tok.len() > 3 || SHORT_TECH_KEYWORDS.contains(&tok)) && !noise.contains(tok) {
                 *map.entry(tok.to_string()).or_insert(0) += weight;
             }
         }
@@ -217,6 +228,53 @@ pub fn render_moderncv(profile: &CandidateProfile, bullets: &[String]) -> String
         bullets.iter().map(|b| format!("  \\item {}", escape_latex(b))).collect::<Vec<_>>().join("\n")
     };
 
+    let edu_sec = if profile.education.is_empty() {
+        String::new()
+    } else {
+        let items: String = profile
+            .education
+            .iter()
+            .map(|e| {
+                format!(
+                    "\\cventry{{{}}}{{{}}}{{{}}}{{}}{{}}{{}}\n",
+                    escape_latex(e.year.as_deref().unwrap_or("")),
+                    escape_latex(&e.degree),
+                    escape_latex(&e.school)
+                )
+            })
+            .collect();
+        format!("\\section{{Education}}\n{items}\n")
+    };
+    let exp_sec = if profile.experience.is_empty() {
+        String::new()
+    } else {
+        let entries: String = profile
+            .experience
+            .iter()
+            .map(|ex| {
+                let role_bullets: String = ex
+                    .bullets
+                    .iter()
+                    .take(4)
+                    .map(|b| format!("\\item {}", escape_latex(&b.text)))
+                    .collect::<Vec<_>>()
+                    .join("\n");
+                let body = if role_bullets.is_empty() {
+                    String::new()
+                } else {
+                    format!("\\begin{{itemize}}\n{role_bullets}\n\\end{{itemize}}")
+                };
+                format!(
+                    "\\cventry{{{}}}{{{}}}{{{}}}{{}}{{}}{{{body}}}\n",
+                    escape_latex(&ex.period),
+                    escape_latex(&ex.role),
+                    escape_latex(&ex.company)
+                )
+            })
+            .collect();
+        format!("\\section{{Experience}}\n{entries}\n")
+    };
+
     format!(
         "\\documentclass[11pt,a4paper,sans]{{moderncv}}\n\
 \\moderncvstyle{{banking}}\n\
@@ -227,13 +285,13 @@ pub fn render_moderncv(profile: &CandidateProfile, bullets: &[String]) -> String
 {loc_line}{phone_line}\\email{{{}}}\n\n\
 \\begin{{document}}\n\
 \\makecvtitle\n\n\
-{summary_sec}\\section{{Core Skills}}\n\
+{summary_sec}{exp_sec}\\section{{Core Skills}}\n\
 {skills}\n\n\
 \\section{{Relevant Highlights}}\n\
 \\begin{{itemize}}\n\
 {bullet_items}\n\
-\\end{{itemize}}\n\
-\\end{{document}}\n",
+\\end{{itemize}}\n\n\
+{edu_sec}\\end{{document}}\n",
         escape_latex(first),
         escape_latex(last_safe),
         escape_latex(&profile.email),
@@ -285,8 +343,18 @@ pub fn build_application_pack(
     };
 
     let md_bullets = bullets.iter().map(|b| format!("- {b}")).collect::<Vec<_>>().join("\n");
+    let edu_md = if profile.education.is_empty() {
+        String::new()
+    } else {
+        let lines: Vec<String> = profile
+            .education
+            .iter()
+            .map(|e| format!("- {} — {} ({})", e.degree, e.school, e.year.as_deref().unwrap_or("")))
+            .collect();
+        format!("\n## Education\n{}\n", lines.join("\n"))
+    };
     let resume_markdown = format!(
-        "# {}\n{}\n\n## Core Skills\n{}\n\n## Relevant Highlights\n{}\n",
+        "# {}\n{}\n\n## Core Skills\n{}\n\n## Relevant Highlights\n{}\n{edu_md}",
         profile.name,
         profile.email,
         profile.skills.join(", "),
@@ -342,6 +410,31 @@ pub fn render_standalone_cv(profile: &CandidateProfile, bullets: &[String]) -> S
             .join("\n")
     };
 
+    let summary_sec = profile
+        .summary
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| format!("\\section*{{Profile Summary}}\n{}\n\n", escape_latex(s)))
+        .unwrap_or_default();
+    let edu_sec = if profile.education.is_empty() {
+        String::new()
+    } else {
+        let items = profile
+            .education
+            .iter()
+            .map(|e| {
+                format!(
+                    "  \\item \\textbf{{{}}} — {} ({})",
+                    escape_latex(&e.degree),
+                    escape_latex(&e.school),
+                    escape_latex(e.year.as_deref().unwrap_or(""))
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+        format!("\\section*{{Education}}\n\\begin{{itemize}}\n{items}\n\\end{{itemize}}\n\n")
+    };
+
     format!(
         "\\documentclass[11pt,a4paper]{{article}}\n\
 \\usepackage[T1]{{fontenc}}\n\
@@ -351,19 +444,19 @@ pub fn render_standalone_cv(profile: &CandidateProfile, bullets: &[String]) -> S
 \\begin{{document}}\n\
 {{\\LARGE \\textbf{{{}}}}}\\\\[2pt]\n\
 {contact}\n\n\
-\\section*{{Core Skills}}\n\
+{summary_sec}\\section*{{Core Skills}}\n\
 {skills}\n\n\
 \\section*{{Relevant Highlights}}\n\
 \\begin{{itemize}}\n\
 {bullet_items}\n\
-\\end{{itemize}}\n\
-\\end{{document}}\n",
+\\end{{itemize}}\n\n\
+{edu_sec}\\end{{document}}\n",
         escape_latex(&profile.name)
     )
 }
 
-/// Compile a `.tex` file with `-no-shell-escape` and isolated writable cache dirs across
-/// whichever TeX engine is installed, returning `Ok(None)` cleanly if compilation isn't possible.
+/// Compile a `.tex` file with `-no-shell-escape`, per-PID isolated writable cache dirs,
+/// and up to 2 passes if TeX requests a cross-reference rerun.
 pub fn compile_with_existing_latex(
     tex_path: &Path,
     out_dir: &Path,
@@ -374,7 +467,8 @@ pub fn compile_with_existing_latex(
         return Ok(None);
     }
     std::fs::create_dir_all(out_dir)?;
-    let texmf = std::env::temp_dir().join("applyos-rs-texmf");
+    let pid = std::process::id();
+    let texmf = std::env::temp_dir().join(format!("applyos-rs-texmf-{pid}"));
     let _ = std::fs::create_dir_all(texmf.join("var"));
     let _ = std::fs::create_dir_all(texmf.join("cache"));
 
@@ -384,36 +478,58 @@ pub fn compile_with_existing_latex(
 
     for eng in discovery.available {
         let (adapted_tex, adapted) = adapt_latex_source(&raw_tex, eng.kind);
+        let adapted_name = format!(".adapted-{stem}-{pid}.tex");
         let build_tex = if adapted {
-            let p = out_dir.join(format!(".adapted-{stem}.tex"));
+            let p = out_dir.join(&adapted_name);
             std::fs::write(&p, adapted_tex)?;
             p
         } else {
             tex_path.to_path_buf()
         };
+        let build_stem = build_tex.file_stem().and_then(|s| s.to_str()).unwrap_or(stem);
 
-        let status = Command::new(&eng.command)
-            .env("TEXMFVAR", texmf.join("var"))
-            .env("TEXMFCACHE", texmf.join("cache"))
-            .args([
-                "-interaction=nonstopmode",
-                "-halt-on-error",
-                "-no-shell-escape",
-                &format!("-output-directory={}", out_dir.display()),
-            ])
-            .arg(&build_tex)
-            .output();
-
-        if let Ok(out) = status {
-            if out.status.success() && pdf_path.exists() {
-                for ext in ["aux", "log", "out"] {
-                    let _ = std::fs::remove_file(out_dir.join(format!("{stem}.{ext}")));
-                    let _ = std::fs::remove_file(out_dir.join(format!(".adapted-{stem}.{ext}")));
+        let mut succeeded = false;
+        for pass in 0..2 {
+            let out = Command::new(&eng.command)
+                .env("TEXMFVAR", texmf.join("var"))
+                .env("TEXMFCACHE", texmf.join("cache"))
+                .args([
+                    "-interaction=nonstopmode",
+                    "-halt-on-error",
+                    "-no-shell-escape",
+                    &format!("-output-directory={}", out_dir.display()),
+                ])
+                .arg(&build_tex)
+                .output();
+            match out {
+                Ok(o) if o.status.success() => {
+                    let stdout_txt = String::from_utf8_lossy(&o.stdout);
+                    succeeded = true;
+                    if pass == 0 && (stdout_txt.contains("Rerun to get") || stdout_txt.contains("Rerun LaTeX")) {
+                        continue;
+                    }
+                    break;
                 }
-                let _ = std::fs::remove_file(out_dir.join(format!(".adapted-{stem}.tex")));
-                return Ok(Some((eng.kind, pdf_path)));
+                _ => {
+                    succeeded = false;
+                    break;
+                }
             }
         }
+
+        let built_pdf = out_dir.join(format!("{build_stem}.pdf"));
+        if succeeded && built_pdf.exists() {
+            if built_pdf != pdf_path {
+                let _ = std::fs::rename(&built_pdf, &pdf_path);
+            }
+            for ext in ["aux", "log", "out"] {
+                let _ = std::fs::remove_file(out_dir.join(format!("{stem}.{ext}")));
+                let _ = std::fs::remove_file(out_dir.join(format!("{build_stem}.{ext}")));
+            }
+            let _ = std::fs::remove_file(out_dir.join(&adapted_name));
+            return Ok(Some((eng.kind, pdf_path)));
+        }
+        let _ = std::fs::remove_file(out_dir.join(&adapted_name));
     }
     Ok(None)
 }

@@ -2,7 +2,67 @@ use anyhow::{Context, Result};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use std::io::Write;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+static TEMP_SEQ: AtomicU64 = AtomicU64::new(0);
+
+/// Crash-safe atomic write via sibling temp file + `sync_all` + `rename`.
+pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
+    let parent = path.parent().unwrap_or_else(|| Path::new("."));
+    std::fs::create_dir_all(parent)?;
+    let seq = TEMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp_name = format!(
+        ".{}.tmp.{}.{seq}",
+        path.file_name().and_then(|s| s.to_str()).unwrap_or("applyos"),
+        std::process::id()
+    );
+    let tmp_path = parent.join(tmp_name);
+    {
+        let mut f = std::fs::File::create(&tmp_path)?;
+        f.write_all(bytes)?;
+        f.sync_all()?;
+    }
+    std::fs::rename(&tmp_path, path)?;
+    Ok(())
+}
+
+/// Normalize legacy tracker status variants to canonical `framework` vocabulary.
+pub fn normalize_tracker_status(raw: &str) -> String {
+    let low = raw.trim().to_lowercase().replace([' ', '-'], "_");
+    match low.as_str() {
+        "" => "drafted".into(),
+        "no_reply" | "ghosted" => "no_response".into(),
+        "shortlisted" | "phone_screen" => "screen".into(),
+        "interviewing" => "interview".into(),
+        "offered" => "offer".into(),
+        "rejected" => "rejected".into(),
+        "accepted" => "accepted".into(),
+        "withdrawn" => "withdrawn".into(),
+        other => other.to_string(),
+    }
+}
+
+/// Convert raw user search terms into safe FTS5 `MATCH` syntax (protecting `C++`, `Next.js`, `-`).
+pub fn fts_sanitize_query(raw: &str) -> String {
+    let tokens: Vec<String> = raw
+        .split_whitespace()
+        .filter_map(|tok| {
+            if tok == "AND" || tok == "OR" {
+                Some(tok.to_string())
+            } else {
+                let clean = tok.replace('"', "");
+                if clean.is_empty() {
+                    None
+                } else {
+                    Some(format!("\"{clean}\""))
+                }
+            }
+        })
+        .collect();
+    tokens.join(" ")
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct StoredPosting {
@@ -19,14 +79,30 @@ pub struct StoredPosting {
     pub verdict: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
 pub struct TrackerEntry {
     pub date: String,
     pub company: String,
+    #[serde(default)]
+    pub sector: String,
     pub role: String,
+    #[serde(default)]
+    pub role_type: String,
+    #[serde(default)]
+    pub channel: String,
     pub status: String,
+    #[serde(default)]
+    pub contact_person: String,
+    #[serde(default)]
+    pub fit_rating: String,
     pub notes: String,
+    #[serde(default)]
+    pub cv_file: String,
+    #[serde(default)]
+    pub cover_letter_file: String,
     pub url: String,
+    #[serde(default)]
+    pub deadline: String,
 }
 
 /// Embedded SQLite + FTS5 persistence store with transactional updates and lossless JSON/CSV bridges.
@@ -56,6 +132,7 @@ impl ApplyosStore {
     fn migrate(&self) -> Result<()> {
         self.conn.execute_batch(
             "
+            PRAGMA busy_timeout = 5000;
             PRAGMA journal_mode = WAL;
             PRAGMA foreign_keys = ON;
 
@@ -85,6 +162,11 @@ impl ApplyosStore {
                 VALUES (new.rowid, new.title, new.company, new.description);
             END;
 
+            CREATE TRIGGER IF NOT EXISTS postings_ad AFTER DELETE ON postings BEGIN
+                INSERT INTO postings_fts(postings_fts, rowid, title, company, description)
+                VALUES ('delete', old.rowid, old.title, old.company, old.description);
+            END;
+
             CREATE TRIGGER IF NOT EXISTS postings_au AFTER UPDATE ON postings BEGIN
                 INSERT INTO postings_fts(postings_fts, rowid, title, company, description)
                 VALUES ('delete', old.rowid, old.title, old.company, old.description);
@@ -93,17 +175,40 @@ impl ApplyosStore {
             END;
 
             CREATE TABLE IF NOT EXISTS tracker (
-                id          INTEGER PRIMARY KEY AUTOINCREMENT,
-                date        TEXT NOT NULL,
-                company     TEXT NOT NULL,
-                role        TEXT NOT NULL,
-                status      TEXT NOT NULL,
-                notes       TEXT NOT NULL DEFAULT '',
-                url         TEXT NOT NULL DEFAULT '',
+                id                INTEGER PRIMARY KEY AUTOINCREMENT,
+                date              TEXT NOT NULL,
+                company           TEXT NOT NULL,
+                sector            TEXT NOT NULL DEFAULT '',
+                role              TEXT NOT NULL,
+                role_type         TEXT NOT NULL DEFAULT '',
+                channel           TEXT NOT NULL DEFAULT '',
+                status            TEXT NOT NULL,
+                contact_person    TEXT NOT NULL DEFAULT '',
+                fit_rating        TEXT NOT NULL DEFAULT '',
+                notes             TEXT NOT NULL DEFAULT '',
+                cv_file           TEXT NOT NULL DEFAULT '',
+                cover_letter_file TEXT NOT NULL DEFAULT '',
+                url               TEXT NOT NULL DEFAULT '',
+                deadline          TEXT NOT NULL DEFAULT '',
                 UNIQUE(company, role)
             );
             ",
         )?;
+        for col in [
+            "sector",
+            "role_type",
+            "channel",
+            "contact_person",
+            "fit_rating",
+            "cv_file",
+            "cover_letter_file",
+            "deadline",
+        ] {
+            let _ = self.conn.execute(
+                &format!("ALTER TABLE tracker ADD COLUMN {col} TEXT NOT NULL DEFAULT ''"),
+                [],
+            );
+        }
         Ok(())
     }
 
@@ -114,9 +219,19 @@ impl ApplyosStore {
              ON CONFLICT(dedupe_key) DO UPDATE SET
                title = excluded.title,
                location = COALESCE(excluded.location, postings.location),
+               posted_date = COALESCE(excluded.posted_date, postings.posted_date),
+               url = excluded.url,
                description = CASE WHEN length(excluded.description) > length(postings.description) THEN excluded.description ELSE postings.description END,
-               rank_score = COALESCE(excluded.rank_score, postings.rank_score),
-               verdict = COALESCE(excluded.verdict, postings.verdict),
+               rank_score = CASE
+                 WHEN excluded.rank_score IS NOT NULL THEN excluded.rank_score
+                 WHEN length(excluded.description) > length(postings.description) THEN NULL
+                 ELSE postings.rank_score
+               END,
+               verdict = CASE
+                 WHEN excluded.verdict IS NOT NULL THEN excluded.verdict
+                 WHEN length(excluded.description) > length(postings.description) THEN NULL
+                 ELSE postings.verdict
+               END,
                updated_at = datetime('now')",
             params![
                 p.dedupe_key, p.id, p.title, p.company, p.location, p.posted_date, p.url, p.portal,
@@ -126,13 +241,53 @@ impl ApplyosStore {
         Ok(())
     }
 
+    /// Execute bulk posting upserts in a single SQLite transaction.
+    pub fn upsert_postings_batch(&mut self, postings: &[StoredPosting]) -> Result<()> {
+        let tx = self.conn.transaction()?;
+        {
+            let mut stmt = tx.prepare_cached(
+                "INSERT INTO postings (dedupe_key, id, title, company, location, posted_date, url, portal, description, rank_score, verdict)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+                 ON CONFLICT(dedupe_key) DO UPDATE SET
+                   title = excluded.title,
+                   location = COALESCE(excluded.location, postings.location),
+                   posted_date = COALESCE(excluded.posted_date, postings.posted_date),
+                   url = excluded.url,
+                   description = CASE WHEN length(excluded.description) > length(postings.description) THEN excluded.description ELSE postings.description END,
+                   rank_score = CASE
+                     WHEN excluded.rank_score IS NOT NULL THEN excluded.rank_score
+                     WHEN length(excluded.description) > length(postings.description) THEN NULL
+                     ELSE postings.rank_score
+                   END,
+                   verdict = CASE
+                     WHEN excluded.verdict IS NOT NULL THEN excluded.verdict
+                     WHEN length(excluded.description) > length(postings.description) THEN NULL
+                     ELSE postings.verdict
+                   END,
+                   updated_at = datetime('now')",
+            )?;
+            for p in postings {
+                stmt.execute(params![
+                    p.dedupe_key, p.id, p.title, p.company, p.location, p.posted_date, p.url, p.portal,
+                    p.description, p.rank_score, p.verdict
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn count_postings(&self) -> Result<usize> {
         let c: i64 = self.conn.query_row("SELECT COUNT(*) FROM postings", [], |r| r.get(0))?;
         Ok(c.max(0) as usize)
     }
 
-    /// Fast full-text query powered by SQLite FTS5.
+    /// Safe full-text query powered by SQLite FTS5 (`C++`, `Next.js`, and symbols never crash syntax).
     pub fn search_fts(&self, query: &str, limit: usize) -> Result<Vec<StoredPosting>> {
+        let safe = fts_sanitize_query(query);
+        if safe.is_empty() {
+            return self.list_postings(limit);
+        }
         let mut stmt = self.conn.prepare(
             "SELECT p.id, p.dedupe_key, p.title, p.company, p.location, p.posted_date, p.url, p.portal, p.description, p.rank_score, p.verdict
              FROM postings_fts f
@@ -142,7 +297,7 @@ impl ApplyosStore {
              LIMIT ?2",
         )?;
         let rows = stmt
-            .query_map(params![query, limit as i64], Self::row_to_posting)?
+            .query_map(params![safe, limit as i64], Self::row_to_posting)?
             .collect::<std::result::Result<Vec<_>, _>>()?;
         Ok(rows)
     }
@@ -191,38 +346,59 @@ impl ApplyosStore {
     }
 
     pub fn upsert_tracker(&self, e: &TrackerEntry) -> Result<()> {
+        let norm_status = normalize_tracker_status(&e.status);
         self.conn.execute(
-            "INSERT INTO tracker (date, company, role, status, notes, url)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+            "INSERT INTO tracker (date, company, sector, role, role_type, channel, status, contact_person, fit_rating, notes, cv_file, cover_letter_file, url, deadline)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
              ON CONFLICT(company, role) DO UPDATE SET
                date = excluded.date,
+               sector = CASE WHEN excluded.sector != '' THEN excluded.sector ELSE tracker.sector END,
+               role_type = CASE WHEN excluded.role_type != '' THEN excluded.role_type ELSE tracker.role_type END,
+               channel = CASE WHEN excluded.channel != '' THEN excluded.channel ELSE tracker.channel END,
                status = excluded.status,
+               contact_person = CASE WHEN excluded.contact_person != '' THEN excluded.contact_person ELSE tracker.contact_person END,
+               fit_rating = CASE WHEN excluded.fit_rating != '' THEN excluded.fit_rating ELSE tracker.fit_rating END,
                notes = excluded.notes,
-               url = CASE WHEN excluded.url != '' THEN excluded.url ELSE tracker.url END",
-            params![e.date, e.company, e.role, e.status, e.notes, e.url],
+               cv_file = CASE WHEN excluded.cv_file != '' THEN excluded.cv_file ELSE tracker.cv_file END,
+               cover_letter_file = CASE WHEN excluded.cover_letter_file != '' THEN excluded.cover_letter_file ELSE tracker.cover_letter_file END,
+               url = CASE WHEN excluded.url != '' THEN excluded.url ELSE tracker.url END,
+               deadline = CASE WHEN excluded.deadline != '' THEN excluded.deadline ELSE tracker.deadline END",
+            params![
+                e.date, e.company, e.sector, e.role, e.role_type, e.channel, norm_status,
+                e.contact_person, e.fit_rating, e.notes, e.cv_file, e.cover_letter_file,
+                e.url, e.deadline
+            ],
         )?;
         Ok(())
     }
 
     pub fn list_tracker(&self, status_filter: Option<&str>) -> Result<Vec<TrackerEntry>> {
         let sql = if status_filter.is_some() {
-            "SELECT date, company, role, status, notes, url FROM tracker WHERE status = ?1 ORDER BY date DESC"
+            "SELECT date, company, sector, role, role_type, channel, status, contact_person, fit_rating, notes, cv_file, cover_letter_file, url, deadline FROM tracker WHERE status = ?1 ORDER BY date DESC"
         } else {
-            "SELECT date, company, role, status, notes, url FROM tracker ORDER BY date DESC"
+            "SELECT date, company, sector, role, role_type, channel, status, contact_person, fit_rating, notes, cv_file, cover_letter_file, url, deadline FROM tracker ORDER BY date DESC"
         };
         let mut stmt = self.conn.prepare(sql)?;
         let mapper = |r: &rusqlite::Row<'_>| {
             Ok(TrackerEntry {
                 date: r.get(0)?,
                 company: r.get(1)?,
-                role: r.get(2)?,
-                status: r.get(3)?,
-                notes: r.get(4)?,
-                url: r.get(5)?,
+                sector: r.get(2)?,
+                role: r.get(3)?,
+                role_type: r.get(4)?,
+                channel: r.get(5)?,
+                status: r.get(6)?,
+                contact_person: r.get(7)?,
+                fit_rating: r.get(8)?,
+                notes: r.get(9)?,
+                cv_file: r.get(10)?,
+                cover_letter_file: r.get(11)?,
+                url: r.get(12)?,
+                deadline: r.get(13)?,
             })
         };
         let rows = if let Some(s) = status_filter {
-            stmt.query_map(params![s], mapper)?
+            stmt.query_map(params![normalize_tracker_status(s)], mapper)?
                 .collect::<std::result::Result<Vec<_>, _>>()?
         } else {
             stmt.query_map([], mapper)?
@@ -270,55 +446,62 @@ impl ApplyosStore {
         Ok(imported)
     }
 
-    /// Import canonical 14-column `workspace/job_search_tracker.csv` rows into SQLite.
+    /// Import canonical 14-column `workspace/job_search_tracker.csv` rows into SQLite (RFC-4180 multi-line safe).
     pub fn import_tracker_csv(&self, path: &Path) -> Result<usize> {
         if !path.exists() {
             return Ok(0);
         }
         let raw = std::fs::read_to_string(path)?;
-        let mut lines = raw.lines();
-        let Some(header_line) = lines.next() else {
+        let records = split_csv_records(&raw);
+        let Some(headers_raw) = records.first() else {
             return Ok(0);
         };
-        let headers: Vec<String> = split_csv_line(header_line).into_iter().map(|s| s.trim().to_string()).collect();
+        let headers: Vec<String> = headers_raw.iter().map(|s| s.trim().to_string()).collect();
         let idx = |name: &str| headers.iter().position(|h| h == name);
         let (Some(i_company), Some(i_role), Some(i_status)) = (idx("company"), idx("role"), idx("status")) else {
             return Ok(0);
         };
-        let i_date = idx("date");
-        let i_notes = idx("notes");
-        let i_src = idx("source");
+        let get = |cols: &[String], name: &str| -> String {
+            idx(name)
+                .and_then(|k| cols.get(k))
+                .map(|s| s.trim().to_string())
+                .unwrap_or_default()
+        };
 
         let mut count = 0;
-        for line in lines {
-            if line.trim().is_empty() {
+        for cols in records.iter().skip(1) {
+            if cols.iter().all(|c| c.trim().is_empty()) {
                 continue;
             }
-            let cols = split_csv_line(line);
-            let get = |i: Option<usize>| i.and_then(|k| cols.get(k)).cloned().unwrap_or_default();
-            let company = cols.get(i_company).cloned().unwrap_or_default();
-            let role = cols.get(i_role).cloned().unwrap_or_default();
+            let company = cols.get(i_company).map(|s| s.trim().to_string()).unwrap_or_default();
+            let role = cols.get(i_role).map(|s| s.trim().to_string()).unwrap_or_default();
             if company.is_empty() || role.is_empty() {
                 continue;
             }
+            let status_raw = cols.get(i_status).map(String::as_str).unwrap_or("drafted");
             self.upsert_tracker(&TrackerEntry {
-                date: get(i_date),
+                date: get(cols, "date"),
                 company,
+                sector: get(cols, "sector"),
                 role,
-                status: cols.get(i_status).cloned().unwrap_or_else(|| "drafted".into()),
-                notes: get(i_notes),
-                url: get(i_src),
+                role_type: get(cols, "role_type"),
+                channel: get(cols, "channel"),
+                status: normalize_tracker_status(status_raw),
+                contact_person: get(cols, "contact_person"),
+                fit_rating: get(cols, "fit_rating"),
+                notes: get(cols, "notes"),
+                cv_file: get(cols, "cv_file"),
+                cover_letter_file: get(cols, "cover_letter_file"),
+                url: get(cols, "source"),
+                deadline: get(cols, "deadline"),
             })?;
             count += 1;
         }
         Ok(count)
     }
 
-    /// Export tracker rows into canonical 14-column CSV with formula-injection neutralization.
+    /// Export tracker rows into canonical 14-column CSV with formula-injection neutralization & atomic write.
     pub fn export_tracker_csv(&self, path: &Path) -> Result<usize> {
-        if let Some(p) = path.parent() {
-            std::fs::create_dir_all(p)?;
-        }
         let rows = self.list_tracker(None)?;
         let mut out = String::from(
             "date,company,sector,role,role_type,channel,status,contact_person,fit_rating,notes,cv_file,cover_letter_file,source,deadline\n",
@@ -327,26 +510,70 @@ impl ApplyosStore {
             let line = [
                 sanitize_csv_cell(&r.date),
                 sanitize_csv_cell(&r.company),
-                String::new(),
+                sanitize_csv_cell(&r.sector),
                 sanitize_csv_cell(&r.role),
-                String::new(),
-                String::new(),
+                sanitize_csv_cell(&r.role_type),
+                sanitize_csv_cell(&r.channel),
                 sanitize_csv_cell(&r.status),
-                String::new(),
-                String::new(),
+                sanitize_csv_cell(&r.contact_person),
+                sanitize_csv_cell(&r.fit_rating),
                 sanitize_csv_cell(&r.notes),
-                String::new(),
-                String::new(),
+                sanitize_csv_cell(&r.cv_file),
+                sanitize_csv_cell(&r.cover_letter_file),
                 sanitize_csv_cell(&r.url),
-                String::new(),
+                sanitize_csv_cell(&r.deadline),
             ]
             .join(",");
             out.push_str(&line);
             out.push('\n');
         }
-        std::fs::write(path, out)?;
+        atomic_write(path, out.as_bytes())?;
         Ok(rows.len())
     }
+}
+
+/// Full RFC-4180 multi-line CSV parser preserving embedded newlines inside quoted notes.
+pub fn split_csv_records(raw: &str) -> Vec<Vec<String>> {
+    let mut records = Vec::new();
+    let mut row = Vec::new();
+    let mut field = String::new();
+    let mut chars = raw.chars().peekable();
+    let mut in_quotes = false;
+    while let Some(ch) = chars.next() {
+        if in_quotes {
+            if ch == '"' {
+                if chars.peek() == Some(&'"') {
+                    chars.next();
+                    field.push('"');
+                } else {
+                    in_quotes = false;
+                }
+            } else {
+                field.push(ch);
+            }
+        } else if ch == '"' {
+            in_quotes = true;
+        } else if ch == ',' {
+            row.push(std::mem::take(&mut field));
+        } else if ch == '\r' || ch == '\n' {
+            if ch == '\r' && chars.peek() == Some(&'\n') {
+                chars.next();
+            }
+            row.push(std::mem::take(&mut field));
+            if row.len() > 1 || !row[0].is_empty() {
+                records.push(std::mem::take(&mut row));
+            } else {
+                row.clear();
+            }
+        } else {
+            field.push(ch);
+        }
+    }
+    if !field.is_empty() || !row.is_empty() {
+        row.push(field);
+        records.push(row);
+    }
+    records
 }
 
 /// Neutralize spreadsheet formula triggers (`= + - @ \t \r`) and quote RFC-4180 delimiters.
@@ -427,13 +654,20 @@ mod tests {
         std::fs::write(
             &csv_path,
             "date,company,sector,role,role_type,channel,status,contact_person,fit_rating,notes,cv_file,cover_letter_file,source,deadline\n\
-             2026-12-01,Acme,SaaS,\"Backend, Core\",job,board,applied,,85,\"Good match\",cv.pdf,,https://acme.example/1,\n",
+             2026-12-01,Acme,SaaS,\"Backend, Core\",job,board,no response,Alice,85,\"Good\nmulti-line match\",cv.pdf,,https://acme.example/1,2026-12-20\n",
         )
         .unwrap();
         assert_eq!(store.import_tracker_csv(&csv_path).unwrap(), 1);
-        let rows = store.list_tracker(Some("applied")).unwrap();
+        let rows = store.list_tracker(Some("no_response")).unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].role, "Backend, Core");
+        assert_eq!(rows[0].sector, "SaaS");
+        assert_eq!(rows[0].cv_file, "cv.pdf");
+        assert_eq!(rows[0].deadline, "2026-12-20");
+
+        // FTS5 symbol queries (`C++`, `Next.js`) never fail with FTS syntax errors.
+        assert_eq!(store.search_fts("C++", 10).unwrap().len(), 0);
+        assert_eq!(store.search_fts("Next.js", 10).unwrap().len(), 0);
 
         let seen_path = dir.join("seen.json");
         std::fs::write(
@@ -446,7 +680,7 @@ mod tests {
         assert_eq!(store.list_postings(10).unwrap().len(), 2);
         assert!(store.find_posting_by_url("https://acme.example/jobs/1").unwrap().is_some());
 
-        // Formula neutralization + CSV export round-trip.
+        // Formula neutralization + all-14-column CSV export round-trip.
         store
             .upsert_tracker(&TrackerEntry {
                 date: "2026-12-06".into(),
@@ -455,6 +689,7 @@ mod tests {
                 status: "saved".into(),
                 notes: "+cmd|'/C calc'".into(),
                 url: "https://example.com/1".into(),
+                ..Default::default()
             })
             .unwrap();
         let exported_csv = dir.join("exported.csv");
@@ -462,6 +697,8 @@ mod tests {
         let raw_exp = std::fs::read_to_string(&exported_csv).unwrap();
         assert!(raw_exp.contains("\"'=SUM(1,2)\""));
         assert!(raw_exp.contains("'+cmd|'/C calc'"));
+        assert!(raw_exp.contains("cv.pdf"));
+        assert!(raw_exp.contains("2026-12-20"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

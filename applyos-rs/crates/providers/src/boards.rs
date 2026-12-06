@@ -2,10 +2,13 @@
 //! and Arbeitnow + seeded employer board discovery from `registry.yaml` + concurrent fan-in.
 
 use crate::{
-    ats, clean_opt_text, enterprise, fetch_public_json_text, iso_date_prefix, post_public_json_text,
-    strip_ats_html, PostingDetail, ProviderRow, SUPPORTED_NATIVE_BOARDS,
+    ats, clean_opt_text, encode_path_segment, enterprise, fetch_public_json_text, find_ascii_ci,
+    iso_date_prefix, post_public_json_text, strip_ats_html, PostingDetail, ProviderRow,
+    SUPPORTED_NATIVE_BOARDS,
 };
 use applyos_core::{detect_board_host, validate_public_url, BoardKind};
+use std::sync::Arc;
+use tokio::sync::Semaphore;
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use reqwest::Client;
@@ -211,11 +214,13 @@ pub fn parse_remoteok(json_text: &str, query: &str) -> Result<Vec<ProviderRow>> 
             let loc = clean_opt_text(item.location.as_deref());
             let desc = clean_opt_text(item.description.as_deref().map(strip_ats_html).as_deref());
             let tags_joined = item.tags.unwrap_or_default().join(" ");
-            if !q.is_empty()
-                && !format!("{title} {company} {} {tags_joined} {}", loc.as_deref().unwrap_or(""), desc.as_deref().unwrap_or(""))
-                    .to_lowercase()
-                    .contains(&q)
-            {
+            let hay = format!(
+                "{title} {company} {} {tags_joined} {}",
+                loc.as_deref().unwrap_or(""),
+                desc.as_deref().unwrap_or("")
+            )
+            .to_lowercase();
+            if !q.is_empty() && !q.split_whitespace().all(|tok| hay.contains(tok)) {
                 return None;
             }
             Some(ProviderRow {
@@ -350,17 +355,20 @@ pub fn parse_arbeitnow(json_text: &str, query: &str) -> Result<Vec<ProviderRow>>
 // Async fetchers + seeded company discovery from registry.yaml
 // ---------------------------------------------------------------------------
 pub async fn fetch_lever(client: &Client, company: &str, slug: &str, query: &str) -> Result<Vec<ProviderRow>> {
-    let url = format!("https://api.lever.co/v0/postings/{slug}?mode=json");
+    let safe = encode_path_segment(slug.trim());
+    let url = format!("https://api.lever.co/v0/postings/{safe}?mode=json");
     parse_lever(company, slug, &fetch_public_json_text(client, &url).await?, query)
 }
 
 pub async fn fetch_smartrecruiters(client: &Client, company: &str, slug: &str, query: &str) -> Result<Vec<ProviderRow>> {
-    let url = format!("https://api.smartrecruiters.com/v1/companies/{slug}/postings?limit=50&offset=0");
+    let safe = encode_path_segment(slug.trim());
+    let url = format!("https://api.smartrecruiters.com/v1/companies/{safe}/postings?limit=50&offset=0");
     parse_smartrecruiters(company, slug, &fetch_public_json_text(client, &url).await?, query)
 }
 
 pub async fn fetch_ashby(client: &Client, company: &str, slug: &str, query: &str) -> Result<Vec<ProviderRow>> {
-    let url = format!("https://api.ashbyhq.com/non-authed/posting-api/job-board/{slug}");
+    let safe = encode_path_segment(slug.trim());
+    let url = format!("https://api.ashbyhq.com/non-authed/posting-api/job-board/{safe}");
     let txt = post_public_json_text(client, &url, "{}", None).await?;
     parse_ashby(company, slug, &txt, query)
 }
@@ -481,6 +489,7 @@ pub async fn scrape_boards_concurrent(
         boards.to_vec()
     };
 
+    let sem = Arc::new(Semaphore::new(8));
     let mut set = tokio::task::JoinSet::new();
     for board_name in expanded {
         match board_name.as_str() {
@@ -489,7 +498,9 @@ pub async fn scrape_boards_concurrent(
                 let q = query.to_string();
                 let b = board_name.clone();
                 let company = if b == "salesforce" { "Salesforce" } else if b == "amazon" { "Amazon" } else { &b }.to_string();
+                let sem_c = sem.clone();
                 set.spawn(async move {
+                    let _permit = sem_c.acquire_owned().await.map_err(|e| format!("{b}: {e}"))?;
                     fetch_board_for_slug(&c, &b, &company, &company, &q)
                         .await
                         .map_err(|e| format!("{b}: {e}"))
@@ -500,7 +511,9 @@ pub async fn scrape_boards_concurrent(
                     let c2 = client.clone();
                     let q2 = query.to_string();
                     let s2 = seed.clone();
+                    let sem_c = sem.clone();
                     set.spawn(async move {
+                        let _permit = sem_c.acquire_owned().await.map_err(|e| format!("{} ({}): {e}", s2.company, s2.board))?;
                         fetch_board_for_slug(&c2, &s2.board, &s2.company, &s2.slug, &q2)
                             .await
                             .map_err(|e| format!("{} ({}): {e}", s2.company, s2.board))
@@ -616,12 +629,13 @@ pub fn parse_smartrecruiters_detail(company: &str, slug: &str, json_text: &str) 
     })
 }
 
-/// Extract clean readable title + text body from any HTML job posting page.
+/// Extract clean readable title + text body from any HTML job posting page safely (UTF-8 & script/style stripped).
 pub fn parse_html_detail_fallback(url: &str, company: &str, portal: &str, html: &str) -> PostingDetail {
-    let lower = html.to_lowercase();
-    let title = lower
-        .find("<title>")
-        .and_then(|s| lower[s + 7..].find("</title>").map(|e| strip_ats_html(&html[s + 7..s + 7 + e])))
+    let title = find_ascii_ci(html, "<title>")
+        .and_then(|s| {
+            let rest = &html[s + 7..];
+            find_ascii_ci(rest, "</title>").map(|e| strip_ats_html(&rest[..e]))
+        })
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "Job Posting".into());
     let text = strip_ats_html(html);
@@ -651,7 +665,11 @@ pub async fn fetch_posting_detail(client: &Client, raw_url: &str) -> Result<Post
         BoardKind::Greenhouse => {
             let slug = detected.slug.as_deref().unwrap_or("");
             if let Some(job_id) = segs.last().filter(|s| s.chars().all(|c| c.is_ascii_digit())) {
-                let api = format!("https://boards-api.greenhouse.io/v1/boards/{slug}/jobs/{job_id}?content=true");
+                let api = format!(
+                    "https://boards-api.greenhouse.io/v1/boards/{}/jobs/{}?content=true",
+                    encode_path_segment(slug),
+                    encode_path_segment(job_id)
+                );
                 let txt = fetch_public_json_text(client, &api).await?;
                 return parse_greenhouse_detail(slug, slug, &txt);
             }
@@ -659,7 +677,11 @@ pub async fn fetch_posting_detail(client: &Client, raw_url: &str) -> Result<Post
         BoardKind::SmartRecruiters => {
             let slug = detected.slug.as_deref().unwrap_or("");
             if let Some(job_id) = segs.last() {
-                let api = format!("https://api.smartrecruiters.com/v1/companies/{slug}/postings/{job_id}");
+                let api = format!(
+                    "https://api.smartrecruiters.com/v1/companies/{}/postings/{}",
+                    encode_path_segment(slug),
+                    encode_path_segment(job_id)
+                );
                 let txt = fetch_public_json_text(client, &api).await?;
                 return parse_smartrecruiters_detail(slug, slug, &txt);
             }
@@ -667,7 +689,10 @@ pub async fn fetch_posting_detail(client: &Client, raw_url: &str) -> Result<Post
         BoardKind::Lever => {
             if let Some(slug) = detected.slug.as_deref() {
                 let rows = fetch_lever(client, slug, slug, "").await?;
-                if let Some(hit) = segs.last().and_then(|id| rows.into_iter().find(|r| r.url.contains(id))) {
+                if let Some(hit) = segs.last().and_then(|id| {
+                    let expected = format!("lever:{slug}:{id}");
+                    rows.into_iter().find(|r| r.id == expected || r.url.trim_end_matches('/').ends_with(&format!("/{id}")))
+                }) {
                     let desc = hit.description.clone().unwrap_or_else(|| "(no description returned)".into());
                     return Ok(PostingDetail { row: hit, description: desc });
                 }
@@ -676,7 +701,7 @@ pub async fn fetch_posting_detail(client: &Client, raw_url: &str) -> Result<Post
         BoardKind::Amazon => {
             if let Some(job_id) = segs.last() {
                 let rows = enterprise::fetch_amazon(client, job_id).await?;
-                if let Some(hit) = rows.into_iter().find(|r| r.id.ends_with(job_id)) {
+                if let Some(hit) = rows.into_iter().find(|r| r.id == format!("amazon:{job_id}")) {
                     let desc = hit.description.clone().unwrap_or_else(|| "(no description returned)".into());
                     return Ok(PostingDetail { row: hit, description: desc });
                 }

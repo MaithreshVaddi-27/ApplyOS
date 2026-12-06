@@ -33,6 +33,8 @@ use std::time::Duration;
 use tokio::process::Command;
 
 pub const CANONICAL_USER_AGENT: &str = "ApplyOS/1.0 (personal job search CLI; polite rate-limited requests)";
+const MAX_HTTP_BODY_BYTES: usize = 8 * 1024 * 1024;
+const MAX_HTTP_ATTEMPTS: usize = 3;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ProviderRow {
@@ -70,46 +72,137 @@ pub struct PluginRawRow {
     pub url: String,
 }
 
-/// Shared polite HTTP client enforcing timeouts and public-URL SSRF checks.
+/// Shared polite HTTP client enforcing timeouts, redirect hop caps, and SSRF checks on every redirect.
 pub fn build_http_client() -> Result<Client> {
+    let policy = reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= 5 {
+            return attempt.error("too many HTTP redirects");
+        }
+        if let Err(reason) = validate_public_url(attempt.url().as_str()) {
+            return attempt.error(format!("blocked SSRF redirect target: {reason}"));
+        }
+        attempt.follow()
+    });
     Ok(Client::builder()
         .timeout(Duration::from_secs(15))
+        .redirect(policy)
         .user_agent(CANONICAL_USER_AGENT)
         .build()?)
 }
 
-/// SSRF-checked HTTP GET returning raw response text.
-pub async fn fetch_public_json_text(client: &Client, raw_url: &str) -> Result<String> {
-    let valid = validate_public_url(raw_url).map_err(|e| anyhow::anyhow!(e))?;
-    let resp = client.get(valid).send().await?;
-    let status = resp.status();
-    if !status.is_success() {
-        anyhow::bail!("HTTP {status} from {raw_url}");
+async fn read_body_limited(resp: reqwest::Response, raw_url: &str) -> Result<String> {
+    if let Some(len) = resp.content_length() {
+        if len as usize > MAX_HTTP_BODY_BYTES {
+            anyhow::bail!("response too large ({len} bytes) from {raw_url}");
+        }
     }
-    Ok(resp.text().await?)
+    let bytes = resp.bytes().await?;
+    if bytes.len() > MAX_HTTP_BODY_BYTES {
+        anyhow::bail!("response exceeded {MAX_HTTP_BODY_BYTES} byte cap from {raw_url}");
+    }
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-/// SSRF-checked HTTP POST returning raw response text.
+async fn send_public_with_retry<F>(client: &Client, raw_url: &str, mut build: F) -> Result<String>
+where
+    F: FnMut(&Client, reqwest::Url) -> reqwest::RequestBuilder,
+{
+    let mut backoff_ms = 250u64;
+    for attempt in 0..MAX_HTTP_ATTEMPTS {
+        let valid = validate_public_url(raw_url).map_err(|e| anyhow::anyhow!(e))?;
+        let resp = build(client, valid).send().await;
+        match resp {
+            Ok(r) => {
+                let status = r.status();
+                if status.is_success() {
+                    return read_body_limited(r, raw_url).await;
+                }
+                let retryable = status.as_u16() == 429 || status.is_server_error();
+                if !retryable || attempt + 1 == MAX_HTTP_ATTEMPTS {
+                    anyhow::bail!("HTTP {status} from {raw_url}");
+                }
+                let wait_ms = r
+                    .headers()
+                    .get(reqwest::header::RETRY_AFTER)
+                    .and_then(|v| v.to_str().ok())
+                    .and_then(|s| s.trim().parse::<u64>().ok())
+                    .map(|secs| secs.saturating_mul(1000).min(5_000))
+                    .unwrap_or(backoff_ms);
+                tokio::time::sleep(Duration::from_millis(wait_ms)).await;
+            }
+            Err(e) if attempt + 1 < MAX_HTTP_ATTEMPTS => {
+                let _ = e;
+                tokio::time::sleep(Duration::from_millis(backoff_ms)).await;
+            }
+            Err(e) => return Err(e.into()),
+        }
+        backoff_ms = (backoff_ms * 2).min(2_000);
+    }
+    anyhow::bail!("request failed after {MAX_HTTP_ATTEMPTS} attempts: {raw_url}")
+}
+
+/// SSRF-checked HTTP GET returning raw response text with bounded size and retry/backoff on 429/5xx.
+pub async fn fetch_public_json_text(client: &Client, raw_url: &str) -> Result<String> {
+    send_public_with_retry(client, raw_url, |c, u| c.get(u)).await
+}
+
+/// SSRF-checked HTTP POST returning raw response text with bounded size and retry/backoff on 429/5xx.
 pub async fn post_public_json_text(
     client: &Client,
     raw_url: &str,
     json_body: &str,
     referer: Option<&str>,
 ) -> Result<String> {
-    let valid = validate_public_url(raw_url).map_err(|e| anyhow::anyhow!(e))?;
-    let mut req = client
-        .post(valid)
-        .header("Content-Type", "application/json")
-        .header("Accept", "application/json");
-    if let Some(r) = referer {
-        req = req.header("Referer", r);
+    let body_owned = json_body.to_string();
+    let ref_owned = referer.map(ToString::to_string);
+    send_public_with_retry(client, raw_url, move |c, u| {
+        let mut req = c
+            .post(u)
+            .header("Content-Type", "application/json")
+            .header("Accept", "application/json");
+        if let Some(ref r) = ref_owned {
+            req = req.header("Referer", r);
+        }
+        req.body(body_owned.clone())
+    })
+    .await
+}
+
+/// Validate a subdomain label (`[a-zA-Z0-9-]+`) to block host/path spoofing in interpolated URLs.
+pub fn validate_subdomain_slug(raw: &str) -> Result<&str> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed.len() > 63
+        || !trimmed.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+    {
+        anyhow::bail!("invalid host subdomain slug '{raw}'");
     }
-    let resp = req.body(json_body.to_string()).send().await?;
-    let status = resp.status();
-    if !status.is_success() {
-        anyhow::bail!("HTTP {status} from {raw_url}");
+    Ok(trimmed)
+}
+
+/// Percent-encode one query or URL path segment safely.
+pub fn encode_path_segment(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for b in raw.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
     }
-    Ok(resp.text().await?)
+    out
+}
+
+/// UTF-8-safe case-insensitive ASCII search operating directly on byte slices of identical length.
+pub fn find_ascii_ci(haystack: &str, needle_ascii: &str) -> Option<usize> {
+    let hb = haystack.as_bytes();
+    let nb = needle_ascii.as_bytes();
+    if nb.is_empty() || hb.len() < nb.len() {
+        return None;
+    }
+    hb.windows(nb.len())
+        .position(|w| w.eq_ignore_ascii_case(nb))
+        .filter(|&pos| haystack.is_char_boundary(pos))
 }
 
 /// Normalize blank strings to `None` so absent locations never appear as `""`.
@@ -117,17 +210,21 @@ pub fn clean_opt_text(raw: Option<&str>) -> Option<String> {
     raw.map(str::trim).filter(|s| !s.is_empty()).map(ToString::to_string)
 }
 
-/// Extract ISO `YYYY-MM-DD` prefix if present.
+/// Extract ISO `YYYY-MM-DD` prefix safely without slicing mid-UTF-8 characters.
 pub fn iso_date_prefix(raw: Option<&str>) -> Option<String> {
     let s = raw?.trim();
-    if s.len() >= 10 {
-        let head = &s[..10];
-        let b = head.as_bytes();
-        if b[4] == b'-' && b[7] == b'-' && b[0..4].iter().all(u8::is_ascii_digit) {
-            return Some(head.to_string());
-        }
+    let head = s.get(..10)?;
+    let b = head.as_bytes();
+    if b[4] == b'-'
+        && b[7] == b'-'
+        && b[0..4].iter().all(u8::is_ascii_digit)
+        && b[5..7].iter().all(u8::is_ascii_digit)
+        && b[8..10].iter().all(u8::is_ascii_digit)
+    {
+        Some(head.to_string())
+    } else {
+        None
     }
-    None
 }
 
 /// Case-insensitive substring match against one or more candidate text fields.
@@ -147,19 +244,47 @@ pub fn decode_html_entities(raw: &str) -> String {
         .replace("&amp;", "&")
 }
 
-/// Decode entities FIRST and strip tags + collapse whitespace cleanly (ATS/HTML bodies).
+/// Decode entities FIRST, remove script/style blocks, and strip tags cleanly (ATS/HTML bodies).
 pub fn strip_ats_html(html: &str) -> String {
-    let decoded = decode_html_entities(html);
-    strip_tags_only(&decoded)
+    let no_blocks = strip_script_and_style(html);
+    let decoded = decode_html_entities(&no_blocks);
+    strip_tags_only(&strip_script_and_style(&decoded))
 }
 
-/// Strip HTML tags BEFORE decoding entities once (WWR RSS rule: keeps literal `<script>` safe).
+/// Remove `<script>/<style>` blocks and HTML tags BEFORE decoding entities once (WWR RSS rule).
 pub fn strip_tags_then_decode(html: &str) -> String {
-    let stripped = strip_tags_only(html);
+    let no_blocks = strip_script_and_style(html);
+    let stripped = strip_tags_only(&no_blocks);
     decode_html_entities(&stripped)
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+fn strip_script_and_style(mut html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    while !html.is_empty() {
+        let s_pos = find_ascii_ci(html, "<script");
+        let y_pos = find_ascii_ci(html, "<style");
+        let next = match (s_pos, y_pos) {
+            (Some(a), Some(b)) => Some((a.min(b), if a <= b { "</script>" } else { "</style>" })),
+            (Some(a), None) => Some((a, "</script>")),
+            (None, Some(b)) => Some((b, "</style>")),
+            (None, None) => None,
+        };
+        let Some((start, close_tag)) = next else {
+            out.push_str(html);
+            break;
+        };
+        out.push_str(&html[..start]);
+        if let Some(end_rel) = find_ascii_ci(&html[start..], close_tag) {
+            html = &html[start + end_rel + close_tag.len()..];
+            out.push(' ');
+        } else {
+            break;
+        }
+    }
+    out
 }
 
 fn strip_tags_only(html: &str) -> String {
@@ -221,4 +346,19 @@ pub async fn run_external_portal_plugin(
             description: None,
         })
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hardens_script_stripping_utf8_dates_and_slugs() {
+        let html = "<div>Hello</div><script>alert('xss')</script><style>body{color:red}</style><p>Rust</p>";
+        assert_eq!(strip_ats_html(html), "Hello Rust");
+        assert_eq!(iso_date_prefix(Some("₹₹₹₹2026-12-01")), None);
+        assert_eq!(iso_date_prefix(Some("2026-12-06T00:00:00Z")), Some("2026-12-06".into()));
+        assert!(validate_subdomain_slug("acme-in").is_ok());
+        assert!(validate_subdomain_slug("acme.evil.com/x").is_err());
+    }
 }

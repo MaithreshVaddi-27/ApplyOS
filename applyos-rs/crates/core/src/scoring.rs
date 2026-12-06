@@ -89,18 +89,21 @@ impl ScoringModel {
         Ok(serde_json::from_str(&raw)?)
     }
 
-    pub fn band_for(score: f64) -> Band {
-        if score >= 75.0 {
-            Band::StrongFit
-        } else if score >= 60.0 {
-            Band::GoodFit
-        } else if score >= 45.0 {
-            Band::ModerateFit
-        } else if score >= 30.0 {
-            Band::WeakFit
-        } else {
-            Band::PoorFit
+    pub fn band_for(&self, rounded_score: f64) -> Band {
+        let mut sorted = self.bands.clone();
+        sorted.sort_by(|a, b| b.min.partial_cmp(&a.min).unwrap_or(std::cmp::Ordering::Equal));
+        for b in sorted {
+            if rounded_score >= b.min {
+                return match b.name.as_str() {
+                    "Strong Fit" => Band::StrongFit,
+                    "Good Fit" => Band::GoodFit,
+                    "Moderate Fit" => Band::ModerateFit,
+                    "Weak Fit" => Band::WeakFit,
+                    _ => Band::PoorFit,
+                };
+            }
         }
+        Band::PoorFit
     }
 }
 
@@ -146,7 +149,25 @@ fn normalize_location(s: &str) -> String {
         .replace("gurgaon", "gurugram")
 }
 
-fn contains_word_ascii(haystack_lower: &str, word_lower: &str) -> bool {
+/// Extract a UTF-8 char-safe snippet from `haystack` around the first match of `needle_lower`.
+fn safe_snippet_around(haystack: &str, needle_lower: &str, max_chars: usize) -> Option<String> {
+    let lower = haystack.to_lowercase();
+    let pos_lower = lower.find(needle_lower)?;
+    let prefix_chars = lower[..pos_lower].chars().count();
+    let byte_start = haystack
+        .char_indices()
+        .nth(prefix_chars)
+        .map(|(idx, _)| idx)
+        .unwrap_or(0);
+    let snippet: String = haystack[byte_start..]
+        .chars()
+        .take(max_chars)
+        .map(|c| if c == '\r' || c == '\n' { ' ' } else { c })
+        .collect();
+    Some(snippet.trim().to_string())
+}
+
+pub fn contains_word_ascii(haystack_lower: &str, word_lower: &str) -> bool {
     let bytes = haystack_lower.as_bytes();
     let wlen = word_lower.len();
     if wlen == 0 || bytes.len() < wlen {
@@ -233,24 +254,22 @@ pub fn eligibility_gate(description: &str) -> GateResult {
     if description.trim().is_empty() {
         return not_evaluated("eligibility");
     }
-    let lower = description.to_lowercase();
     for pat in [
         "citizenship required",
         "citizenship mandatory",
+        "must be a citizen",
         "permanent residency required",
+        "permanent resident of",
+        "pr required",
         "security clearance required",
         "security clearance mandatory",
-        "must be a citizen of",
-        "citizen of",
         "requires security clearance",
     ] {
-        if let Some(pos) = lower.find(pat) {
-            let end = (pos + 60).min(description.len());
-            let snippet = description[pos..end].replace(['\r', '\n'], " ");
+        if let Some(snippet) = safe_snippet_around(description, pat, 60) {
             return GateResult {
                 gate: "eligibility".into(),
                 verdict: GateVerdict::FAIL,
-                note: format!("eligibility requirement: \"{}\"", snippet.trim()),
+                note: format!("eligibility requirement: \"{}\"", snippet),
             };
         }
     }
@@ -272,24 +291,27 @@ pub fn batch_gate(description: &str, candidate: &Candidate) -> GateResult {
     let mut exclusive = false;
     for sentence in description.split(['.', ';', '!', '?', '\n']) {
         let lower = sentence.to_lowercase();
-        if !batch_terms.iter().any(|t| lower.contains(t)) {
+        let has_batch = batch_terms.iter().any(|t| lower.contains(t));
+        if !has_batch {
             continue;
         }
-        let mut s_exclusive = false;
-        if contains_word_ascii(&lower, "only")
+        let s_exclusive = contains_word_ascii(&lower, "only")
             || contains_word_ascii(&lower, "exclusively")
             || contains_word_ascii(&lower, "exclusive")
-            || contains_word_ascii(&lower, "restricted")
-        {
-            s_exclusive = true;
-        }
-        for tok in lower.split(|c: char| !c.is_ascii_digit()) {
-            if tok.len() == 4 && tok.starts_with("20") {
-                if let Ok(y) = tok.parse::<u32>() {
-                    if !found_years.contains(&y) {
-                        found_years.push(y);
+            || contains_word_ascii(&lower, "restricted");
+        for (idx, _) in lower.match_indices("20") {
+            let candidate_slice = lower.get(idx..idx + 4);
+            let before_ok = idx == 0 || !lower.as_bytes()[idx - 1].is_ascii_alphanumeric();
+            if let Some(sub) = candidate_slice {
+                let after_ok = lower.as_bytes().get(idx + 4).is_none_or(|b| !b.is_ascii_alphanumeric());
+                if before_ok && after_ok && sub.bytes().all(|b| b.is_ascii_digit()) {
+                    if let Ok(y) = sub.parse::<u32>() {
+                        if !found_years.contains(&y) {
+                            found_years.push(y);
+                        }
+                        // Only treat exclusivity as applying when it sits near the batch clause cleanly.
+                        exclusive |= s_exclusive;
                     }
-                    exclusive |= s_exclusive;
                 }
             }
         }
@@ -306,21 +328,67 @@ pub fn batch_gate(description: &str, candidate: &Candidate) -> GateResult {
     }
 }
 
+/// Extract numeric monetary amount tied to `unit_markers` without confusing headcounts or work-hours.
 fn parse_first_amount_near(text_lower: &str, unit_markers: &[&str]) -> Option<f64> {
+    let time_words = ["hour", "hours", "hr", "hrs", "day", "days", "week", "weeks", "intern", "interns", "people", "month", "months"];
     for sentence in text_lower.split(['.', ';', '!', '?', '\n']) {
-        if !unit_markers.iter().any(|u| sentence.contains(u)) {
-            continue;
+        let mut best_pos: Option<usize> = None;
+        for marker in unit_markers {
+            if let Some(p) = sentence.find(marker) {
+                best_pos = Some(best_pos.map_or(p, |b| b.min(p)));
+            }
         }
-        for raw_tok in sentence.split_whitespace() {
-            let cleaned: String = raw_tok
-                .trim_matches(|c: char| matches!(c, '₹' | '$' | '(' | ')' | ':' | '-' | '/' ))
+        let Some(marker_pos) = best_pos else {
+            continue;
+        };
+
+        // Scan whitespace-or-slash separated tokens, tracking byte distance to marker & currency prefix.
+        let mut candidates: Vec<(usize, f64, bool)> = Vec::new();
+        for tok in sentence.split(|c: char| c.is_whitespace() || c == '/') {
+            let tok_trim = tok.trim_matches(|c: char| matches!(c, '(' | ')' | ':' | ',' | '-'));
+            if tok_trim.is_empty() {
+                continue;
+            }
+            let ptr = tok_trim.as_ptr() as usize;
+            let base = sentence.as_ptr() as usize;
+            let offset = ptr.saturating_sub(base);
+            let after_tok = sentence.get(offset + tok_trim.len()..).unwrap_or("").trim_start();
+            let first_after = after_tok.split_whitespace().next().unwrap_or("").trim_matches(|c: char| !c.is_ascii_alphanumeric());
+            if time_words.contains(&first_after) && !tok_trim.contains('₹') && !tok_trim.starts_with("rs") && !tok_trim.starts_with("inr") {
+                continue;
+            }
+
+            let has_cur = tok_trim.contains('₹') || tok_trim.starts_with("rs") || tok_trim.starts_with("inr")
+                || offset.checked_sub(4).and_then(|s| sentence.get(s..offset)).is_some_and(|prev| prev.contains("₹") || prev.contains("rs") || prev.contains("inr"));
+
+            let mut norm = tok_trim
+                .trim_start_matches('₹')
+                .trim_start_matches("rs.")
+                .trim_start_matches("rs")
+                .trim_start_matches("inr")
+                .trim_start_matches('$')
                 .replace(',', "");
-            let cleaned = cleaned.trim_start_matches("rs.").trim_start_matches("rs").trim_start_matches("inr");
-            if let Ok(v) = cleaned.parse::<f64>() {
-                if v.is_finite() && v > 0.0 {
-                    return Some(v);
+            let mut mult = 1.0_f64;
+            if let Some(stripped) = norm.strip_suffix("lpa") {
+                norm = stripped.to_string();
+            } else if let Some(stripped) = norm.strip_suffix('k') {
+                norm = stripped.to_string();
+                mult = 1_000.0;
+            }
+            if let Ok(val) = norm.parse::<f64>() {
+                let scaled = val * mult;
+                if scaled.is_finite() && scaled > 0.0 {
+                    let dist = offset.abs_diff(marker_pos);
+                    if dist <= 32 {
+                        candidates.push((dist, scaled, has_cur));
+                    }
                 }
             }
+        }
+        // Prefer currency-marked amounts closest to the unit marker cleanly.
+        candidates.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
+        if let Some((_, amount, _)) = candidates.first() {
+            return Some(*amount);
         }
     }
     None
@@ -368,12 +436,10 @@ pub fn bond_gate(description: &str) -> GateResult {
     if description.trim().is_empty() {
         return not_evaluated("bond");
     }
-    let lower = description.to_lowercase();
     for term in ["service agreement", "service bond", "training bond", "bond of"] {
-        if let Some(pos) = lower.find(term) {
-            let end = (pos + 80).min(description.len());
-            let quoted = description[pos..end].replace(['\r', '\n'], " ").replace('|', "\\|");
-            return GateResult { gate: "bond".into(), verdict: GateVerdict::FLAG, note: format!("bond terms: \"{}\"", quoted.trim()) };
+        if let Some(snippet) = safe_snippet_around(description, term, 80) {
+            let quoted = snippet.replace('|', "\\|");
+            return GateResult { gate: "bond".into(), verdict: GateVerdict::FLAG, note: format!("bond terms: \"{quoted}\"") };
         }
     }
     pass("bond")
@@ -397,8 +463,8 @@ pub fn notice_gate(description: &str, candidate: &Candidate) -> GateResult {
         let tokens: Vec<&str> = sentence.split_whitespace().collect();
         for w in tokens.windows(2) {
             if let Ok(n) = w[0].parse::<u32>() {
-                let mult = if w[1].starts_with("month") { 30 } else if w[1].starts_with("week") { 7 } else if w[1].starts_with("day") { 1 } else { 0 };
-                if mult > 0 && n * mult > cand_days {
+                let mult: u32 = if w[1].starts_with("month") { 30 } else if w[1].starts_with("week") { 7 } else if w[1].starts_with("day") { 1 } else { 0 };
+                if mult > 0 && n.saturating_mul(mult) > cand_days {
                     return GateResult {
                         gate: "notice".into(),
                         verdict: GateVerdict::FLAG,
@@ -501,16 +567,29 @@ pub fn evaluate_posting(
         .cloned()
         .unwrap_or(StageWeights { technical: 0.35, experience: 0.20, behavioral: 0.15, career: 0.30 });
 
-    let score = ((weights.technical * tech_raw
-        + weights.experience * 0.70
-        + weights.behavioral * 0.60
-        + weights.career * 0.70)
-        * 100.0)
-        .clamp(0.0, 100.0);
+    // Score only evaluated dimensions (technical skill alignment + experience/role level)
+    // and renormalize weights instead of fabricating hardcoded scores for behavioral/career.
+    let exp_raw = match candidate.stage.as_str() {
+        "student" => if text.contains("intern") || text.contains("trainee") { 1.0 } else { 0.4 },
+        "fresher" => if text.contains("senior") || text.contains("staff") || text.contains("principal") { 0.25 } else { 0.8 },
+        "experienced" => if text.contains("senior") || text.contains("lead") || text.contains("engineer") { 0.85 } else { 0.6 },
+        _ => 0.75,
+    };
+
+    let (num, denom) = if candidate.skills.is_empty() {
+        (weights.experience * exp_raw, weights.experience)
+    } else {
+        (
+            weights.technical * tech_raw + weights.experience * exp_raw,
+            weights.technical + weights.experience,
+        )
+    };
+    let raw_pct = if denom > 0.0 { (num / denom) * 100.0 } else { 0.0 };
+    let score = raw_pct.clamp(0.0, 100.0).round();
 
     EvaluationResult {
-        score: score.round(),
-        verdict: ScoringModel::band_for(score),
+        score,
+        verdict: model.band_for(score),
         pass,
         gates,
         strengths: hits,
@@ -563,5 +642,22 @@ mod tests {
     fn language_gate_vetoes_non_english_fluency_without_false_positive() {
         assert_eq!(language_gate("Fluent in Hindi required for field visits").verdict, GateVerdict::FAIL);
         assert_eq!(language_gate("Strong English communication skills").verdict, GateVerdict::PASS);
+    }
+
+    #[test]
+    fn utf8_and_money_parser_edge_cases_match_audit_rules() {
+        // Multi-byte chars (₹, —, İ) must never panic when slicing eligibility or bond snippets.
+        let tricky = "İstanbul role — ₹25,000 stipend. Service bond of 2 years with ₹50,000 indemnity. Must be a citizen of Utopia.";
+        assert_eq!(eligibility_gate(tricky).verdict, GateVerdict::FAIL);
+        assert_eq!(bond_gate(tricky).verdict, GateVerdict::FLAG);
+
+        // Headcount & hours never spoof stipends; ₹25k/month parses as 25000.
+        let student = Candidate { stage: "student".into(), stipend_floor: Some(20_000.0), ..Default::default() };
+        assert_eq!(stipend_gate("Hiring 3 interns, monthly stipend ₹25k/month", &student).verdict, GateVerdict::PASS);
+        assert_eq!(stipend_gate("40 hours per month part-time schedule", &student).verdict, GateVerdict::FLAG);
+
+        // Band aligns with rounded score cleanly.
+        let model = ScoringModel::default();
+        assert_eq!(model.band_for(60.0), Band::GoodFit);
     }
 }

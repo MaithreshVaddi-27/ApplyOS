@@ -14,6 +14,7 @@ applyos-core = { path = "../core" }
 applyos-docgen = { path = "../docgen" }
 applyos-providers = { path = "../providers" }
 applyos-tui = { path = "../tui" }
+chrono.workspace = true
 clap.workspace = true
 dirs.workspace = true
 serde.workspace = true

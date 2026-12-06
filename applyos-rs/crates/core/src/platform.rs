@@ -106,21 +106,28 @@ fn find_project_marker(start: &Path) -> Option<PathBuf> {
     None
 }
 
+fn env_non_empty(key: &str) -> Option<PathBuf> {
+    env::var(key)
+        .ok()
+        .map(|v| v.trim().to_string())
+        .filter(|v| !v.is_empty())
+        .map(PathBuf::from)
+}
+
 fn global_os_dirs(home: &Path) -> (PathBuf, PathBuf, PathBuf) {
-    if let Ok(custom) = env::var("APPLYOS_HOME") {
-        let trimmed = custom.trim();
-        if !trimmed.is_empty() {
-            let root = PathBuf::from(trimmed);
-            return (root.clone(), root.clone(), root.join("cache"));
-        }
+    if let Some(root) = env_non_empty("APPLYOS_HOME") {
+        return (root.clone(), root.clone(), root.join("cache"));
     }
-    let cfg = dirs::config_dir()
+    let cfg = env_non_empty("XDG_CONFIG_HOME")
+        .or_else(dirs::config_dir)
         .unwrap_or_else(|| home.join(".config"))
         .join("ApplyOS");
-    let data = dirs::data_dir()
+    let data = env_non_empty("XDG_DATA_HOME")
+        .or_else(dirs::data_dir)
         .unwrap_or_else(|| home.join(".local").join("share"))
         .join("ApplyOS");
-    let cache = dirs::cache_dir()
+    let cache = env_non_empty("XDG_CACHE_HOME")
+        .or_else(dirs::cache_dir)
         .unwrap_or_else(|| home.join(".cache"))
         .join("ApplyOS");
     (cfg, data, cache)
@@ -134,7 +141,11 @@ pub fn resolve_paths(scope: InstallScope, cwd: &Path, home: &Path) -> ResolvedPa
     let use_global = match scope {
         InstallScope::Global => true,
         InstallScope::Project => false,
-        InstallScope::Auto => marker.is_none() && cfg_global.join("config.json").exists(),
+        InstallScope::Auto => match env::var("APPLYOS_SCOPE").ok().as_deref().map(str::trim) {
+            Some("global") => true,
+            Some("project") => false,
+            _ => marker.is_none() && cfg_global.join("config.json").exists(),
+        },
     };
 
     if use_global {
@@ -254,7 +265,47 @@ fn classify_distribution(cmd: &Path, version_banner: &str) -> LatexDistribution 
     }
 }
 
-/// Auto-detect whichever existing LaTeX installation exists on PATH (`lualatex`, `xelatex`, `pdflatex`).
+fn extra_tex_bin_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(p) = env_non_empty("APPLYOS_TEX_BIN") {
+        dirs.push(p);
+    }
+    dirs.push(PathBuf::from("/Library/TeX/texbin"));
+    if let Some(home) = dirs::home_dir() {
+        dirs.push(home.join(".TinyTeX").join("bin").join("universal-darwin"));
+        dirs.push(home.join(".TinyTeX").join("bin").join("x86_64-linux"));
+        dirs.push(home.join("Library").join("TinyTeX").join("bin").join("universal-darwin"));
+    }
+    if let Ok(entries) = std::fs::read_dir("/usr/local/texlive") {
+        for yr in entries.flatten() {
+            let bin = yr.path().join("bin");
+            if let Ok(arches) = std::fs::read_dir(&bin) {
+                for a in arches.flatten() {
+                    if a.path().is_dir() {
+                        dirs.push(a.path());
+                    }
+                }
+            }
+        }
+    }
+    dirs
+}
+
+fn find_tex_binary(bin: &str) -> Option<PathBuf> {
+    let direct = PathBuf::from(bin);
+    if Command::new(&direct).arg("--version").output().is_ok_and(|o| o.status.success()) {
+        return Some(direct);
+    }
+    for dir in extra_tex_bin_dirs() {
+        let candidate = dir.join(bin);
+        if candidate.is_file() && Command::new(&candidate).arg("--version").output().is_ok_and(|o| o.status.success()) {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+/// Auto-detect whichever existing LaTeX installation exists across PATH, MacTeX, TeX Live, TinyTeX, MiKTeX, and `APPLYOS_LATEX_CMD`.
 pub fn detect_latex_engines(preferred: Option<LatexEngineKind>) -> LatexDiscovery {
     let mut order = vec![
         LatexEngineKind::LuaLaTeX,
@@ -266,24 +317,51 @@ pub fn detect_latex_engines(preferred: Option<LatexEngineKind>) -> LatexDiscover
     }
 
     let mut available = Vec::new();
-    for kind in order {
-        let bin = kind.binary_name();
-        if let Ok(out) = Command::new(bin).arg("--version").output() {
+    if let Some(custom) = env_non_empty("APPLYOS_LATEX_CMD") {
+        if let Ok(out) = Command::new(&custom).arg("--version").output() {
             if out.status.success() {
                 let text = String::from_utf8_lossy(&out.stdout);
                 let first_line = text.lines().next().unwrap_or("").trim().to_string();
-                let path = PathBuf::from(bin);
+                let lower = custom.to_string_lossy().to_lowercase();
+                let kind = if lower.contains("xelatex") {
+                    LatexEngineKind::XeLaTeX
+                } else if lower.contains("pdflatex") {
+                    LatexEngineKind::PdfLaTeX
+                } else {
+                    LatexEngineKind::LuaLaTeX
+                };
                 available.push(LatexEngineInfo {
                     kind,
-                    distribution: classify_distribution(&path, &text),
-                    command: path,
+                    distribution: classify_distribution(&custom, &text),
+                    command: custom,
                     version: first_line,
                 });
             }
         }
     }
 
-    let moderncv_available = Command::new("kpsewhich")
+    for kind in order {
+        if available.iter().any(|e| e.kind == kind) {
+            continue;
+        }
+        if let Some(path) = find_tex_binary(kind.binary_name()) {
+            if let Ok(out) = Command::new(&path).arg("--version").output() {
+                if out.status.success() {
+                    let text = String::from_utf8_lossy(&out.stdout);
+                    let first_line = text.lines().next().unwrap_or("").trim().to_string();
+                    available.push(LatexEngineInfo {
+                        kind,
+                        distribution: classify_distribution(&path, &text),
+                        command: path,
+                        version: first_line,
+                    });
+                }
+            }
+        }
+    }
+
+    let kpse_cmd = find_tex_binary("kpsewhich").unwrap_or_else(|| PathBuf::from("kpsewhich"));
+    let moderncv_available = Command::new(kpse_cmd)
         .arg("moderncv.cls")
         .output()
         .map(|o| o.status.success())

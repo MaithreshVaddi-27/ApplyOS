@@ -1,7 +1,10 @@
 //! Native ATS & public job-board payload parsers + async fetchers
 //! (Greenhouse, Lever, Ashby, Darwinbox, Keka, RemoteOK, Remotive, Arbeitnow).
 
-use crate::{clean_opt_text, fetch_public_json_text, iso_date_prefix, strip_ats_html, ProviderRow};
+use crate::{
+    clean_opt_text, encode_path_segment, fetch_public_json_text, iso_date_prefix, strip_ats_html,
+    validate_subdomain_slug, ProviderRow,
+};
 use anyhow::{Context, Result};
 use reqwest::Client;
 use serde::Deserialize;
@@ -202,19 +205,22 @@ pub fn parse_keka(company: &str, slug: &str, json_text: &str, query: &str) -> Re
 }
 
 pub async fn fetch_greenhouse(client: &Client, company: &str, slug: &str, query: &str) -> Result<Vec<ProviderRow>> {
-    let url = format!("https://boards-api.greenhouse.io/v1/boards/{slug}/jobs?content=true");
+    let safe = encode_path_segment(slug.trim());
+    let url = format!("https://boards-api.greenhouse.io/v1/boards/{safe}/jobs?content=true");
     let text = fetch_public_json_text(client, &url).await?;
     parse_greenhouse(company, slug, &text, query)
 }
 
 pub async fn fetch_darwinbox(client: &Client, company: &str, slug: &str, query: &str) -> Result<Vec<ProviderRow>> {
-    let url = format!("https://{slug}.darwinbox.in/ms/candidateapi/careers/jobs");
+    let safe = validate_subdomain_slug(slug)?;
+    let url = format!("https://{safe}.darwinbox.in/ms/candidateapi/careers/jobs");
     let text = fetch_public_json_text(client, &url).await?;
     parse_darwinbox(company, slug, &text, query)
 }
 
 pub async fn fetch_keka(client: &Client, company: &str, slug: &str, query: &str) -> Result<Vec<ProviderRow>> {
-    let url = format!("https://{slug}.keka.com/careers/api/jobs");
+    let safe = validate_subdomain_slug(slug)?;
+    let url = format!("https://{safe}.keka.com/careers/api/jobs");
     let text = fetch_public_json_text(client, &url).await?;
     parse_keka(company, slug, &text, query)
 }

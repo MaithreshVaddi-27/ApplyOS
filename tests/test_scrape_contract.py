@@ -151,7 +151,7 @@ class UnifiedProviderRegistryTests(unittest.TestCase):
     def test_each_board_has_exactly_one_implementation(self):
         text = self.REGISTRY.read_text(encoding="utf-8")
         ids = re.findall(r"^  - id: (\S+)$", text, re.MULTILINE)
-        self.assertEqual(len(ids), 14, f"expected 14 boards, got {len(ids)}")
+        self.assertEqual(len(ids), 16, f"expected 16 boards, got {len(ids)}")
         self.assertEqual(len(set(ids)), len(ids), "a board appears twice in the registry")
         implementations = re.findall(r"^    implementation: (\S+)$", text, re.MULTILINE)
         self.assertEqual(len(implementations), len(ids))

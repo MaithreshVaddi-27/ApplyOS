@@ -89,6 +89,18 @@ providers:
     surfaces: [.agents/skills/careers-search]
     enabled: true
     markets: [india]
+  - id: darwinbox
+    kind: ats
+    implementation: applyos/packages/provider/src/darwinbox.ts
+    surfaces: [.agents/skills/careers-search]
+    enabled: true
+    markets: [india]
+  - id: keka
+    kind: ats
+    implementation: applyos/packages/provider/src/keka.ts
+    surfaces: [.agents/skills/careers-search]
+    enabled: true
+    markets: [india]
 
 # Seeded employer boards, moved here from company-scraper/registry.yaml.
 companies:

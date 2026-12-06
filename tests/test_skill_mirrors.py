@@ -30,6 +30,9 @@ MIRRORED_SKILLS = {
     "salary-negotiation-prep",
     "resume-tailor",
     "tech-resume-optimizer",
+    "echo-traps",
+    "posting-guard",
+    "latex-toolchain",
 }
 
 

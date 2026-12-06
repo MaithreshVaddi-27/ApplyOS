@@ -1,4 +1,4 @@
-# Bootstrap ApplyOS on a fresh machine: check the toolchain, install every
+﻿# Bootstrap ApplyOS on a fresh machine: check the toolchain, install every
 # dependency surface, and verify the repository is green.
 #
 # Idempotent — running it twice changes nothing the second time.
@@ -9,12 +9,14 @@
 # Usage:
 #   .\scripts\bootstrap.ps1              # check, install, verify
 #   .\scripts\bootstrap.ps1 -SkipTests   # check and install only
+#   .\scripts\bootstrap.ps1 -Global      # also link `applyos` CLI and install global skills/agents
 #
 # Exit 0 when every REQUIRED tool is present and the installs succeeded.
 
 [CmdletBinding()]
 param(
-  [switch]$SkipTests
+  [switch]$SkipTests,
+  [switch]$Global
 )
 
 $ErrorActionPreference = 'Continue'
@@ -70,20 +72,26 @@ if (Get-Command bun -ErrorAction SilentlyContinue) {
   Fail "bun - not found. Install Bun (https://bun.sh) - the engine and every portal CLI need it"
 }
 
-if (Get-Command lualatex -ErrorAction SilentlyContinue) {
-  Ok "lualatex - $((& lualatex --version 2>&1 | Select-Object -First 1))"
-} else {
-  Fail "lualatex - not found. /apply cannot compile documents. See SETUP.md#latex"
+$LatexFound = $null
+foreach ($eng in @('lualatex', 'xelatex', 'pdflatex')) {
+  if (Get-Command $eng -ErrorAction SilentlyContinue) {
+    $LatexFound = $eng
+    Ok "$eng - $((& $eng --version 2>&1 | Select-Object -First 1))"
+    break
+  }
+}
+if (-not $LatexFound) {
+  Warn "no LaTeX engine found (checked lualatex, xelatex, pdflatex) - /apply will emit .tex + Markdown"
 }
 
 if (Get-Command kpsewhich -ErrorAction SilentlyContinue) {
   if (kpsewhich moderncv.cls 2>$null) {
     Ok "moderncv.cls"
   } else {
-    Fail "moderncv.cls - not found. Install texlive-latex-extra, texlive-fonts-extra and texlive-fonts-recommended"
+    Warn "moderncv.cls not found - ApplyOS will use the standalone article LaTeX template fallback"
   }
 } else {
-  Fail "moderncv.cls - kpsewhich not found. A LaTeX distribution is required"
+  Warn "moderncv.cls not found (kpsewhich missing) - standalone fallback will be used when a TeX engine is present"
 }
 
 $Poppler = [bool](Get-Command pdftotext -ErrorAction SilentlyContinue)
@@ -116,6 +124,19 @@ if (Get-Command bun -ErrorAction SilentlyContinue) {
     Pop-Location
   }
   Ok "$($cliDirs.Count) portal CLI(s) installed"
+
+  if ($Global) {
+    Step "Installing ApplyOS CLI, skills, and agents globally"
+    Push-Location "applyos\apps\cli"
+    & bun link | Out-Null
+    if ($LASTEXITCODE -eq 0) { Ok "linked global applyos binary" }
+    else { Warn "bun link failed - run manually inside applyos\apps\cli" }
+    Pop-Location
+
+    & bun run applyos\apps\cli\src\cli.ts install-skills --global | Out-Null
+    if ($LASTEXITCODE -eq 0) { Ok "installed bundled skills and read-only agents globally" }
+    else { Warn "global skill install failed" }
+  }
 }
 
 # ------------------------------------------------------------ verification

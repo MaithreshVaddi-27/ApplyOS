@@ -6,13 +6,22 @@
 import { existsSync } from "node:fs";
 import {
   cliArg, cliFail,
-  loadTrackerFile, migrateTracker, TRACKER_SIDECAR, writeFileAtomic, writeTracker, writeTrackerFile,
+  loadTrackerFile, migrateTracker, resolvePaths, TRACKER_SIDECAR, writeFileAtomic, writeTracker, writeTrackerFile,
 } from "@applyos/core";
+
+function resolveTrackerPath(): string {
+  const scope = process.argv.includes("--global") ? "global" : process.argv.includes("--project") ? "project" : "auto";
+  if (scope === "auto" && existsSync("workspace/job_search_tracker.csv")) {
+    return "workspace/job_search_tracker.csv";
+  }
+  return resolvePaths({ scope, moduleDir: import.meta.dir }).trackerPath;
+}
 
 const TRACKER = "workspace/job_search_tracker.csv";
 
 export function runTrackerList(format: string, status?: string): void {
-  const doc = loadTrackerFile(TRACKER);
+  const trackerFile = resolveTrackerPath();
+  const doc = loadTrackerFile(trackerFile);
   const rows: Array<Record<string, string>> = doc.rows
     .filter((r) => !status || r.status === status)
     .map((r) => ({ ...r.fields, status: r.status }));
@@ -33,8 +42,9 @@ export function runTrackerList(format: string, status?: string): void {
 }
 
 export function runTrackerSet(company: string, role: string): void {
-  if (!existsSync(TRACKER)) cliFail("tracker-not-found", `${TRACKER} not found — run /apply first`);
-  const doc = loadTrackerFile(TRACKER);
+  const trackerFile = resolveTrackerPath();
+  if (!existsSync(trackerFile)) cliFail("tracker-not-found", `${trackerFile} not found — run /apply first`);
+  const doc = loadTrackerFile(trackerFile);
   const updated = writeTracker(doc, {
     company,
     role,
@@ -42,23 +52,24 @@ export function runTrackerSet(company: string, role: string): void {
     notes: cliArg("--notes"),
     date: cliArg("--date"),
   });
-  writeTrackerFile(TRACKER, updated);
+  writeTrackerFile(trackerFile, updated);
   process.stdout.write(`Updated ${company} / ${role}\n`);
 }
 
 export function runTrackerMigrate(): void {
+  const trackerFile = resolveTrackerPath();
   const to = cliArg("--to");
   if (!to || !/^\d+$/.test(to)) cliFail("missing-arg", "tracker migrate --to N [--dry-run]");
   const dryRun = !process.argv.includes("--write");
-  if (!existsSync(TRACKER)) cliFail("tracker-not-found", `${TRACKER} not found — run /apply first`);
-  const doc = loadTrackerFile(TRACKER);
+  if (!existsSync(trackerFile)) cliFail("tracker-not-found", `${trackerFile} not found — run /apply first`);
+  const doc = loadTrackerFile(trackerFile);
   const raw = doc.lines.join(doc.eol);
   const migrated = migrateTracker(doc.version, Number(to), raw);
   if (dryRun) {
     process.stdout.write(`Would migrate tracker ${doc.version} -> ${to} (dry-run; pass --write to apply)\n`);
     return;
   }
-  writeTrackerFile(TRACKER, migrated);
+  writeTrackerFile(trackerFile, migrated);
   // The sidecar names the schema the CSV is now in. A truncated one fails the
   // next read loudly, so it gets the same atomic replacement as the CSV.
   writeFileAtomic(TRACKER_SIDECAR, `${to}\n`);
@@ -66,5 +77,5 @@ export function runTrackerMigrate(): void {
 }
 
 export function isTrackerStatus(value: string): boolean {
-  return loadTrackerFile(TRACKER).rows.some((r) => r.status === value);
+  return loadTrackerFile(resolveTrackerPath()).rows.some((r) => r.status === value);
 }

@@ -16,3 +16,4 @@ export * from "./archive";
 export * from "./snapshot";
 export * from "./errors";
 export * from "./state";
+export * from "./platform";

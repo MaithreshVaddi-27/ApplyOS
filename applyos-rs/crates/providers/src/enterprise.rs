@@ -3,8 +3,9 @@
 //! `freehire`, `unstop`, `weworkremotely`, `workday`, `amazon`, `salesforce`, and `eightfold`.
 
 use crate::{
-    clean_opt_text, decode_html_entities, fetch_public_json_text, iso_date_prefix, matches_query,
-    post_public_json_text, strip_ats_html, strip_tags_then_decode, ProviderRow,
+    clean_opt_text, decode_html_entities, encode_path_segment, fetch_public_json_text,
+    find_ascii_ci, iso_date_prefix, matches_query, post_public_json_text, strip_ats_html,
+    strip_tags_then_decode, validate_subdomain_slug, ProviderRow,
 };
 use anyhow::{Context, Result};
 use chrono::{DateTime, Duration, Utc};
@@ -52,7 +53,8 @@ pub fn parse_freehire(json_text: &str, query: &str) -> Result<Vec<ProviderRow>> 
             let title = clean_opt_text(j.title.as_deref()).unwrap_or_else(|| "Untitled".into());
             let company = clean_opt_text(j.company.as_deref()).unwrap_or_else(|| "Unknown".into());
             let loc = clean_opt_text(j.location.as_deref());
-            if !matches_query(&[&title, &company, loc.as_deref().unwrap_or("")], query) {
+            let desc = clean_opt_text(j.description.as_deref().map(strip_ats_html).as_deref());
+            if !matches_query(&[&title, &company, loc.as_deref().unwrap_or(""), desc.as_deref().unwrap_or("")], query) {
                 return None;
             }
             let date = iso_date_prefix(
@@ -63,7 +65,6 @@ pub fn parse_freehire(json_text: &str, query: &str) -> Result<Vec<ProviderRow>> 
             );
             let url = clean_opt_text(j.url.as_deref())
                 .unwrap_or_else(|| format!("{FREEHIRE_DEFAULT_BASE_URL}/jobs/{id_clean}"));
-            let desc = clean_opt_text(j.description.as_deref().map(strip_ats_html).as_deref());
             Some(ProviderRow {
                 id: format!("freehire:{id_clean}"),
                 title,
@@ -89,7 +90,7 @@ pub async fn fetch_freehire(client: &Client, query: &str) -> Result<Vec<Provider
     );
     if !query.trim().is_empty() {
         url.push_str("&q=");
-        url.push_str(&url_encode_component(query.trim()));
+        url.push_str(&encode_path_segment(query.trim()));
     }
     parse_freehire(&fetch_public_json_text(client, &url).await?, query)
 }
@@ -167,7 +168,8 @@ pub fn parse_unstop(json_text: &str, query: &str) -> Result<Vec<ProviderRow>> {
             let company = clean_opt_text(item.organisation.as_ref().and_then(|o| o.name.as_deref()))
                 .unwrap_or_else(|| "Unknown".into());
             let loc = unstop_location(&item);
-            if !matches_query(&[&title, &company, loc.as_deref().unwrap_or("")], query) {
+            let desc = clean_opt_text(item.details.as_deref().map(strip_ats_html).as_deref());
+            if !matches_query(&[&title, &company, loc.as_deref().unwrap_or(""), desc.as_deref().unwrap_or("")], query) {
                 return None;
             }
             let url = match clean_opt_text(item.public_url.as_deref()) {
@@ -175,7 +177,6 @@ pub fn parse_unstop(json_text: &str, query: &str) -> Result<Vec<ProviderRow>> {
                 Some(rel) => format!("{UNSTOP_BASE_URL}/{}", rel.trim_start_matches('/')),
                 None => format!("{UNSTOP_BASE_URL}/jobs/{id}"),
             };
-            let desc = clean_opt_text(item.details.as_deref().map(strip_ats_html).as_deref());
             Some(ProviderRow {
                 id: format!("unstop:{id}"),
                 title,
@@ -194,7 +195,7 @@ pub async fn fetch_unstop(client: &Client, query: &str) -> Result<Vec<ProviderRo
     let mut url = format!("{UNSTOP_BASE_URL}/api/public/opportunity/search-result?opportunity=jobs&page=1");
     if !query.trim().is_empty() {
         url.push_str("&searchTerm=");
-        url.push_str(&url_encode_component(query.trim()));
+        url.push_str(&encode_path_segment(query.trim()));
     }
     parse_unstop(&fetch_public_json_text(client, &url).await?, query)
 }
@@ -205,11 +206,10 @@ pub async fn fetch_unstop(client: &Client, query: &str) -> Result<Vec<ProviderRo
 fn extract_xml_tag(block: &str, tag: &str) -> Option<String> {
     let open = format!("<{tag}");
     let close = format!("</{tag}>");
-    let lower = block.to_lowercase();
-    let start_open = lower.find(&open.to_lowercase())?;
+    let start_open = find_ascii_ci(block, &open)?;
     let after_open = block[start_open..].find('>')? + start_open + 1;
-    let end = lower[after_open..].find(&close.to_lowercase())? + after_open;
-    let mut inner = block[after_open..end].trim();
+    let end_rel = find_ascii_ci(&block[after_open..], &close)?;
+    let mut inner = block[after_open..after_open + end_rel].trim();
     if let Some(stripped) = inner.strip_prefix("<![CDATA[") {
         inner = stripped.strip_suffix("]]>").unwrap_or(stripped).trim();
     }
@@ -324,14 +324,15 @@ struct RawWorkdayPosting {
 
 pub fn parse_workday_slug(slug: &str) -> Result<(String, String, String)> {
     let mut parts = slug.split('/');
-    let tenant = parts.next().unwrap_or("").trim();
+    let tenant = validate_subdomain_slug(parts.next().unwrap_or(""))?.to_string();
     let site = parts.next().unwrap_or("").trim();
     let inst = parts.next().map(str::trim).filter(|s| !s.is_empty()).unwrap_or("1");
-    if tenant.is_empty() || site.is_empty() {
+    if site.is_empty() || !site.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_')) {
         anyhow::bail!("invalid workday slug '{slug}' (want 'tenant/site[/n]')");
     }
     let instance = if inst.starts_with("wd") { inst.to_string() } else { format!("wd{inst}") };
-    Ok((tenant.to_string(), site.to_string(), instance))
+    validate_subdomain_slug(&instance)?;
+    Ok((tenant, site.to_string(), instance))
 }
 
 fn workday_date(posted_on: Option<&str>, now: DateTime<Utc>) -> Option<String> {
@@ -341,13 +342,15 @@ fn workday_date(posted_on: Option<&str>, now: DateTime<Utc>) -> Option<String> {
     }
     let days: i64 = raw
         .split_whitespace()
-        .find_map(|tok| tok.parse::<i64>().ok())?;
+        .find_map(|tok| tok.trim_end_matches('+').parse::<i64>().ok())?;
     Some((now - Duration::days(days)).format("%Y-%m-%d").to_string())
 }
 
 pub fn parse_workday(
     company: &str,
     tenant: &str,
+    instance: &str,
+    site: &str,
     json_text: &str,
     query: &str,
     now: DateTime<Utc>,
@@ -363,8 +366,8 @@ pub fn parse_workday(
             if !matches_query(&[&title, company, loc.as_deref().unwrap_or("")], query) {
                 return None;
             }
-            let rel = if r.starts_with('/') { r.as_str() } else { &r };
-            let url = format!("https://{tenant}.myworkdayjobs.com/en-US/{}", rel.trim_start_matches('/'));
+            let rel = r.trim_start_matches('/');
+            let url = format!("https://{tenant}.{instance}.myworkdayjobs.com/en-US/{site}/{rel}");
             Some(ProviderRow {
                 id: format!("workday:{tenant}:{r}"),
                 title,
@@ -390,7 +393,7 @@ pub async fn fetch_workday(client: &Client, company: &str, slug: &str, query: &s
     })
     .to_string();
     let txt = post_public_json_text(client, &url, &body, None).await?;
-    parse_workday(company, &tenant, &txt, query, Utc::now())
+    parse_workday(company, &tenant, &instance, &site, &txt, query, Utc::now())
 }
 
 // ---------------------------------------------------------------------------
@@ -424,12 +427,12 @@ pub fn parse_amazon(json_text: &str, query: &str) -> Result<Vec<ProviderRow>> {
             let id = clean_opt_text(j.id.map(|v| v.to_string().trim_matches('"').to_string()).as_deref())?;
             let title = clean_opt_text(j.title.as_deref()).unwrap_or_else(|| "Untitled".into());
             let loc = clean_opt_text(j.location.as_deref().or(j.normalized_location.as_deref()));
-            if !matches_query(&[&title, "Amazon", loc.as_deref().unwrap_or("")], query) {
+            let combined = format!("{}\n\n{}", j.description.unwrap_or_default(), j.qualifications.unwrap_or_default());
+            let desc = clean_opt_text(Some(&strip_ats_html(&combined)));
+            if !matches_query(&[&title, "Amazon", loc.as_deref().unwrap_or(""), desc.as_deref().unwrap_or("")], query) {
                 return None;
             }
             let path = clean_opt_text(j.job_path.as_deref()).unwrap_or_else(|| format!("/en/jobs/{id}"));
-            let combined = format!("{}\n\n{}", j.description.unwrap_or_default(), j.qualifications.unwrap_or_default());
-            let desc = clean_opt_text(Some(&strip_ats_html(&combined)));
             let date = j
                 .posting_date
                 .as_deref()
@@ -452,7 +455,7 @@ pub fn parse_amazon(json_text: &str, query: &str) -> Result<Vec<ProviderRow>> {
 pub async fn fetch_amazon(client: &Client, query: &str) -> Result<Vec<ProviderRow>> {
     let url = format!(
         "https://www.amazon.jobs/en/search.json?base_query={}&country=IND&offset=0&result_limit={AMAZON_RESULT_LIMIT}&sort=recent",
-        url_encode_component(query.trim())
+        encode_path_segment(query.trim())
     );
     parse_amazon(&fetch_public_json_text(client, &url).await?, query)
 }
@@ -564,12 +567,12 @@ pub fn parse_eightfold(company: &str, slug: &str, json_text: &str, query: &str) 
             let id = clean_opt_text(p.id.map(|v| v.to_string().trim_matches('"').to_string()).as_deref())?;
             let title = clean_opt_text(p.name.as_deref()).unwrap_or_else(|| "Untitled".into());
             let loc = clean_opt_text(p.location.as_deref().or(p.sc_city.as_deref()));
-            if !matches_query(&[&title, company, loc.as_deref().unwrap_or("")], query) {
+            let desc = clean_opt_text(p.description.as_deref().map(strip_tags_then_decode).as_deref());
+            if !matches_query(&[&title, company, loc.as_deref().unwrap_or(""), desc.as_deref().unwrap_or("")], query) {
                 return None;
             }
             let url = clean_opt_text(p.canonical_position_url.as_deref())
                 .unwrap_or_else(|| format!("https://{slug}.eightfold.ai/careers/{id}"));
-            let desc = clean_opt_text(p.description.as_deref().map(strip_tags_then_decode).as_deref());
             Some(ProviderRow {
                 id: format!("eightfold:{slug}:{id}"),
                 title,
@@ -585,10 +588,11 @@ pub fn parse_eightfold(company: &str, slug: &str, json_text: &str, query: &str) 
 }
 
 pub async fn fetch_eightfold(client: &Client, company: &str, slug: &str, query: &str) -> Result<Vec<ProviderRow>> {
-    let mut url = format!("https://{slug}.eightfold.ai/api/apply/v2/jobs?domain={slug}.ai&start=0&num=100");
+    let safe_slug = validate_subdomain_slug(slug)?;
+    let mut url = format!("https://{safe_slug}.eightfold.ai/api/apply/v2/jobs?domain={safe_slug}.ai&start=0&num=100");
     if !query.trim().is_empty() {
         url.push_str("&query=");
-        url.push_str(&url_encode_component(query.trim()));
+        url.push_str(&encode_path_segment(query.trim()));
     }
     parse_eightfold(company, slug, &fetch_public_json_text(client, &url).await?, query)
 }
@@ -609,20 +613,6 @@ fn parse_rfc2822_iso(raw: &str) -> Option<String> {
     chrono::NaiveDate::parse_from_str(&dmy, "%d %b %Y")
         .ok()
         .map(|d| d.format("%Y-%m-%d").to_string())
-}
-
-fn url_encode_component(raw: &str) -> String {
-    let mut out = String::with_capacity(raw.len());
-    for b in raw.bytes() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
-            out.push(b as char);
-        } else if b == b' ' {
-            out.push('+');
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
 }
 
 #[cfg(test)]
@@ -653,12 +643,13 @@ mod tests {
         assert_eq!(wwrr[0].location.as_deref(), Some("North America (USA)"));
         assert_eq!(wwrr[0].date.as_deref(), Some("2026-12-01"));
 
-        // 4. Workday (tenant/site/102 + Posted N Days Ago)
+        // 4. Workday (tenant/site/102 + Posted 30+ Days Ago)
         assert_eq!(parse_workday_slug("jiostar/JioStar/102").unwrap(), ("jiostar".into(), "JioStar".into(), "wd102".into()));
         let now = Utc.with_ymd_and_hms(2026, 12, 6, 0, 0, 0).unwrap();
-        let wd = r#"{"jobPostings":[{"title":"Backend Dev","externalPath":"/job/Mumbai/Backend_1","locationsText":"Mumbai, IN","postedOn":"Posted 4 Days Ago"}]}"#;
-        let wdr = parse_workday("JioStar", "jiostar", wd, "backend", now).unwrap();
-        assert_eq!(wdr[0].date.as_deref(), Some("2026-12-02"));
+        let wd = r#"{"jobPostings":[{"title":"Backend Dev","externalPath":"/job/Mumbai/Backend_1","locationsText":"Mumbai, IN","postedOn":"Posted 30+ Days Ago"}]}"#;
+        let wdr = parse_workday("JioStar", "jiostar", "wd102", "JioStar", wd, "backend", now).unwrap();
+        assert_eq!(wdr[0].date.as_deref(), Some("2026-11-06"));
+        assert!(wdr[0].url.contains("jiostar.wd102.myworkdayjobs.com"));
 
         // 5. Amazon
         let amz = r#"{"jobs":[{"id":"2901","title":"SDE I","location":"Bengaluru, IND","posting_date":"2026-12-03","job_path":"/en/jobs/2901","description":"Distributed systems","qualifications":"Rust or Java"}]}"#;

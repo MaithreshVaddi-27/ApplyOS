@@ -1,5 +1,5 @@
 use anyhow::Result;
-use applyos_core::{resolve_runtime_targets, SupportedRuntime, TrackerEntry};
+use applyos_core::{atomic_write, resolve_runtime_targets, SupportedRuntime, TrackerEntry};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -75,6 +75,20 @@ pub fn discover_bundled_skills(repo_root: &Path) -> Vec<(String, PathBuf)> {
     out
 }
 
+fn is_safe_manifest_entry(entry: &str) -> bool {
+    let trimmed = entry.trim();
+    if trimmed.is_empty()
+        || trimmed == "."
+        || trimmed == ".."
+        || trimmed.starts_with('.')
+        || trimmed.contains(['/', '\\'])
+    {
+        return false;
+    }
+    let mut comps = Path::new(trimmed).components();
+    matches!(comps.next(), Some(std::path::Component::Normal(_))) && comps.next().is_none()
+}
+
 fn read_manifest(dir: &Path) -> SkillManifest {
     let p = dir.join(MANIFEST_NAME);
     std::fs::read_to_string(p)
@@ -139,7 +153,8 @@ pub fn install_skills_for_scope(global: bool, cwd: &Path, home: &Path, dry_run: 
                 skills: final_owned.into_iter().collect(),
                 agents: Vec::new(),
             };
-            std::fs::write(target.skills_dir.join(MANIFEST_NAME), serde_json::to_string_pretty(&manifest)?)?;
+            let json = serde_json::to_string_pretty(&manifest)?;
+            atomic_write(&target.skills_dir.join(MANIFEST_NAME), json.as_bytes())?;
         }
 
         // Also sync read-only agent files where supported (Claude, OpenCode, Codex).
@@ -181,7 +196,8 @@ pub fn install_skills_for_scope(global: bool, cwd: &Path, home: &Path, dry_run: 
                         skills: Vec::new(),
                         agents: final_a.into_iter().collect(),
                     };
-                    std::fs::write(agents_dir.join(MANIFEST_NAME), serde_json::to_string_pretty(&m)?)?;
+                    let json = serde_json::to_string_pretty(&m)?;
+                    atomic_write(&agents_dir.join(MANIFEST_NAME), json.as_bytes())?;
                 }
             }
         }
@@ -205,12 +221,18 @@ pub fn uninstall_skills_for_scope(global: bool, cwd: &Path, home: &Path) -> usiz
             }
             let m = read_manifest(&dir);
             for s in m.skills {
+                if !is_safe_manifest_entry(&s) {
+                    continue;
+                }
                 let p = dir.join(s);
                 if p.exists() && std::fs::remove_dir_all(&p).is_ok() {
                     removed += 1;
                 }
             }
             for a in m.agents {
+                if !is_safe_manifest_entry(&a) {
+                    continue;
+                }
                 let p = dir.join(a);
                 if p.exists() && std::fs::remove_file(&p).is_ok() {
                     removed += 1;
@@ -280,10 +302,14 @@ mod tests {
                 status: "applied".into(),
                 notes: "ok".into(),
                 url: "".into(),
+                ..Default::default()
             }],
             3,
         );
         assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
         assert!(!html.contains("<script>alert(1)"));
+        assert!(is_safe_manifest_entry("job-scraper"));
+        assert!(!is_safe_manifest_entry("../outside"));
+        assert!(!is_safe_manifest_entry("/etc/passwd"));
     }
 }

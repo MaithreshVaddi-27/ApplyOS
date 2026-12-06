@@ -2,9 +2,9 @@ mod skills;
 
 use anyhow::Result;
 use applyos_core::{
-    compute_dedupe_key, detect_board_host, detect_latex_engines, evaluate_posting, resolve_paths,
-    resolve_runtime_targets, ApplyosStore, Candidate, EvaluationResult, InstallScope,
-    LatexEngineKind, ScoringModel, StoredPosting, TrackerEntry,
+    atomic_write, compute_dedupe_key, contains_word_ascii, detect_board_host, detect_latex_engines,
+    evaluate_posting, resolve_paths, resolve_runtime_targets, ApplyosStore, Candidate,
+    EvaluationResult, InstallScope, LatexEngineKind, ScoringModel, StoredPosting, TrackerEntry,
 };
 use applyos_docgen::{
     build_application_pack, build_interview_prep, compile_with_existing_latex, verify_pdf_ats,
@@ -76,8 +76,8 @@ enum TrackerSubcommand {
         status: String,
         #[arg(long, default_value = "")]
         notes: String,
-        #[arg(long, default_value = "2026-12-06")]
-        date: String,
+        #[arg(long)]
+        date: Option<String>,
         #[arg(long, default_value = "")]
         url: String,
     },
@@ -120,14 +120,24 @@ enum Commands {
     Rank {
         #[arg(long, default_value = "*")]
         query: String,
-        #[arg(long, default_value = "fresher")]
-        stage: String,
+        #[arg(long)]
+        profile: Option<PathBuf>,
+        #[arg(long)]
+        stage: Option<String>,
         #[arg(long, value_delimiter = ',')]
         skills: Vec<String>,
         #[arg(long, value_delimiter = ',')]
         locations: Vec<String>,
         #[arg(long)]
         grad_year: Option<u32>,
+        #[arg(long)]
+        stipend_floor: Option<f64>,
+        #[arg(long)]
+        ctc_floor: Option<f64>,
+        #[arg(long)]
+        notice_period: Option<u32>,
+        #[arg(long)]
+        timezone: Option<String>,
         #[arg(long, default_value_t = 20)]
         limit: usize,
     },
@@ -157,6 +167,17 @@ enum Commands {
         /// Fetch full live posting details over HTTPS when cached/pasted description is empty.
         #[arg(long)]
         fetch: bool,
+        #[arg(long)]
+        stipend_floor: Option<f64>,
+        #[arg(long)]
+        ctc_floor: Option<f64>,
+        #[arg(long)]
+        notice_period: Option<u32>,
+        #[arg(long)]
+        timezone: Option<String>,
+        /// Build CV pack even when a hard-stop gate fails.
+        #[arg(long)]
+        force: bool,
     },
     /// Fetch and display full details for one official posting URL (caching into SQLite).
     Detail {
@@ -252,6 +273,14 @@ const TRACKED_SKILL_TOKENS: &[&str] = &[
     "next.js", "node.js", "graphql", "linux", "terraform", "pytorch", "microservices",
 ];
 
+fn text_has_skill_token(haystack_lower: &str, token: &str) -> bool {
+    if token.contains('+') || token.contains('#') || token.contains('.') {
+        haystack_lower.contains(token)
+    } else {
+        contains_word_ascii(haystack_lower, token)
+    }
+}
+
 fn compute_skill_gaps(
     postings: &[StoredPosting],
     profile_skills: &[String],
@@ -262,10 +291,10 @@ fn compute_skill_gaps(
     for p in postings {
         let hay = format!("{} {}", p.title, p.description).to_lowercase();
         for &tok in TRACKED_SKILL_TOKENS {
-            if owned.iter().any(|s| s == tok || s.contains(tok)) {
+            if owned.iter().any(|s| s == tok) {
                 continue;
             }
-            if hay.contains(tok) {
+            if text_has_skill_token(&hay, tok) {
                 let entry = freq.entry(tok).or_default();
                 let label = format!("{} @ {}", p.title, p.company);
                 if entry.len() < 3 && !entry.contains(&label) {
@@ -390,13 +419,24 @@ fn contract_json() -> serde_json::Value {
     })
 }
 
-fn safe_slug(company: &str, role: &str) -> String {
+fn today_iso() -> String {
+    chrono::Utc::now().format("%Y-%m-%d").to_string()
+}
+
+fn safe_slug(company: &str, role: &str, ref_url: &str) -> String {
     let raw: String = format!("{company}-{role}")
         .to_lowercase()
         .chars()
         .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
         .collect();
-    raw.trim_matches('-').chars().take(64).collect()
+    let prefix: String = raw.trim_matches('-').chars().take(52).collect();
+    let base = if prefix.is_empty() { "posting".to_string() } else { prefix };
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in ref_url.as_bytes() {
+        hash ^= u64::from(*b);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{base}-{:06x}", hash & 0x00ff_ffff)
 }
 
 #[tokio::main]
@@ -436,11 +476,12 @@ async fn main() -> Result<()> {
                 ..Default::default()
             };
             let dest = paths.profile_dir.join("profile.json");
-            std::fs::write(&dest, serde_json::to_string_pretty(&profile)?)?;
+            let json = serde_json::to_string_pretty(&profile)?;
+            atomic_write(&dest, json.as_bytes())?;
             println!("Saved profile: {}", dest.display());
         }
         Commands::Scrape { boards, slug, query, plugin_cli } => {
-            let store = ApplyosStore::open(&paths.db_path)?;
+            let mut store = ApplyosStore::open(&paths.db_path)?;
             let (rows, warnings) = if let Some(cli_path) = plugin_cli {
                 let board_label = boards.first().cloned().unwrap_or_else(|| "plugin".into());
                 (run_external_portal_plugin(&cli_path, &board_label, &query, 25).await?, Vec::new())
@@ -458,22 +499,26 @@ async fn main() -> Result<()> {
                 }
             };
 
-            for r in &rows {
-                let key = compute_dedupe_key(&r.company, &r.title, r.location.as_deref(), &r.url);
-                store.upsert_posting(&StoredPosting {
-                    id: r.id.clone(),
-                    dedupe_key: key,
-                    title: r.title.clone(),
-                    company: r.company.clone(),
-                    location: r.location.clone(),
-                    posted_date: r.date.clone(),
-                    url: r.url.clone(),
-                    portal: r.portal.clone(),
-                    description: r.description.clone().unwrap_or_default(),
-                    rank_score: None,
-                    verdict: None,
-                })?;
-            }
+            let batch_rows: Vec<StoredPosting> = rows
+                .iter()
+                .map(|r| {
+                    let key = compute_dedupe_key(&r.company, &r.title, r.location.as_deref(), &r.url);
+                    StoredPosting {
+                        id: r.id.clone(),
+                        dedupe_key: key,
+                        title: r.title.clone(),
+                        company: r.company.clone(),
+                        location: r.location.clone(),
+                        posted_date: r.date.clone(),
+                        url: r.url.clone(),
+                        portal: r.portal.clone(),
+                        description: r.description.clone().unwrap_or_default(),
+                        rank_score: None,
+                        verdict: None,
+                    }
+                })
+                .collect();
+            store.upsert_postings_batch(&batch_rows)?;
             if cli.format == "json" {
                 println!("{}", serde_json::to_string_pretty(&serde_json::json!({ "rows": rows, "warnings": warnings }))?);
             } else {
@@ -483,23 +528,47 @@ async fn main() -> Result<()> {
                 }
             }
         }
-        Commands::Rank { query, stage, skills: skill_list, locations, grad_year, limit } => {
-            let store = ApplyosStore::open(&paths.db_path)?;
+        Commands::Rank {
+            query,
+            profile,
+            stage,
+            skills: skill_list,
+            locations,
+            grad_year,
+            stipend_floor,
+            ctc_floor,
+            notice_period,
+            timezone,
+            limit,
+        } => {
+            let mut store = ApplyosStore::open(&paths.db_path)?;
             let model = find_scoring_model(&cwd);
-            let cand = Candidate { stage, skills: skill_list, locations, grad_year, ..Default::default() };
+            let prof = load_profile_or_default(profile, &paths.profile_dir).unwrap_or_default();
+            let cand = Candidate {
+                stage: stage.or(prof.stage).unwrap_or_else(|| "fresher".into()),
+                skills: if skill_list.is_empty() { prof.skills } else { skill_list },
+                locations: if locations.is_empty() { prof.location.into_iter().collect() } else { locations },
+                grad_year: grad_year.or(prof.grad_year).or(prof.graduation_year),
+                stipend_floor: stipend_floor.or(prof.stipend_floor),
+                ctc_floor: ctc_floor.or(prof.ctc_floor),
+                notice_period_days: notice_period.or(prof.notice_period_days),
+                timezone: timezone.or(prof.timezone),
+            };
             let rows = if query.trim() == "*" || query.trim().is_empty() {
                 store.list_postings(limit).unwrap_or_default()
             } else {
                 store.search_fts(query.trim(), limit).unwrap_or_default()
             };
-            let mut scored = Vec::new();
+            let mut scored = Vec::with_capacity(rows.len());
+            let mut updated_rows = Vec::with_capacity(rows.len());
             for mut p in rows {
                 let eval = evaluate_posting(&p.title, &p.description, p.location.as_deref(), &cand, &model);
                 p.rank_score = Some(eval.score);
                 p.verdict = Some(eval.verdict.as_str().to_string());
-                let _ = store.upsert_posting(&p);
+                updated_rows.push(p.clone());
                 scored.push((p, eval));
             }
+            store.upsert_postings_batch(&updated_rows)?;
             if cli.format == "json" {
                 println!("{}", serde_json::to_string_pretty(&scored)?);
             } else {
@@ -508,7 +577,25 @@ async fn main() -> Result<()> {
                 }
             }
         }
-        Commands::Apply { ref_url, batch, title, company, description, location, profile, template, compile, latex_engine, out_dir, fetch } => {
+        Commands::Apply {
+            ref_url,
+            batch,
+            title,
+            company,
+            description,
+            location,
+            profile,
+            template,
+            compile,
+            latex_engine,
+            out_dir,
+            fetch,
+            stipend_floor,
+            ctc_floor,
+            notice_period,
+            timezone,
+            force,
+        } => {
             let prof = load_profile_or_default(profile, &paths.profile_dir)?;
             let custom_tpl = template.as_ref().and_then(|p| std::fs::read_to_string(p).ok());
             let discovery = detect_latex_engines(latex_engine.map(Into::into));
@@ -591,18 +678,43 @@ async fn main() -> Result<()> {
                     skills: prof.skills.clone(),
                     locations: prof.location.clone().into_iter().collect(),
                     grad_year: prof.grad_year.or(prof.graduation_year),
-                    ..Default::default()
+                    stipend_floor: stipend_floor.or(prof.stipend_floor),
+                    ctc_floor: ctc_floor.or(prof.ctc_floor),
+                    notice_period_days: notice_period.or(prof.notice_period_days),
+                    timezone: timezone.clone().or_else(|| prof.timezone.clone()),
                 };
                 let eval = evaluate_posting(&role_title, &item.description, item_loc.as_deref(), &cand, &model);
+                if !eval.pass && !force {
+                    let veto_notes: Vec<String> = eval
+                        .gates
+                        .iter()
+                        .filter(|g| g.verdict == applyos_core::GateVerdict::FAIL)
+                        .map(|g| format!("{}: {}", g.gate, g.note))
+                        .collect();
+                    if cli.format == "json" {
+                        json_packs.push(serde_json::json!({
+                            "ref": item.ref_url,
+                            "company": comp,
+                            "title": role_title,
+                            "vetoed": true,
+                            "reasons": veto_notes,
+                            "evaluation": eval,
+                        }));
+                    } else {
+                        println!("Vetoed (skipped, pass --force to override): {role_title} @ {comp} -> {}", veto_notes.join("; "));
+                    }
+                    continue;
+                }
                 let pack = build_application_pack(&prof, &comp, &role_title, &item.description, custom_tpl.as_deref(), discovery.moderncv_available);
-                let slug = safe_slug(&comp, &role_title);
+                let slug = safe_slug(&comp, &role_title, &item.ref_url);
                 let md_path = target_dir.join(format!("{slug}-resume.md"));
                 let tex_path = target_dir.join(format!("{slug}-cv.tex"));
                 let pitch_path = target_dir.join(format!("{slug}-pitch.txt"));
                 let manifest_path = target_dir.join(format!("{slug}-manifest.json"));
-                std::fs::write(&md_path, &pack.resume_markdown)?;
-                std::fs::write(&tex_path, &pack.tex)?;
-                std::fs::write(&pitch_path, format!("Pitch:\n{}\n\nFollow-up:\n{}\n", pack.pitch, pack.follow_up))?;
+                atomic_write(&md_path, pack.resume_markdown.as_bytes())?;
+                atomic_write(&tex_path, pack.tex.as_bytes())?;
+                let pitch_body = format!("Pitch:\n{}\n\nFollow-up:\n{}\n", pack.pitch, pack.follow_up);
+                atomic_write(&pitch_path, pitch_body.as_bytes())?;
 
                 let compiled = if compile {
                     compile_with_existing_latex(&tex_path, &target_dir, latex_engine.map(Into::into))?
@@ -627,15 +739,22 @@ async fn main() -> Result<()> {
                     compiled.as_ref(),
                     ats_status.as_ref(),
                 );
-                std::fs::write(&manifest_path, serde_json::to_string_pretty(&manifest_json)?)?;
+                let manifest_str = serde_json::to_string_pretty(&manifest_json)?;
+                atomic_write(&manifest_path, manifest_str.as_bytes())?;
 
                 store.upsert_tracker(&TrackerEntry {
-                    date: "2026-12-06".into(),
+                    date: today_iso(),
                     company: comp.clone(),
                     role: role_title.clone(),
                     status: "drafted".into(),
+                    fit_rating: format!("{:.0}", eval.score),
+                    cv_file: compiled
+                        .as_ref()
+                        .map(|(_, p)| p.display().to_string())
+                        .unwrap_or_else(|| tex_path.display().to_string()),
                     notes: format!("gaps: {}", pack.gaps.join(", ")),
                     url: item.ref_url.clone(),
+                    ..Default::default()
                 })?;
 
                 if cli.format == "json" {
@@ -726,13 +845,10 @@ async fn main() -> Result<()> {
                 }
             }
             let prep = build_interview_prep(&prof, &company, &role, &desc);
-            let slug = safe_slug(&company, &role);
+            let slug = safe_slug(&company, &role, url.as_deref().unwrap_or(&role));
             std::fs::create_dir_all(&paths.output_dir)?;
             let dest = out.unwrap_or_else(|| paths.output_dir.join(format!("{slug}-interview-prep.md")));
-            if let Some(parent) = dest.parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            std::fs::write(&dest, &prep.markdown)?;
+            atomic_write(&dest, prep.markdown.as_bytes())?;
             if cli.format == "json" {
                 println!("{}", serde_json::to_string_pretty(&serde_json::json!({
                     "prepPath": dest,
@@ -760,7 +876,16 @@ async fn main() -> Result<()> {
                     }
                 }
                 TrackerSubcommand::Set { company, role, status, notes, date, url } => {
-                    store.upsert_tracker(&TrackerEntry { date, company: company.clone(), role: role.clone(), status: status.clone(), notes, url })?;
+                    let chosen_date = date.unwrap_or_else(today_iso);
+                    store.upsert_tracker(&TrackerEntry {
+                        date: chosen_date,
+                        company: company.clone(),
+                        role: role.clone(),
+                        status: status.clone(),
+                        notes,
+                        url,
+                        ..Default::default()
+                    })?;
                     println!("Updated tracker: {company} / {role} -> {status}");
                 }
                 TrackerSubcommand::List { status } => {
@@ -836,10 +961,7 @@ async fn main() -> Result<()> {
                 stored_count,
             );
             let dest = out.unwrap_or_else(|| paths.output_dir.join("report.html"));
-            if let Some(p) = dest.parent() {
-                std::fs::create_dir_all(p)?;
-            }
-            std::fs::write(&dest, html)?;
+            atomic_write(&dest, html.as_bytes())?;
             println!("Wrote report: {}", dest.display());
         }
         Commands::Contract => {
@@ -856,6 +978,7 @@ async fn main() -> Result<()> {
                 "latex": latex.selected.map(|l| format!("{:?}", l.kind)),
                 "moderncvAvailable": latex.moderncv_available,
                 "pdftotextAvailable": latex.pdftotext_available,
+                "today": today_iso(),
                 "runtimeTargets": runtimes.iter().map(|t| t.skills_dir.clone()).collect::<Vec<_>>(),
             });
             println!("{}", serde_json::to_string_pretty(&summary)?);
@@ -944,14 +1067,19 @@ mod tests {
                 posted_date: None,
                 url: "https://beta.example/2".into(),
                 portal: "lever".into(),
-                description: "Kubernetes and PostgreSQL cluster tuning".into(),
+                description: "Kubernetes, Mongo, and Good JavaScript tuning (no Go here)".into(),
                 rank_score: None,
                 verdict: None,
             },
         ];
-        let gaps = compute_skill_gaps(&postings, &["Rust".into()], 5);
+        // "java" should not match "JavaScript", and "go" should match standalone word "Go" only cleanly.
+        let gaps = compute_skill_gaps(&postings, &["Rust".into(), "Go".into()], 10);
         assert_eq!(gaps[0].skill, "kubernetes");
         assert_eq!(gaps[0].demand_count, 2);
-        assert!(!gaps.iter().any(|g| g.skill == "rust"));
+        assert!(!gaps.iter().any(|g| g.skill == "rust" || g.skill == "java" || g.skill == "go"));
+        assert_ne!(
+            safe_slug("Acme", "SDE", "https://acme.example/1"),
+            safe_slug("Acme", "SDE", "https://acme.example/2")
+        );
     }
 }

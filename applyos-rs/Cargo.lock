@@ -95,6 +95,7 @@ dependencies = [
  "applyos-docgen",
  "applyos-providers",
  "applyos-tui",
+ "chrono",
  "clap",
  "dirs",
  "serde",

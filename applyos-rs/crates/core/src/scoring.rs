@@ -20,10 +20,15 @@ pub struct GateResult {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Band {
+    #[serde(rename = "Strong Fit")]
     StrongFit,
+    #[serde(rename = "Good Fit")]
     GoodFit,
+    #[serde(rename = "Moderate Fit")]
     ModerateFit,
+    #[serde(rename = "Weak Fit")]
     WeakFit,
+    #[serde(rename = "Poor Fit")]
     PoorFit,
 }
 
@@ -209,8 +214,16 @@ pub fn location_gate(location: Option<&str>, candidate: &Candidate) -> GateResul
         return GateResult { gate: "location".into(), verdict: GateVerdict::FAIL, note: "location unstated (source gave none)".into() };
     };
     let loc = normalize_location(loc_raw);
-    if candidate.locations.iter().any(|l| loc.contains(&normalize_location(l))) {
-        return pass("location");
+    let loc_city = loc.split(',').next().unwrap_or("").trim();
+    for cand_loc in &candidate.locations {
+        let norm_cand = normalize_location(cand_loc);
+        let cand_city = norm_cand.split(',').next().unwrap_or("").trim();
+        if loc.contains(&norm_cand)
+            || (!cand_city.is_empty() && loc.contains(cand_city))
+            || (!loc_city.is_empty() && norm_cand.contains(loc_city))
+        {
+            return pass("location");
+        }
     }
     if candidate.locations.iter().any(|l| l.eq_ignore_ascii_case("remote")) && loc.contains("remote") {
         return pass("location");
@@ -358,15 +371,29 @@ fn parse_first_amount_near(text_lower: &str, unit_markers: &[&str]) -> Option<f6
                 continue;
             }
 
-            let has_cur = tok_trim.contains('₹') || tok_trim.starts_with("rs") || tok_trim.starts_with("inr")
-                || offset.checked_sub(4).and_then(|s| sentence.get(s..offset)).is_some_and(|prev| prev.contains("₹") || prev.contains("rs") || prev.contains("inr"));
+            let has_cur = tok_trim.contains(['₹', '$', '€', '£'])
+                || tok_trim.starts_with("rs")
+                || tok_trim.starts_with("inr")
+                || tok_trim.starts_with("usd")
+                || tok_trim.starts_with("eur")
+                || tok_trim.starts_with("gbp")
+                || offset.checked_sub(4).and_then(|s| sentence.get(s..offset)).is_some_and(|prev| {
+                    prev.contains(['₹', '$', '€', '£'])
+                        || prev.contains("rs")
+                        || prev.contains("inr")
+                        || prev.contains("usd")
+                        || prev.contains("eur")
+                        || prev.contains("gbp")
+                });
 
             let mut norm = tok_trim
-                .trim_start_matches('₹')
+                .trim_start_matches(['₹', '$', '€', '£'])
                 .trim_start_matches("rs.")
                 .trim_start_matches("rs")
                 .trim_start_matches("inr")
-                .trim_start_matches('$')
+                .trim_start_matches("usd")
+                .trim_start_matches("eur")
+                .trim_start_matches("gbp")
                 .replace(',', "");
             let mut mult = 1.0_f64;
             if let Some(stripped) = norm.strip_suffix("lpa") {
@@ -420,16 +447,32 @@ pub fn compensation_gate(description: &str, candidate: &Candidate) -> GateResult
         return not_evaluated("compensation");
     }
     let lower = description.to_lowercase();
-    let lpa = if let Some(l) = parse_first_amount_near(&lower, &["lpa", "lakh", "lakhs"]) {
-        Some(l)
-    } else {
-        parse_first_amount_near(&lower, &["per annum", "annually", "/yr"]).map(|r| r / 100_000.0)
-    };
-    match lpa {
-        None => GateResult { gate: "compensation".into(), verdict: GateVerdict::FLAG, note: "no CTC stated".into() },
-        Some(v) if v < floor => GateResult { gate: "compensation".into(), verdict: GateVerdict::FLAG, note: format!("CTC ~{v:.1} LPA < floor {floor} LPA") },
-        Some(_) => pass("compensation"),
+    if let Some(lpa) = parse_first_amount_near(&lower, &["lpa", "lakh", "lakhs"]) {
+        if lpa < floor {
+            return GateResult {
+                gate: "compensation".into(),
+                verdict: GateVerdict::FLAG,
+                note: format!("CTC ~{lpa:.1} LPA < floor {floor} LPA"),
+            };
+        }
+        return pass("compensation");
     }
+    if let Some(ann) = parse_first_amount_near(
+        &lower,
+        &["per annum", "per year", "annually", "/yr", "/year", "salary", "compensation"],
+    ) {
+        let has_inr = lower.contains('₹') || lower.contains("inr") || lower.contains("rs.");
+        let normalized = if floor < 500.0 && has_inr { ann / 100_000.0 } else { ann };
+        if normalized < floor {
+            return GateResult {
+                gate: "compensation".into(),
+                verdict: GateVerdict::FLAG,
+                note: format!("compensation ~{normalized:.0} < floor {floor:.0}"),
+            };
+        }
+        return pass("compensation");
+    }
+    GateResult { gate: "compensation".into(), verdict: GateVerdict::FLAG, note: "no compensation stated".into() }
 }
 
 pub fn bond_gate(description: &str) -> GateResult {
@@ -655,6 +698,19 @@ mod tests {
         let student = Candidate { stage: "student".into(), stipend_floor: Some(20_000.0), ..Default::default() };
         assert_eq!(stipend_gate("Hiring 3 interns, monthly stipend ₹25k/month", &student).verdict, GateVerdict::PASS);
         assert_eq!(stipend_gate("40 hours per month part-time schedule", &student).verdict, GateVerdict::FLAG);
+
+        // Global location city matching ("Bengaluru, India" <-> "Bengaluru") & multi-currency checks.
+        let global_cand = Candidate {
+            stage: "experienced".into(),
+            skills: vec!["Rust".into()],
+            locations: vec!["San Francisco, US".into(), "London, UK".into()],
+            ctc_floor: Some(120_000.0),
+            ..Default::default()
+        };
+        assert_eq!(location_gate(Some("San Francisco"), &global_cand).verdict, GateVerdict::PASS);
+        assert_eq!(location_gate(Some("London"), &global_cand).verdict, GateVerdict::PASS);
+        assert_eq!(compensation_gate("Compensation: $95k/yr base", &global_cand).verdict, GateVerdict::FLAG);
+        assert_eq!(compensation_gate("Compensation: $140,000 per year", &global_cand).verdict, GateVerdict::PASS);
 
         // Band aligns with rounded score cleanly.
         let model = ScoringModel::default();

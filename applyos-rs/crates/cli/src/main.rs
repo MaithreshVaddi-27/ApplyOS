@@ -113,6 +113,12 @@ enum Commands {
         slug: Option<String>,
         #[arg(long, default_value = "")]
         query: String,
+        /// Target market region filter (`all`, `global`, `us`, `eu`, `india`).
+        #[arg(long, default_value = "global")]
+        market: String,
+        /// Optional ISO country filter for multi-country boards (e.g. `USA`, `DEU`, `GBR`, `IND`).
+        #[arg(long)]
+        country: Option<String>,
         #[arg(long)]
         plugin_cli: Option<PathBuf>,
     },
@@ -480,7 +486,10 @@ async fn main() -> Result<()> {
             atomic_write(&dest, json.as_bytes())?;
             println!("Saved profile: {}", dest.display());
         }
-        Commands::Scrape { boards, slug, query, plugin_cli } => {
+        Commands::Scrape { boards, slug, query, market, country, plugin_cli } => {
+            if let Some(ref c) = country {
+                std::env::set_var("APPLYOS_COUNTRY", c);
+            }
             let mut store = ApplyosStore::open(&paths.db_path)?;
             let (rows, warnings) = if let Some(cli_path) = plugin_cli {
                 let board_label = boards.first().cloned().unwrap_or_else(|| "plugin".into());
@@ -492,9 +501,13 @@ async fn main() -> Result<()> {
                     let rows = fetch_board_for_slug(&client, b, &s, &s, &query).await?;
                     (rows, Vec::new())
                 } else {
-                    let seeds = find_registry_yaml(&cwd)
+                    let mut seeds = find_registry_yaml(&cwd)
                         .and_then(|p| load_registry_companies(&p).ok())
                         .unwrap_or_default();
+                    let m_low = market.trim().to_lowercase();
+                    if m_low != "all" {
+                        seeds.retain(|s| s.region == m_low || s.region == "global");
+                    }
                     scrape_boards_concurrent(&client, &boards, &query, &seeds).await
                 }
             };

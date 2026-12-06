@@ -355,9 +355,16 @@ pub fn parse_arbeitnow(json_text: &str, query: &str) -> Result<Vec<ProviderRow>>
 // Async fetchers + seeded company discovery from registry.yaml
 // ---------------------------------------------------------------------------
 pub async fn fetch_lever(client: &Client, company: &str, slug: &str, query: &str) -> Result<Vec<ProviderRow>> {
-    let safe = encode_path_segment(slug.trim());
-    let url = format!("https://api.lever.co/v0/postings/{safe}?mode=json");
-    parse_lever(company, slug, &fetch_public_json_text(client, &url).await?, query)
+    let (host, raw_slug) = if let Some(rest) = slug.trim().strip_prefix("eu:") {
+        ("api.eu.lever.co", rest)
+    } else if std::env::var("APPLYOS_LEVER_REGION").is_ok_and(|v| v.trim().eq_ignore_ascii_case("eu")) {
+        ("api.eu.lever.co", slug.trim())
+    } else {
+        ("api.lever.co", slug.trim())
+    };
+    let safe = encode_path_segment(raw_slug);
+    let url = format!("https://{host}/v0/postings/{safe}?mode=json");
+    parse_lever(company, raw_slug, &fetch_public_json_text(client, &url).await?, query)
 }
 
 pub async fn fetch_smartrecruiters(client: &Client, company: &str, slug: &str, query: &str) -> Result<Vec<ProviderRow>> {
@@ -390,6 +397,7 @@ pub struct SeedCompany {
     pub company: String,
     pub board: String,
     pub slug: String,
+    pub region: String,
 }
 
 /// Parse the `companies:` section of `applyos/packages/provider/registry.yaml`.
@@ -400,18 +408,22 @@ pub fn load_registry_companies(registry_path: &Path) -> Result<Vec<SeedCompany>>
     let mut company = String::new();
     let mut board = String::new();
     let mut slug = String::new();
+    let mut region = String::new();
 
-    let flush = |out: &mut Vec<SeedCompany>, c: &mut String, b: &mut String, s: &mut String| {
+    let flush = |out: &mut Vec<SeedCompany>, c: &mut String, b: &mut String, s: &mut String, r: &mut String| {
         if !c.is_empty() && !b.is_empty() && !s.is_empty() {
+            let reg = std::mem::take(r);
             out.push(SeedCompany {
                 company: std::mem::take(c),
                 board: std::mem::take(b),
                 slug: std::mem::take(s),
+                region: if reg.is_empty() { "global".into() } else { reg },
             });
         } else {
             c.clear();
             b.clear();
             s.clear();
+            r.clear();
         }
     };
 
@@ -425,7 +437,7 @@ pub fn load_registry_companies(registry_path: &Path) -> Result<Vec<SeedCompany>>
             continue;
         }
         if let Some(rest) = trimmed.strip_prefix("- ") {
-            flush(&mut out, &mut company, &mut board, &mut slug);
+            flush(&mut out, &mut company, &mut board, &mut slug, &mut region);
             if let Some((k, v)) = rest.split_once(':') {
                 if k.trim() == "company" {
                     company = v.trim().to_string();
@@ -438,11 +450,12 @@ pub fn load_registry_companies(registry_path: &Path) -> Result<Vec<SeedCompany>>
                 "company" => company = v.trim().to_string(),
                 "board" => board = v.trim().to_string(),
                 "slug" => slug = v.trim().to_string(),
+                "region" => region = v.trim().to_lowercase(),
                 _ => {}
             }
         }
     }
-    flush(&mut out, &mut company, &mut board, &mut slug);
+    flush(&mut out, &mut company, &mut board, &mut slug, &mut region);
     Ok(out)
 }
 

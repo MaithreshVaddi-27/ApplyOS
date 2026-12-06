@@ -11,6 +11,10 @@ pub use platform::{
     LatexDiscovery, LatexDistribution, LatexEngineInfo, LatexEngineKind, ResolvedPaths,
     RuntimeTarget, SupportedRuntime,
 };
-pub use scoring::{evaluate_posting, Band, Candidate, EvaluationResult, GateResult, GateVerdict, ScoringModel};
+pub use scoring::{
+    batch_gate, bond_gate, compensation_gate, compute_dedupe_key, eligibility_gate,
+    evaluate_posting, language_gate, location_gate, notice_gate, stale_gate, stipend_gate,
+    timezone_gate, Band, Candidate, EvaluationResult, GateResult, GateVerdict, ScoringModel,
+};
 pub use security::{detect_board_host, validate_public_url, BoardKind, DetectedBoard};
 pub use store::{ApplyosStore, StoredPosting, TrackerEntry};

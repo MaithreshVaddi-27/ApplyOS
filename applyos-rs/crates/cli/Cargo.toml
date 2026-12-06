@@ -16,5 +16,6 @@ applyos-providers = { path = "../providers" }
 applyos-tui = { path = "../tui" }
 clap.workspace = true
 dirs.workspace = true
+serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

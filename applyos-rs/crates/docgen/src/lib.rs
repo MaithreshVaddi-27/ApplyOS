@@ -406,11 +406,87 @@ pub fn compile_with_existing_latex(
 
         if let Ok(out) = status {
             if out.status.success() && pdf_path.exists() {
+                for ext in ["aux", "log", "out"] {
+                    let _ = std::fs::remove_file(out_dir.join(format!("{stem}.{ext}")));
+                    let _ = std::fs::remove_file(out_dir.join(format!(".adapted-{stem}.{ext}")));
+                }
+                let _ = std::fs::remove_file(out_dir.join(format!(".adapted-{stem}.tex")));
                 return Ok(Some((eng.kind, pdf_path)));
             }
         }
     }
     Ok(None)
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct InterviewPrep {
+    pub company: String,
+    pub role: String,
+    pub aligned_keywords: Vec<String>,
+    pub gaps: Vec<String>,
+    pub star_stories: Vec<ClaimTrace>,
+    pub technical_prompts: Vec<String>,
+    pub gap_mitigations: Vec<String>,
+    pub markdown: String,
+}
+
+/// Build an offline, grounded STAR + technical interview preparation guide from profile + posting text.
+pub fn build_interview_prep(
+    profile: &CandidateProfile,
+    company: &str,
+    role: &str,
+    description: &str,
+) -> InterviewPrep {
+    let (covered, gaps) = keyword_gaps(role, description, &profile.skills);
+    let star_stories = select_grounded_traces(profile, &covered, 5);
+    let technical_prompts: Vec<String> = covered
+        .iter()
+        .take(5)
+        .map(|kw| format!("Walk through a production decision or bottleneck you solved using {kw}."))
+        .collect();
+    let gap_mitigations: Vec<String> = gaps
+        .iter()
+        .map(|g| format!("'{g}' is not listed in your profile; prepare how adjacent fundamentals transfer without claiming direct experience."))
+        .collect();
+
+    let stories_md = if star_stories.is_empty() {
+        "- Add experience bullets in profile.json to generate grounded STAR stories.".into()
+    } else {
+        star_stories
+            .iter()
+            .map(|s| format!("- {} (`{}`)", s.claim, s.source))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let tech_md = if technical_prompts.is_empty() {
+        "- Explain your flagship architecture end-to-end (requirements, trade-offs, verification).".into()
+    } else {
+        technical_prompts.iter().map(|q| format!("- {q}")).collect::<Vec<_>>().join("\n")
+    };
+    let gap_md = if gap_mitigations.is_empty() {
+        "- None detected against extracted posting terms.".into()
+    } else {
+        gap_mitigations.iter().map(|g| format!("- {g}")).collect::<Vec<_>>().join("\n")
+    };
+    let markdown = format!(
+        "# Interview Prep: {role} @ {company}\n\n\
+         **Candidate:** {}\n\n\
+         ## Grounded STAR Proof Points\n{stories_md}\n\n\
+         ## Technical Deep-Dive Prompts\n{tech_md}\n\n\
+         ## Honest Gap Preparation\n{gap_md}\n",
+        profile.name
+    );
+
+    InterviewPrep {
+        company: company.to_string(),
+        role: role.to_string(),
+        aligned_keywords: covered,
+        gaps,
+        star_stories,
+        technical_prompts,
+        gap_mitigations,
+        markdown,
+    }
 }
 
 #[cfg(test)]
@@ -444,5 +520,10 @@ mod tests {
         assert_eq!(pack.template_kind, "moderncv");
         assert!(pack.tex.contains("\\documentclass[11pt,a4paper,sans]{moderncv}"));
         assert_eq!(pack.traces[0].source, "exp[0]");
+
+        let prep = build_interview_prep(&prof, "Acme", "Rust Python Engineer", "Need Python and Kubernetes");
+        assert!(prep.aligned_keywords.contains(&"python".to_string()));
+        assert_eq!(prep.star_stories[0].source, "exp[0]");
+        assert!(prep.markdown.contains("Honest Gap Preparation"));
     }
 }

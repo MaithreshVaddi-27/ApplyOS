@@ -84,9 +84,18 @@ fn read_manifest(dir: &Path) -> SkillManifest {
 }
 
 pub fn install_skills_for_scope(global: bool, cwd: &Path, home: &Path, dry_run: bool) -> Result<(usize, usize)> {
-    let repo_root = find_repo_root(cwd)
+    let compile_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .and_then(|p| p.parent())
+        .and_then(|p| p.parent())
+        .map(Path::to_path_buf);
+    let repo_root = std::env::var_os("APPLYOS_REPO")
+        .map(PathBuf::from)
+        .filter(|p| p.join("AGENTS.md").is_file() && p.join(".claude").is_dir())
+        .or_else(|| find_repo_root(cwd))
         .or_else(|| std::env::current_exe().ok().and_then(|e| find_repo_root(&e)))
-        .ok_or_else(|| anyhow::anyhow!("cannot locate ApplyOS skills root (AGENTS.md)"))?;
+        .or_else(|| compile_root.filter(|p| p.join("AGENTS.md").is_file() && p.join(".claude").is_dir()))
+        .ok_or_else(|| anyhow::anyhow!("cannot locate ApplyOS skills root (AGENTS.md); set APPLYOS_REPO"))?;
 
     let skills = discover_bundled_skills(&repo_root);
     let targets = resolve_runtime_targets(global, cwd, home);

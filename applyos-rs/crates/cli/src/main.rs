@@ -7,8 +7,8 @@ use applyos_core::{
     LatexEngineKind, ScoringModel, StoredPosting, TrackerEntry,
 };
 use applyos_docgen::{
-    build_application_pack, compile_with_existing_latex, verify_pdf_ats, ApplicationPack,
-    AtsCheckResult, CandidateProfile,
+    build_application_pack, build_interview_prep, compile_with_existing_latex, verify_pdf_ats,
+    ApplicationPack, AtsCheckResult, CandidateProfile,
 };
 use applyos_providers::{
     boards::{fetch_board_for_slug, fetch_posting_detail, load_registry_companies, scrape_boards_concurrent},
@@ -169,6 +169,23 @@ enum Commands {
         #[arg(long, default_value_t = 12)]
         limit: usize,
     },
+    /// Generate a grounded STAR + technical interview prep guide for a target role/company.
+    Interview {
+        #[arg(long)]
+        company: String,
+        #[arg(long)]
+        role: String,
+        #[arg(long)]
+        url: Option<String>,
+        #[arg(long, default_value = "")]
+        description: String,
+        #[arg(long)]
+        profile: Option<PathBuf>,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long)]
+        fetch: bool,
+    },
     /// Manage application tracker entries in SQLite (`list`, `set`, `import`, `export`).
     Tracker {
         #[command(subcommand)]
@@ -276,29 +293,49 @@ fn compute_skill_gaps(
     ranked
 }
 
+fn load_profile_or_default(profile: Option<PathBuf>, profile_dir: &Path) -> Result<CandidateProfile> {
+    let prof_path = profile.unwrap_or_else(|| profile_dir.join("profile.json"));
+    if prof_path.exists() {
+        CandidateProfile::from_file(&prof_path)
+    } else {
+        Ok(CandidateProfile {
+            name: "Candidate".into(),
+            email: "you@example.com".into(),
+            ..Default::default()
+        })
+    }
+}
+
+struct PackArtifactPaths<'a> {
+    ref_url: &'a str,
+    company: &'a str,
+    title: &'a str,
+    md_path: &'a Path,
+    tex_path: &'a Path,
+    pitch_path: &'a Path,
+    manifest_path: &'a Path,
+}
+
 /// Build a single machine-readable JSON record for an `apply` run.
-#[allow(clippy::too_many_arguments)]
 fn build_apply_json_entry(
-    ref_url: &str,
-    company: &str,
-    title: &str,
     eval: &EvaluationResult,
     pack: &ApplicationPack,
-    md_path: &Path,
-    tex_path: &Path,
+    artifacts: &PackArtifactPaths<'_>,
     compiled: Option<&(LatexEngineKind, PathBuf)>,
     ats: Option<&AtsCheckResult>,
 ) -> serde_json::Value {
     serde_json::json!({
-        "ref": ref_url,
-        "company": company,
-        "title": title,
+        "ref": artifacts.ref_url,
+        "company": artifacts.company,
+        "title": artifacts.title,
         "evaluation": eval,
         "templateKind": pack.template_kind,
         "gaps": pack.gaps,
         "traces": pack.traces,
-        "markdownPath": md_path,
-        "texPath": tex_path,
+        "markdownPath": artifacts.md_path,
+        "texPath": artifacts.tex_path,
+        "pitchPath": artifacts.pitch_path,
+        "manifestPath": artifacts.manifest_path,
         "compiled": compiled.map(|(k, p)| serde_json::json!({
             "engine": format!("{k:?}"),
             "pdfPath": p,
@@ -472,12 +509,7 @@ async fn main() -> Result<()> {
             }
         }
         Commands::Apply { ref_url, batch, title, company, description, location, profile, template, compile, latex_engine, out_dir, fetch } => {
-            let prof_path = profile.unwrap_or_else(|| paths.profile_dir.join("profile.json"));
-            let prof = if prof_path.exists() {
-                CandidateProfile::from_file(&prof_path)?
-            } else {
-                CandidateProfile { name: "Candidate".into(), email: "you@example.com".into(), ..Default::default() }
-            };
+            let prof = load_profile_or_default(profile, &paths.profile_dir)?;
             let custom_tpl = template.as_ref().and_then(|p| std::fs::read_to_string(p).ok());
             let discovery = detect_latex_engines(latex_engine.map(Into::into));
             let model = find_scoring_model(&cwd);
@@ -566,8 +598,11 @@ async fn main() -> Result<()> {
                 let slug = safe_slug(&comp, &role_title);
                 let md_path = target_dir.join(format!("{slug}-resume.md"));
                 let tex_path = target_dir.join(format!("{slug}-cv.tex"));
+                let pitch_path = target_dir.join(format!("{slug}-pitch.txt"));
+                let manifest_path = target_dir.join(format!("{slug}-manifest.json"));
                 std::fs::write(&md_path, &pack.resume_markdown)?;
                 std::fs::write(&tex_path, &pack.tex)?;
+                std::fs::write(&pitch_path, format!("Pitch:\n{}\n\nFollow-up:\n{}\n", pack.pitch, pack.follow_up))?;
 
                 let compiled = if compile {
                     compile_with_existing_latex(&tex_path, &target_dir, latex_engine.map(Into::into))?
@@ -575,6 +610,24 @@ async fn main() -> Result<()> {
                     None
                 };
                 let ats_status = compiled.as_ref().map(|(_, pdf)| verify_pdf_ats(pdf, &prof.name));
+
+                let artifacts = PackArtifactPaths {
+                    ref_url: &item.ref_url,
+                    company: &comp,
+                    title: &role_title,
+                    md_path: &md_path,
+                    tex_path: &tex_path,
+                    pitch_path: &pitch_path,
+                    manifest_path: &manifest_path,
+                };
+                let manifest_json = build_apply_json_entry(
+                    &eval,
+                    &pack,
+                    &artifacts,
+                    compiled.as_ref(),
+                    ats_status.as_ref(),
+                );
+                std::fs::write(&manifest_path, serde_json::to_string_pretty(&manifest_json)?)?;
 
                 store.upsert_tracker(&TrackerEntry {
                     date: "2026-12-06".into(),
@@ -586,17 +639,7 @@ async fn main() -> Result<()> {
                 })?;
 
                 if cli.format == "json" {
-                    json_packs.push(build_apply_json_entry(
-                        &item.ref_url,
-                        &comp,
-                        &role_title,
-                        &eval,
-                        &pack,
-                        &md_path,
-                        &tex_path,
-                        compiled.as_ref(),
-                        ats_status.as_ref(),
-                    ));
+                    json_packs.push(manifest_json);
                 } else {
                     println!(
                         "Pack built [{}]: {} @ {} [{:.0} · {}] -> {} (pdf: {:?}, ats: {:?})",
@@ -646,12 +689,9 @@ async fn main() -> Result<()> {
         }
         Commands::Upskill { profile, limit } => {
             let store = ApplyosStore::open(&paths.db_path)?;
-            let prof_path = profile.unwrap_or_else(|| paths.profile_dir.join("profile.json"));
-            let prof_skills = if prof_path.exists() {
-                CandidateProfile::from_file(&prof_path).map(|p| p.skills).unwrap_or_default()
-            } else {
-                Vec::new()
-            };
+            let prof_skills = load_profile_or_default(profile, &paths.profile_dir)
+                .map(|p| p.skills)
+                .unwrap_or_default();
             let postings = store.list_postings(250)?;
             let gaps = compute_skill_gaps(&postings, &prof_skills, limit);
             if cli.format == "json" {
@@ -667,6 +707,39 @@ async fn main() -> Result<()> {
                 for g in gaps {
                     println!("  {:<14} ({} posting(s)) -> {}", g.skill, g.demand_count, g.sample_roles.join(" | "));
                 }
+            }
+        }
+        Commands::Interview { company, role, url, description, profile, out, fetch } => {
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let prof = load_profile_or_default(profile, &paths.profile_dir)?;
+            let mut desc = description;
+            if desc.trim().is_empty() {
+                if let Some(ref u) = url {
+                    if let Ok(Some(cached)) = store.find_posting_by_url(u) {
+                        desc = cached.description;
+                    } else if fetch {
+                        let client = build_http_client()?;
+                        if let Ok(det) = fetch_posting_detail(&client, u).await {
+                            desc = det.description;
+                        }
+                    }
+                }
+            }
+            let prep = build_interview_prep(&prof, &company, &role, &desc);
+            let slug = safe_slug(&company, &role);
+            std::fs::create_dir_all(&paths.output_dir)?;
+            let dest = out.unwrap_or_else(|| paths.output_dir.join(format!("{slug}-interview-prep.md")));
+            if let Some(parent) = dest.parent() {
+                std::fs::create_dir_all(parent)?;
+            }
+            std::fs::write(&dest, &prep.markdown)?;
+            if cli.format == "json" {
+                println!("{}", serde_json::to_string_pretty(&serde_json::json!({
+                    "prepPath": dest,
+                    "prep": prep,
+                }))?);
+            } else {
+                println!("Wrote interview prep -> {}\n\n{}", dest.display(), prep.markdown);
             }
         }
         Commands::Tracker { sub } => {
@@ -824,20 +897,26 @@ mod tests {
         let eval = evaluate_posting("Software Engineer", "Build Rust SQLite systems", Some("Bengaluru"), &cand, &model);
         let pack = build_application_pack(&prof, "Acme", "Software Engineer", "Rust SQLite backend", None, false);
         let ats = AtsCheckResult { checked: true, ok: true, extracted_chars: 180, reason: "ok".into() };
+        let artifacts = PackArtifactPaths {
+            ref_url: "https://boards.greenhouse.io/acme/jobs/1",
+            company: "Acme",
+            title: "Software Engineer",
+            md_path: Path::new("/tmp/acme-resume.md"),
+            tex_path: Path::new("/tmp/acme-cv.tex"),
+            pitch_path: Path::new("/tmp/acme-pitch.txt"),
+            manifest_path: Path::new("/tmp/acme-manifest.json"),
+        };
         let val = build_apply_json_entry(
-            "https://boards.greenhouse.io/acme/jobs/1",
-            "Acme",
-            "Software Engineer",
             &eval,
             &pack,
-            Path::new("/tmp/acme-resume.md"),
-            Path::new("/tmp/acme-cv.tex"),
+            &artifacts,
             Some(&(LatexEngineKind::XeLaTeX, PathBuf::from("/tmp/acme-cv.pdf"))),
             Some(&ats),
         );
         assert_eq!(val["company"], "Acme");
         assert_eq!(val["compiled"]["engine"], "XeLaTeX");
         assert_eq!(val["ats"]["extracted_chars"], 180);
+        assert_eq!(val["manifestPath"], "/tmp/acme-manifest.json");
     }
 
     #[test]

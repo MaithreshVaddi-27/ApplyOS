@@ -103,13 +103,14 @@ impl TuiState {
 
     pub fn refresh_search(&mut self, store: &ApplyosStore) {
         let q = self.query.trim();
-        let fts_q = if q.is_empty() {
-            "a OR e OR i OR o OR u".to_string()
+        let rows = if q.is_empty() {
+            store.list_postings(100)
         } else {
-            format!("{q}*")
+            let safe = format!("\"{}\"*", q.replace('"', ""));
+            store.search_fts(&safe, 100)
         };
-        if let Ok(rows) = store.search_fts(&fts_q, 100) {
-            self.postings = rows;
+        if let Ok(r) = rows {
+            self.postings = r;
             self.selected = 0;
         }
     }

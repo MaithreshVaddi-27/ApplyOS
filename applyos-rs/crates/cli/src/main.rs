@@ -11,8 +11,7 @@ use applyos_docgen::{
     AtsCheckResult, CandidateProfile,
 };
 use applyos_providers::{
-    ats,
-    boards::{load_registry_companies, scrape_boards_concurrent},
+    boards::{fetch_board_for_slug, load_registry_companies, scrape_boards_concurrent},
     build_http_client, run_external_portal_plugin,
 };
 use clap::{Parser, Subcommand, ValueEnum};
@@ -339,15 +338,7 @@ async fn main() -> Result<()> {
                 let client = build_http_client()?;
                 if let Some(s) = slug {
                     let b = boards.first().map(String::as_str).unwrap_or("greenhouse");
-                    let rows = match b {
-                        "greenhouse" => ats::fetch_greenhouse(&client, &s, &s, &query).await?,
-                        "darwinbox" => ats::fetch_darwinbox(&client, &s, &s, &query).await?,
-                        "keka" => ats::fetch_keka(&client, &s, &s, &query).await?,
-                        "lever" => applyos_providers::boards::fetch_lever(&client, &s, &s, &query).await?,
-                        "smartrecruiters" => applyos_providers::boards::fetch_smartrecruiters(&client, &s, &s, &query).await?,
-                        "ashby" => applyos_providers::boards::fetch_ashby(&client, &s, &s, &query).await?,
-                        other => anyhow::bail!("unsupported explicit slug board '{other}'"),
-                    };
+                    let rows = fetch_board_for_slug(&client, b, &s, &s, &query).await?;
                     (rows, Vec::new())
                 } else {
                     let seeds = find_registry_yaml(&cwd)

@@ -1,7 +1,10 @@
 //! Native parsers & async fetchers for Lever, SmartRecruiters, Ashby, RemoteOK, Remotive,
 //! and Arbeitnow + seeded employer board discovery from `registry.yaml` + concurrent fan-in.
 
-use crate::{clean_opt_text, fetch_public_json_text, iso_date_prefix, strip_ats_html, ProviderRow};
+use crate::{
+    ats, clean_opt_text, enterprise, fetch_public_json_text, iso_date_prefix, post_public_json_text,
+    strip_ats_html, ProviderRow, SUPPORTED_NATIVE_BOARDS,
+};
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
 use reqwest::Client;
@@ -357,12 +360,8 @@ pub async fn fetch_smartrecruiters(client: &Client, company: &str, slug: &str, q
 
 pub async fn fetch_ashby(client: &Client, company: &str, slug: &str, query: &str) -> Result<Vec<ProviderRow>> {
     let url = format!("https://api.ashbyhq.com/non-authed/posting-api/job-board/{slug}");
-    let valid = applyos_core::validate_public_url(&url).map_err(|e| anyhow::anyhow!(e))?;
-    let resp = client.post(valid).header("Content-Type", "application/json").body("{}").send().await?;
-    if !resp.status().is_success() {
-        anyhow::bail!("HTTP {} from ashby", resp.status());
-    }
-    parse_ashby(company, slug, &resp.text().await?, query)
+    let txt = post_public_json_text(client, &url, "{}", None).await?;
+    parse_ashby(company, slug, &txt, query)
 }
 
 pub async fn fetch_remoteok(client: &Client, query: &str) -> Result<Vec<ProviderRow>> {
@@ -438,28 +437,62 @@ pub fn load_registry_companies(registry_path: &Path) -> Result<Vec<SeedCompany>>
     Ok(out)
 }
 
+/// Single dispatch entrypoint across all 16 native providers (aggregators + slugged ATS).
+pub async fn fetch_board_for_slug(
+    client: &Client,
+    board: &str,
+    company: &str,
+    slug: &str,
+    query: &str,
+) -> Result<Vec<ProviderRow>> {
+    match board {
+        "remoteok" => fetch_remoteok(client, query).await,
+        "remotive" => fetch_remotive(client, query).await,
+        "arbeitnow" => fetch_arbeitnow(client, query).await,
+        "freehire" => enterprise::fetch_freehire(client, query).await,
+        "unstop" => enterprise::fetch_unstop(client, query).await,
+        "weworkremotely" => enterprise::fetch_weworkremotely(client, query).await,
+        "amazon" => enterprise::fetch_amazon(client, query).await,
+        "salesforce" => enterprise::fetch_salesforce(client, company, query).await,
+        "greenhouse" => ats::fetch_greenhouse(client, company, slug, query).await,
+        "lever" => fetch_lever(client, company, slug, query).await,
+        "smartrecruiters" => fetch_smartrecruiters(client, company, slug, query).await,
+        "ashby" => fetch_ashby(client, company, slug, query).await,
+        "workday" => enterprise::fetch_workday(client, company, slug, query).await,
+        "eightfold" => enterprise::fetch_eightfold(client, company, slug, query).await,
+        "darwinbox" => ats::fetch_darwinbox(client, company, slug, query).await,
+        "keka" => ats::fetch_keka(client, company, slug, query).await,
+        other => anyhow::bail!("unsupported native board '{other}'"),
+    }
+}
+
 /// Concurrent board search fan-in returning collected rows and per-source warnings cleanly.
+/// Passing `"all"` expands to all 16 native boards from `registry.yaml`.
 pub async fn scrape_boards_concurrent(
     client: &Client,
     boards: &[String],
     query: &str,
     companies: &[SeedCompany],
 ) -> (Vec<ProviderRow>, Vec<String>) {
-    let mut set = tokio::task::JoinSet::new();
+    let expanded: Vec<String> = if boards.iter().any(|b| b == "all") {
+        SUPPORTED_NATIVE_BOARDS.iter().map(|s| (*s).to_string()).collect()
+    } else {
+        boards.to_vec()
+    };
 
-    for b in boards {
-        let c = client.clone();
-        let q = query.to_string();
-        let board_name = b.clone();
-        match b.as_str() {
-            "remoteok" => {
-                set.spawn(async move { fetch_remoteok(&c, &q).await.map_err(|e| format!("{board_name}: {e}")) });
-            }
-            "remotive" => {
-                set.spawn(async move { fetch_remotive(&c, &q).await.map_err(|e| format!("{board_name}: {e}")) });
-            }
-            "arbeitnow" => {
-                set.spawn(async move { fetch_arbeitnow(&c, &q).await.map_err(|e| format!("{board_name}: {e}")) });
+    let mut set = tokio::task::JoinSet::new();
+    for board_name in expanded {
+        match board_name.as_str() {
+            "remoteok" | "remotive" | "arbeitnow" | "freehire" | "unstop" | "weworkremotely" | "amazon" | "salesforce" => {
+                let c = client.clone();
+                let q = query.to_string();
+                let b = board_name.clone();
+                let company = if b == "salesforce" { "Salesforce" } else if b == "amazon" { "Amazon" } else { &b }.to_string();
+                set.spawn(async move {
+                    fetch_board_for_slug(&c, &b, &company, &company, &q)
+                        .await
+                        .map_err(|e| format!("{b}: {e}"))
+                });
             }
             _ => {
                 for seed in companies.iter().filter(|s| s.board == board_name) {
@@ -467,16 +500,9 @@ pub async fn scrape_boards_concurrent(
                     let q2 = query.to_string();
                     let s2 = seed.clone();
                     set.spawn(async move {
-                        let res = match s2.board.as_str() {
-                            "greenhouse" => crate::ats::fetch_greenhouse(&c2, &s2.company, &s2.slug, &q2).await,
-                            "lever" => fetch_lever(&c2, &s2.company, &s2.slug, &q2).await,
-                            "smartrecruiters" => fetch_smartrecruiters(&c2, &s2.company, &s2.slug, &q2).await,
-                            "ashby" => fetch_ashby(&c2, &s2.company, &s2.slug, &q2).await,
-                            "darwinbox" => crate::ats::fetch_darwinbox(&c2, &s2.company, &s2.slug, &q2).await,
-                            "keka" => crate::ats::fetch_keka(&c2, &s2.company, &s2.slug, &q2).await,
-                            _ => Ok(Vec::new()),
-                        };
-                        res.map_err(|e| format!("{} ({}): {e}", s2.company, s2.board))
+                        fetch_board_for_slug(&c2, &s2.board, &s2.company, &s2.slug, &q2)
+                            .await
+                            .map_err(|e| format!("{} ({}): {e}", s2.company, s2.board))
                     });
                 }
             }

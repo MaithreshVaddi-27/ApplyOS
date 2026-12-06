@@ -2,6 +2,27 @@
 
 pub mod ats;
 pub mod boards;
+pub mod enterprise;
+
+/// All 16 native providers matching `applyos/packages/provider/registry.yaml`.
+pub const SUPPORTED_NATIVE_BOARDS: &[&str] = &[
+    "remoteok",
+    "remotive",
+    "freehire",
+    "unstop",
+    "weworkremotely",
+    "arbeitnow",
+    "greenhouse",
+    "lever",
+    "smartrecruiters",
+    "workday",
+    "amazon",
+    "ashby",
+    "salesforce",
+    "eightfold",
+    "darwinbox",
+    "keka",
+];
 
 use anyhow::Result;
 use applyos_core::validate_public_url;
@@ -57,10 +78,33 @@ pub fn build_http_client() -> Result<Client> {
         .build()?)
 }
 
-/// SSRF-checked HTTP GET returning raw JSON text.
+/// SSRF-checked HTTP GET returning raw response text.
 pub async fn fetch_public_json_text(client: &Client, raw_url: &str) -> Result<String> {
     let valid = validate_public_url(raw_url).map_err(|e| anyhow::anyhow!(e))?;
     let resp = client.get(valid).send().await?;
+    let status = resp.status();
+    if !status.is_success() {
+        anyhow::bail!("HTTP {status} from {raw_url}");
+    }
+    Ok(resp.text().await?)
+}
+
+/// SSRF-checked HTTP POST returning raw response text.
+pub async fn post_public_json_text(
+    client: &Client,
+    raw_url: &str,
+    json_body: &str,
+    referer: Option<&str>,
+) -> Result<String> {
+    let valid = validate_public_url(raw_url).map_err(|e| anyhow::anyhow!(e))?;
+    let mut req = client
+        .post(valid)
+        .header("Content-Type", "application/json")
+        .header("Accept", "application/json");
+    if let Some(r) = referer {
+        req = req.header("Referer", r);
+    }
+    let resp = req.body(json_body.to_string()).send().await?;
     let status = resp.status();
     if !status.is_success() {
         anyhow::bail!("HTTP {status} from {raw_url}");
@@ -86,18 +130,42 @@ pub fn iso_date_prefix(raw: Option<&str>) -> Option<String> {
     None
 }
 
-/// Decode common HTML entities FIRST and strip tags + collapse whitespace cleanly.
-pub fn strip_ats_html(html: &str) -> String {
-    let decoded = html
-        .replace("&amp;", "&")
-        .replace("&nbsp;", " ")
+/// Case-insensitive substring match against one or more candidate text fields.
+pub fn matches_query(fields: &[&str], query: &str) -> bool {
+    let q = query.trim().to_lowercase();
+    q.is_empty() || fields.iter().any(|f| f.to_lowercase().contains(&q))
+}
+
+/// Decode common HTML entities once (never double-decodes `&amp;amp;`).
+pub fn decode_html_entities(raw: &str) -> String {
+    raw.replace("&nbsp;", " ")
         .replace("&lt;", "<")
         .replace("&gt;", ">")
         .replace("&quot;", "\"")
-        .replace("&#39;", "'");
-    let mut out = String::with_capacity(decoded.len());
+        .replace("&#39;", "'")
+        .replace("&#x27;", "'")
+        .replace("&amp;", "&")
+}
+
+/// Decode entities FIRST and strip tags + collapse whitespace cleanly (ATS/HTML bodies).
+pub fn strip_ats_html(html: &str) -> String {
+    let decoded = decode_html_entities(html);
+    strip_tags_only(&decoded)
+}
+
+/// Strip HTML tags BEFORE decoding entities once (WWR RSS rule: keeps literal `<script>` safe).
+pub fn strip_tags_then_decode(html: &str) -> String {
+    let stripped = strip_tags_only(html);
+    decode_html_entities(&stripped)
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn strip_tags_only(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
     let mut in_tag = false;
-    for ch in decoded.chars() {
+    for ch in html.chars() {
         match ch {
             '<' => {
                 in_tag = true;

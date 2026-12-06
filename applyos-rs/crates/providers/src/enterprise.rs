@@ -453,10 +453,18 @@ pub fn parse_amazon(json_text: &str, query: &str) -> Result<Vec<ProviderRow>> {
 }
 
 pub async fn fetch_amazon(client: &Client, query: &str) -> Result<Vec<ProviderRow>> {
-    let url = format!(
-        "https://www.amazon.jobs/en/search.json?base_query={}&country=IND&offset=0&result_limit={AMAZON_RESULT_LIMIT}&sort=recent",
+    let country = std::env::var("APPLYOS_COUNTRY")
+        .ok()
+        .map(|s| s.trim().to_uppercase())
+        .filter(|s| !s.is_empty());
+    let mut url = format!(
+        "https://www.amazon.jobs/en/search.json?base_query={}&offset=0&result_limit={AMAZON_RESULT_LIMIT}&sort=recent",
         encode_path_segment(query.trim())
     );
+    if let Some(c) = country {
+        url.push_str("&country=");
+        url.push_str(&encode_path_segment(&c));
+    }
     parse_amazon(&fetch_public_json_text(client, &url).await?, query)
 }
 

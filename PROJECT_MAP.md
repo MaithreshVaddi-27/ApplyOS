@@ -78,6 +78,7 @@ See [`input/README.md`](input/README.md) for formats and the step-by-step.
 | Folder | Runtime | Role |
 |---|---|---|
 | `.claude/` | Claude Code | `commands/` (the 12 slash commands), `skills/` (methodology skills), `agents/` (read-only subagents), `settings.json` |
+| `.agents/mcp.json` | FreeBuff & MCP hosts | Native `applyos-rs mcp` JSON-RPC 2.0 `stdio` server entry |
 | `.agents/skills/` | Droid, FreeBuff, Codex, Antigravity, OpenCode, Claude Code | Portable `agentskills.io` hub: 13 portal-search CLIs, byte-identical skill mirrors, and 12 `source-command-*` thin command wrappers |
 | `.opencode/` | OpenCode | Command adapters (`command/`) + read-only subagents (`agent/`), thin pointers to `.claude/` specs |
 | `.factory/` | Factory Droid (`droid`) | Read-only custom droids (`droids/*.md`); commands and skills load natively via `.agents/skills/` and `AGENTS.md` |
@@ -92,6 +93,8 @@ holds the runnable Bun CLIs that touch the job boards.
 
 | Path | Role |
 |---|---|
+| `applyos-rs/` | Native Rust workspace (`crates/{core,providers,docgen,tui,cli}`) powering `applyos-rs` CLI, TUI (`ratatui`), and `mcp` stdio server |
+| `.applyos/` (gitignored) | Project-isolated workspace created by `applyos-rs --project` (`profile/`, `workspace/applyos.db`, `input/`, `output/`) |
 | `templates/cv-stock/` | The stock LaTeX CV and resume the framework compiles and tailors from |
 | `templates/` | Custom CV/resume templates registered via `/add-template` |
 | `tools/` | Python tooling: `rank_state.py` (state engine), `security_guards.py`, `verify_pdf.py`, `lint_skills.py`, `robots_check.py`, `check_links.py` |

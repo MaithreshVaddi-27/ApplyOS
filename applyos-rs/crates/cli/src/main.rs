@@ -698,7 +698,20 @@ async fn main() -> Result<()> {
                 }
                 items
             } else {
-                let u = ref_url.ok_or_else(|| anyhow::anyhow!("supply <ref_url> or --batch <file.json>"))?;
+                let u = match ref_url {
+                    Some(u) => u,
+                    None if title.is_some() || company.is_some() || !description.trim().is_empty() => {
+                        format!(
+                            "pasted://{}",
+                            safe_slug(
+                                company.as_deref().unwrap_or("company"),
+                                title.as_deref().unwrap_or("role"),
+                                &description,
+                            )
+                        )
+                    }
+                    None => anyhow::bail!("supply <ref_url>, --batch <file.json>, or --title/--description"),
+                };
                 vec![BatchInputEntry {
                     ref_url: u,
                     description,

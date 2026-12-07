@@ -302,9 +302,7 @@ pub fn render_moderncv(profile: &CandidateProfile, bullets: &[String]) -> String
 \\usepackage[utf8]{{inputenc}}\n\
 \\usepackage[scale=0.80]{{geometry}}\n\
 \\nopagenumbers{{}}\n\
-\\renewcommand*{{\\mobilephonesymbol}}{{Tel:~}}\n\
-\\renewcommand*{{\\emailsymbol}}{{Email:~}}\n\
-\\renewcommand*{{\\addresssymbol}}{{}}\n\
+\\AtBeginDocument{{\\renewcommand*{{\\labelitemi}}{{\\textbullet}}\\renewcommand*{{\\mobilephonesymbol}}{{Tel:~}}\\renewcommand*{{\\emailsymbol}}{{Email:~}}\\renewcommand*{{\\addresssymbol}}{{}}}}\n\
 \\name{{{}}}{{{}}}\n\
 {loc_line}{phone_line}\\email{{{}}}\n\n\
 \\begin{{document}}\n\

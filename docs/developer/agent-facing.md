@@ -1,7 +1,7 @@
 # Using ApplyOS from an agent
 
-ApplyOS is runtime-agnostic. Every runtime — OpenCode, Claude Code, Codex CLI, Google Antigravity,
-ZCode, FreeBuff, or an agent with only a shell — reaches it through the same surface. Nothing in the
+ApplyOS is runtime-agnostic. Every runtime — Claude Code, OpenCode, Factory Droid (`droid`), FreeBuff, Codex CLI, Google Antigravity,
+ZCode, or an agent with only a shell — reaches it through the same surface. Nothing in the
 core or the workflow specs branches on which agent is running.
 
 ## The invocation contract

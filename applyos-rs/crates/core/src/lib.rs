@@ -13,9 +13,9 @@ pub use platform::{
 };
 pub use scoring::{
     batch_gate, bond_gate, compensation_gate, compute_dedupe_key, contains_word_ascii,
-    eligibility_gate, evaluate_posting, language_gate, location_gate, notice_gate, stale_gate,
-    stipend_gate, timezone_gate, Band, Candidate, EvaluationResult, GateResult, GateVerdict,
-    ScoringModel,
+    eligibility_for_candidate, eligibility_gate, evaluate_posting, evaluate_posting_with_options,
+    language_gate, location_gate, notice_gate, stale_gate, stipend_gate, timezone_gate, Band,
+    Candidate, EvaluationResult, GateResult, GateVerdict, ScoringModel,
 };
 pub use security::{detect_board_host, validate_public_url, BoardKind, DetectedBoard};
 pub use store::{

@@ -1,21 +1,17 @@
 """Guards for the runtime adapter layer (thin-pointer parity).
 
-The framework is runtime-agnostic: canonical workflow specs live under
-`.claude/`, and per-runtime adapters (`.opencode/command/`,
-`.agents/skills/source-command-*/`) are thin pointers that reference them.
-Codex CLI, Antigravity, ZCode, and FreeBuff run through the AGENTS.md
-routing table; OpenCode uses native commands; Claude Code is native.
+The framework is runtime-agnostic and treats every supported agent as an equal
+peer: Claude Code, OpenCode, Factory Droid (`droid`), FreeBuff, Codex CLI,
+Google Antigravity, and ZCode.
 
-Supported runtimes (2026-10-07): OpenCode (reference), Claude Code, Codex CLI,
-Google Antigravity, ZCode, FreeBuff. The Cline (.clinerules), Cursor
-(.cursor), and Gemini CLI (.gemini, GEMINI.md) adapters were removed — any
-reference to them below is a regression.
+Canonical workflow specs live under `.claude/`, while per-runtime adapters
+(`.opencode/command/`, `.factory/droids/`, `.codex/agents/`, and
+`.agents/skills/source-command-*/`) are thin pointers or read-only agent
+descriptors that reference them.
 
-These tests pin the invariant: every canonical spec has its OpenCode
-adapter, every adapter references an existing canonical path, no mirror
-embeds a second copy of a workflow, and the AGENTS.md routing table covers
-everything — so a new command without adapters (or an adapter pointing at
-a moved spec) turns into a red CI run instead of silent drift.
+The Cline (`.clinerules`), Cursor (`.cursor`), and Gemini CLI (`.gemini`,
+`GEMINI.md`) adapters were removed — any reference to them below is a
+regression.
 """
 import re
 import unittest
@@ -186,6 +182,25 @@ class AdapterParity(unittest.TestCase):
                     dead, agents_text,
                     f"AGENTS.md still references removed runtime/adapter {dead}",
                 )
+
+    def test_every_canonical_command_has_a_portable_skill_wrapper(self):
+        for path in CLAUDE_COMMANDS.glob("*.md"):
+            name = path.stem
+            wrapper = REPO / ".agents" / "skills" / f"source-command-{name}" / "SKILL.md"
+            with self.subTest(command=name):
+                self.assertTrue(
+                    wrapper.is_file(),
+                    f"/{name} has no .agents/skills/source-command-{name}/SKILL.md wrapper",
+                )
+
+    def test_every_subagent_has_cross_runtime_parity(self):
+        claude_agents = sorted(p.stem for p in (REPO / ".claude" / "agents").glob("*.md"))
+        self.assertGreater(len(claude_agents), 0, "no subagents found under .claude/agents/")
+        for name in claude_agents:
+            with self.subTest(agent=name):
+                self.assertTrue((REPO / ".opencode" / "agent" / f"{name}.md").is_file())
+                self.assertTrue((REPO / ".factory" / "droids" / f"{name}.md").is_file())
+                self.assertTrue((REPO / ".codex" / "agents" / f"{name}.toml").is_file())
 
     def test_source_command_mirrors_are_thin_pointers(self):
         mirrors = sorted((REPO / ".agents" / "skills").glob("source-command-*/SKILL.md"))

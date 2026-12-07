@@ -1,10 +1,9 @@
-"""Guards for opencode.json — the primary runtime's permission gating.
+"""Guards for opencode.json — OpenCode's permission gating parity with Claude Code.
 
-OpenCode is the reference runtime. Its pre-approved command allowlist lives in
-opencode.json (mirroring .claude/settings.json for Claude Code): the portal
-search CLIs plus the Python tools the workflows shell out to, and nothing
-broader. A regression that widens this (e.g. a blanket shell allow) turns
-into a red CI run.
+OpenCode's pre-approved command allowlist lives in opencode.json (mirroring
+.claude/settings.json for Claude Code): the portal search CLIs plus the Python
+tools the workflows shell out to, and nothing broader. A regression that widens
+this (e.g. a blanket shell allow) turns into a red CI run.
 """
 import json
 import unittest

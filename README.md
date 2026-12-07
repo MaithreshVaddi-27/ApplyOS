@@ -2,7 +2,7 @@
   <img src="assets/mascot/applyos-mascot.svg" alt="ApplyOS" width="200">
 </p>
 
-# ApplyOS — India + Global Remote Edition
+# ApplyOS — Global & Multi-Agent Job Application System
 
 <p align="center">
   <a href="https://github.com/MaithreshVaddi-27/ApplyOS/actions/workflows/ci.yml"><img src="https://github.com/MaithreshVaddi-27/ApplyOS/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -11,7 +11,7 @@
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue?logo=python" alt="Python"></a>
 </p>
 
-**A local-first job application system.** Fill in your profile once, then let your AI coding agent search job portals, score each posting against a transparent rubric, draft and verify a tailored CV, and prepare you for interviews. The reference runtime is [OpenCode](https://opencode.ai); the framework is runtime-agnostic.
+**A local-first, runtime-agnostic job application system.** Fill in your profile once, then let any AI coding agent (**Claude Code**, **OpenCode**, **Factory Droid**, **FreeBuff**, **Codex CLI**, **Google Antigravity**, **ZCode**) — or the standalone `applyos` CLI/TUI — search global job portals, score each posting against a transparent multi-currency rubric, draft and verify a tailored CV, and prepare you for interviews. No single agent vendor is treated as primary.
 
 > This is an independent open-source project, not affiliated with Anthropic. It has no cryptocurrency, token, or paid sponsorship program — anything claiming otherwise is unauthorized.
 
@@ -58,9 +58,9 @@ This is the executable surface of the repository. Every path below exists as tra
 
 | Component | Purpose |
 |---|---|
-| `.agents/skills/*-search/` | Thirteen zero-dependency Bun CLIs that query job boards (twelve enabled by default). The workflow layer's source for `/scrape`. |
-| `.claude/` | Canonical slash-command and methodology specifications — the single source of truth. |
-| `.opencode/`, `.codex/`, `.agents/skills/source-command-*` | Thin adapter pointers to the canonical specs. Runtime folders have fixed names; do not rename them. |
+| `.agents/skills/*-search/`, `source-command-*` | Portable `agentskills.io` portal CLIs + thin workflow wrappers discovered natively by Droid, FreeBuff, Codex, Antigravity, OpenCode, and Claude Code. |
+| `.claude/` | Workflow command specs, skills, and Claude Code permissions. |
+| `.opencode/`, `.factory/`, `.codex/` | Thin runtime adapters and read-only subagent descriptors (never duplicate workflow logic). |
 | `applyos/evals/` | A redacted, provenance-tagged corpus and four offline deterministic runners with a committed baseline and a CI tolerance gate. |
 | `tools/` | Python tooling for verification, scoring parity, PDF/ATS checks, link checks, and security guards. |
 | `templates/cv-stock/` | The stock moderncv LaTeX templates that `/apply` tailors and compiles. |
@@ -82,21 +82,23 @@ These are repository facts you can verify, not aspirations:
 
 ## Runtime support
 
-The workflow specs live once under `.claude/`; every other runtime uses thin pointers, so there are no duplicated instructions to drift. [AGENTS.md](AGENTS.md) is the universal entry point and carries the full command-routing table.
+ApplyOS treats **every agent runtime as an equal peer** over one CLI contract (`applyos <command> [flags] --format json`), the open [`agentskills.io`](.agents/skills/) layout, and [AGENTS.md](AGENTS.md) — **no OpenCode-only or Claude-only assumptions**.
 
-| Runtime | Loads | Slash commands |
+| Runtime | Loads | Workflow Discovery |
 |---|---|---|
-| OpenCode (reference) | `AGENTS.md` + `opencode.json` | `.opencode/command/*.md` |
-| Claude Code | `CLAUDE.md` + `.claude/skills/` + `.claude/agents/` | native |
-| ZCode / Google Antigravity | `AGENTS.md` + `.agents/skills/` | routing table |
-| Codex CLI | `AGENTS.md` | ask for the workflow by name |
-| FreeBuff and others | `AGENTS.md` (or equivalent) | routing table |
+| Claude Code | `CLAUDE.md` + `AGENTS.md` + `.claude/` | Native `.claude/commands/*.md`, `.claude/skills/`, `.claude/agents/` |
+| OpenCode | `AGENTS.md` + `.agents/skills/` + `opencode.json` | `.opencode/command/*.md`, `.opencode/agent/*.md`, `.agents/skills/` |
+| Factory Droid (`droid`) | `AGENTS.md` + `.agents/skills/` + `.factory/droids/` | `.agents/skills/source-command-*` + `AGENTS.md` routing table |
+| FreeBuff | `AGENTS.md` + `.agents/skills/` | `.agents/skills/source-command-*` + `AGENTS.md` routing table |
+| Codex CLI | `AGENTS.md` + `.agents/skills/` + `.codex/agents/` | `.agents/skills/source-command-*` + `AGENTS.md` routing table |
+| Google Antigravity / ZCode | `AGENTS.md` + `.agents/skills/` | `.agents/skills/source-command-*` + `AGENTS.md` routing table |
+| Standalone (Zero-Agent) | `applyos` CLI (`applyos-rs` or Bun) | `applyos scrape \| rank \| apply \| tracker \| ui` directly |
 
-A CI spec guard pins the parity invariant: each canonical workflow has its adapters, each adapter references a real spec, and the routing table covers everything.
+A CI parity suite enforces that every canonical workflow is reachable from `AGENTS.md`, `.opencode/command/`, `.claude/commands/`, and `.agents/skills/source-command-*`, and that subagents stay aligned across `.claude/agents/`, `.opencode/agent/`, `.factory/droids/`, and `.codex/agents/`.
 
 ## Prerequisites
 
-- **An AI coding agent** — [OpenCode](https://opencode.ai) is the reference runtime; the runtimes above work through adapters.
+- **An AI coding agent (optional)** — works equally with **Claude Code**, **OpenCode**, **Factory Droid (`droid`)**, **FreeBuff**, **Codex CLI**, **Google Antigravity**, **ZCode**, or standalone via the `applyos` CLI/TUI.
 - **Python 3.10+** (CI uses 3.12).
 - **[Bun](https://bun.sh)** for the portal and engine CLIs.
 - **A LaTeX distribution with `lualatex`** — [TeX Live](https://tug.org/texlive/), [MacTeX](https://tug.org/mactex/), [TinyTeX](https://yihui.org/tinytex/), or [MiKTeX](https://miktex.org/). See [SETUP.md](SETUP.md) for minimal installs.
@@ -136,7 +138,7 @@ Verify with `bun run applyos/apps/cli/src/cli.ts doctor` — offline by default;
 ### 3. Build your profile
 
 ```bash
-claude          # or: opencode / codex / your AGENTS.md-compatible agent
+claude          # or: opencode / droid / freebuff / codex / your AGENTS.md-compatible agent
 # inside the agent:
 /setup
 ```
@@ -222,9 +224,9 @@ ApplyOS/
 │   │                       #   matching, docgen
 │   ├── evals/              #   redacted corpus + offline runners
 │   └── PROVENANCE.md       #   clean-room origin log
-├── .agents/skills/         # Portal-search CLIs + mirrored methodology skills
-├── .claude/                # Canonical commands and specifications
-├── .opencode/  .codex/     # Thin runtime adapters
+├── .agents/skills/         # Portable agentskills.io CLIs, skill mirrors & command wrappers
+├── .claude/                # Canonical workflow specs, skills, agents & Claude settings
+├── .opencode/ .factory/ .codex/ # Thin adapters & read-only subagents (OpenCode/Droid/Codex)
 ├── templates/cv-stock/     # Stock LaTeX CV and resume
 ├── tools/  tests/          # Python tooling and the test suite
 ├── scripts/                # bootstrap + one-command verification
@@ -279,7 +281,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR: it separates core c
 
 - [Mads Lorentzen](https://github.com/MadsLorentzen) — creator of the original [ai-job-search](https://github.com/MadsLorentzen/ai-job-search) framework this edition builds on (core pipeline, drafter-reviewer design, verification loops; MIT).
 - [Mikkel Krogholm](https://github.com/mikkelkrogsholm) — the job-search CLI skill lineage.
-- Built with [OpenCode](https://opencode.ai), this edition's reference runtime. Claude Code by [Anthropic](https://anthropic.com) remains a fully supported runtime via the `.claude/` specifications.
+- Designed to be **agent-agnostic** across [Claude Code](https://anthropic.com), [OpenCode](https://opencode.ai), [Factory Droid](https://factory.ai), [FreeBuff](https://freebuff.com), Codex CLI, Google Antigravity, and ZCode via `AGENTS.md` and `.agents/skills/`.
 
 ## License
 

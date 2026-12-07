@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance for Claude Code and interoperates with the runtime-agnostic [AGENTS.md](AGENTS.md) contract (shared across OpenCode, Factory Droid, FreeBuff, Codex CLI, Antigravity, and ZCode).
 
 ## Commonly Used Commands
 
@@ -28,9 +28,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - `/add-template` - Register a custom CV or resume LaTeX/Templating toolchain
 - `/add-portal` - Generate job-portal search skill for new job boards
 
-## Where the India guidance lives
+## Market & Region Guidance
 
-India-market behavior executes in the skill and command specs, not here — this file stays lean so every agent turn doesn't pay for it twice:
+Regional and stage-specific behavior executes in the skill and command specs, not here — this file stays lean so every agent turn doesn't pay for it twice:
 /scrape/ — Stage Profile, portal sets, and referral-first contact links in .claude/skills/job-scraper/ (search-queries.md, SKILL.md)
 /rank/ — per-stage weights and the stage-conditional gates (Stipend, Batch, Bond, Notice-Period, CTC, Timezone) in 04-job-evaluation.md + .claude/commands/rank.md
 /apply/ — the resume-vs-CV table (sections, page budgets, which to send), 1-page student/fresher rule, project-led experience, +91/City-State conventions, and the fixed English + professional-font policy in 05-cv-templates.md

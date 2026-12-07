@@ -42,7 +42,7 @@ fn copy_dir_recursive(src: &Path, dest: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Discover bundled skills from `.claude/skills/`, `applyos/skills/`, and `.agents/skills/*-search/`.
+/// Discover bundled skills from `.claude/skills/`, `applyos/skills/`, and `.agents/skills/` (`*-search` & `source-command-*`).
 pub fn discover_bundled_skills(repo_root: &Path) -> Vec<(String, PathBuf)> {
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();
@@ -67,7 +67,11 @@ pub fn discover_bundled_skills(repo_root: &Path) -> Vec<(String, PathBuf)> {
         for e in entries.flatten() {
             let p = e.path();
             let name = e.file_name().to_string_lossy().to_string();
-            if p.is_dir() && name.ends_with("-search") && p.join("SKILL.md").is_file() && seen.insert(name.clone()) {
+            if p.is_dir()
+                && (name.ends_with("-search") || name.starts_with("source-command-"))
+                && p.join("SKILL.md").is_file()
+                && seen.insert(name.clone())
+            {
                 out.push((name, p));
             }
         }
@@ -157,11 +161,12 @@ pub fn install_skills_for_scope(global: bool, cwd: &Path, home: &Path, dry_run: 
             atomic_write(&target.skills_dir.join(MANIFEST_NAME), json.as_bytes())?;
         }
 
-        // Also sync read-only agent files where supported (Claude, OpenCode, Codex).
+        // Also sync read-only agent files where supported (Claude, OpenCode, Factory Droid, Codex).
         if let Some(agents_dir) = &target.agents_dir {
             let (src_dir, ext) = match target.runtime {
                 SupportedRuntime::Claude => (repo_root.join(".claude").join("agents"), ".md"),
                 SupportedRuntime::OpenCode => (repo_root.join(".opencode").join("agent"), ".md"),
+                SupportedRuntime::Factory => (repo_root.join(".factory").join("droids"), ".md"),
                 SupportedRuntime::Codex => (repo_root.join(".codex").join("agents"), ".toml"),
                 _ => continue,
             };

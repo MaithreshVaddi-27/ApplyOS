@@ -13,6 +13,7 @@ pub enum InstallScope {
 pub enum SupportedRuntime {
     Claude,
     OpenCode,
+    Factory,
     Codex,
     Agents,
     Antigravity,
@@ -22,6 +23,7 @@ impl SupportedRuntime {
     pub const ALL: &'static [Self] = &[
         Self::Claude,
         Self::OpenCode,
+        Self::Factory,
         Self::Codex,
         Self::Agents,
         Self::Antigravity,
@@ -186,7 +188,7 @@ pub fn resolve_paths(scope: InstallScope, cwd: &Path, home: &Path) -> ResolvedPa
     }
 }
 
-/// Map skill & agent directories across Claude Code, OpenCode, Codex CLI, ZCode, and Antigravity.
+/// Map skill & agent directories across Claude Code, OpenCode, Factory Droid, FreeBuff, Codex CLI, ZCode, and Antigravity.
 pub fn resolve_runtime_targets(global: bool, cwd: &Path, home: &Path) -> Vec<RuntimeTarget> {
     SupportedRuntime::ALL
         .iter()
@@ -202,6 +204,11 @@ pub fn resolve_runtime_targets(global: bool, cwd: &Path, home: &Path) -> Vec<Run
                         runtime: rt,
                         skills_dir: cwd.join(".opencode").join("skills"),
                         agents_dir: Some(cwd.join(".opencode").join("agent")),
+                    },
+                    SupportedRuntime::Factory => RuntimeTarget {
+                        runtime: rt,
+                        skills_dir: cwd.join(".factory").join("skills"),
+                        agents_dir: Some(cwd.join(".factory").join("droids")),
                     },
                     SupportedRuntime::Codex => RuntimeTarget {
                         runtime: rt,
@@ -230,6 +237,11 @@ pub fn resolve_runtime_targets(global: bool, cwd: &Path, home: &Path) -> Vec<Run
                         agents_dir: Some(cfg.join("opencode").join("agent")),
                     }
                 }
+                SupportedRuntime::Factory => RuntimeTarget {
+                    runtime: rt,
+                    skills_dir: home.join(".factory").join("skills"),
+                    agents_dir: Some(home.join(".factory").join("droids")),
+                },
                 SupportedRuntime::Codex => RuntimeTarget {
                     runtime: rt,
                     skills_dir: home.join(".codex").join("skills"),

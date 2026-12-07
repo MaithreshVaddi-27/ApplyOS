@@ -77,10 +77,11 @@ See [`input/README.md`](input/README.md) for formats and the step-by-step.
 
 | Folder | Runtime | Role |
 |---|---|---|
-| `.claude/` | Claude Code | `commands/` (the 12 slash commands), `skills/` (the methodology skills), `settings.json` permissions |
-| `.agents/skills/` | Codex, Antigravity, any runtime | Portal-search CLIs (one per job board) + byte-identical mirrors of the methodology skills (enforced by CI) |
-| `.opencode/` | OpenCode (reference runtime) | Command adapters + subagent, thin pointers to `.claude` specs |
-| `.codex/` | Codex CLI | Agent mirror (thin pointer) |
+| `.claude/` | Claude Code | `commands/` (the 12 slash commands), `skills/` (methodology skills), `agents/` (read-only subagents), `settings.json` |
+| `.agents/skills/` | Droid, FreeBuff, Codex, Antigravity, OpenCode, Claude Code | Portable `agentskills.io` hub: 13 portal-search CLIs, byte-identical skill mirrors, and 12 `source-command-*` thin command wrappers |
+| `.opencode/` | OpenCode | Command adapters (`command/`) + read-only subagents (`agent/`), thin pointers to `.claude/` specs |
+| `.factory/` | Factory Droid (`droid`) | Read-only custom droids (`droids/*.md`); commands and skills load natively via `.agents/skills/` and `AGENTS.md` |
+| `.codex/` | Codex CLI | Agent mirrors (`agents/*.toml`) |
 | `.github/` | CI | Lint + security guards + the Python test suite + a docs/link check + LaTeX smoke + CLI typechecks |
 
 The workflow logic lives in the markdown specs (`.claude/commands/` and

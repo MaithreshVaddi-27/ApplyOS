@@ -83,7 +83,14 @@ const SHORT_TECH_KEYWORDS: &[&str] = &["go", "sql", "aws", "gcp", "c++", "c#", "
 pub fn keyword_gaps(title: &str, description: &str, skills: &[String]) -> (Vec<String>, Vec<String>) {
     let noise: HashSet<&str> = [
         "with", "will", "from", "have", "this", "that", "team", "work", "role", "your", "their",
-        "join", "help", "strong", "more", "than", "also", "such", "about", "into",
+        "join", "help", "strong", "more", "than", "also", "such", "about", "into", "software",
+        "engineer", "engineering", "developer", "backend", "frontend", "fullstack", "systems",
+        "build", "building", "experience", "years", "year", "looking", "using", "design",
+        "services", "requirements", "required", "preferred", "responsibilities", "solutions",
+        "ability", "skills", "skill", "including", "across", "must", "within", "platform",
+        "product", "company", "fast", "high", "scale", "scalable", "good", "great", "plus",
+        "bonus", "knowledge", "understanding", "fundamentals", "apis", "api", "batch", "only",
+        "graduates", "fresher", "intern", "internship", "remote", "hybrid", "india", "global",
     ]
     .into_iter()
     .collect();
@@ -95,7 +102,11 @@ pub fn keyword_gaps(title: &str, description: &str, skills: &[String]) -> (Vec<S
             .split(|c: char| !c.is_ascii_alphanumeric() && !matches!(c, '+' | '#' | '.'))
         {
             let tok = raw_tok.trim_matches('.');
-            if (tok.len() > 3 || SHORT_TECH_KEYWORDS.contains(&tok)) && !noise.contains(tok) {
+            let is_numeric_only = !tok.is_empty() && tok.bytes().all(|b| b.is_ascii_digit());
+            if !is_numeric_only
+                && (tok.len() > 3 || SHORT_TECH_KEYWORDS.contains(&tok))
+                && !noise.contains(tok)
+            {
                 *map.entry(tok.to_string()).or_insert(0) += weight;
             }
         }
@@ -275,23 +286,32 @@ pub fn render_moderncv(profile: &CandidateProfile, bullets: &[String]) -> String
         format!("\\section{{Experience}}\n{entries}\n")
     };
 
+    // Avoid duplicating experience bullets into "Relevant Highlights" when structured Experience exists.
+    let highlights_sec = if profile.experience.is_empty() {
+        format!(
+            "\\section{{Relevant Highlights}}\n\\begin{{itemize}}\n{bullet_items}\n\\end{{itemize}}\n\n"
+        )
+    } else {
+        String::new()
+    };
+
     format!(
         "\\documentclass[11pt,a4paper,sans]{{moderncv}}\n\
 \\moderncvstyle{{banking}}\n\
 \\moderncvcolor{{blue}}\n\
 \\usepackage[utf8]{{inputenc}}\n\
 \\usepackage[scale=0.80]{{geometry}}\n\
+\\nopagenumbers{{}}\n\
+\\renewcommand*{{\\mobilephonesymbol}}{{Tel:~}}\n\
+\\renewcommand*{{\\emailsymbol}}{{Email:~}}\n\
+\\renewcommand*{{\\addresssymbol}}{{}}\n\
 \\name{{{}}}{{{}}}\n\
 {loc_line}{phone_line}\\email{{{}}}\n\n\
 \\begin{{document}}\n\
 \\makecvtitle\n\n\
 {summary_sec}{exp_sec}\\section{{Core Skills}}\n\
 {skills}\n\n\
-\\section{{Relevant Highlights}}\n\
-\\begin{{itemize}}\n\
-{bullet_items}\n\
-\\end{{itemize}}\n\n\
-{edu_sec}\\end{{document}}\n",
+{highlights_sec}{edu_sec}\\end{{document}}\n",
         escape_latex(first),
         escape_latex(last_safe),
         escape_latex(&profile.email),
@@ -342,7 +362,29 @@ pub fn build_application_pack(
         (render_standalone_cv(profile, &bullets), "standalone".to_string())
     };
 
-    let md_bullets = bullets.iter().map(|b| format!("- {b}")).collect::<Vec<_>>().join("\n");
+    let summary_md = profile
+        .summary
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| format!("\n## Summary\n{}\n", s.trim()))
+        .unwrap_or_default();
+    let exp_or_highlights_md = if !profile.experience.is_empty() {
+        let entries: Vec<String> = profile
+            .experience
+            .iter()
+            .map(|ex| {
+                let items: Vec<String> = ex.bullets.iter().take(4).map(|b| format!("- {}", b.text)).collect();
+                format!("### {} — {} ({})\n{}", ex.role, ex.company, ex.period, items.join("\n"))
+            })
+            .collect();
+        format!("## Experience\n{}\n", entries.join("\n\n"))
+    } else {
+        let md_bullets = bullets.iter().map(|b| format!("- {b}")).collect::<Vec<_>>().join("\n");
+        format!(
+            "## Relevant Highlights\n{}\n",
+            if md_bullets.is_empty() { "- (No matching bullets in profile)" } else { &md_bullets }
+        )
+    };
     let edu_md = if profile.education.is_empty() {
         String::new()
     } else {
@@ -354,11 +396,12 @@ pub fn build_application_pack(
         format!("\n## Education\n{}\n", lines.join("\n"))
     };
     let resume_markdown = format!(
-        "# {}\n{}\n\n## Core Skills\n{}\n\n## Relevant Highlights\n{}\n{edu_md}",
+        "# {}\n{}{}\n\n## Core Skills\n{}\n\n{}{edu_md}",
         profile.name,
         profile.email,
+        summary_md,
         profile.skills.join(", "),
-        if md_bullets.is_empty() { "- (No matching bullets in profile)" } else { &md_bullets }
+        exp_or_highlights_md,
     );
     let pitch = format!(
         "Applying for {title} at {company}. Core alignment: {}.",
@@ -632,9 +675,12 @@ mod tests {
         assert!(tex.contains("40\\%"));
         assert!(!tex.contains("kubernetes"));
 
-        let pack = build_application_pack(&prof, "Acme", "Rust Python Engineer", "Need Python and Kubernetes", None, true);
+        let pack = build_application_pack(&prof, "Acme", "Rust Python Engineer", "Need Python and Kubernetes 2026 backend systems", None, true);
         assert_eq!(pack.template_kind, "moderncv");
         assert!(pack.tex.contains("\\documentclass[11pt,a4paper,sans]{moderncv}"));
+        assert!(!pack.tex.contains("\\section{Relevant Highlights}"), "must not duplicate experience bullets");
+        assert!(pack.resume_markdown.contains("## Experience"));
+        assert!(!pack.gaps.iter().any(|g| g == "2026" || g == "backend" || g == "systems"));
         assert_eq!(pack.traces[0].source, "exp[0]");
 
         let prep = build_interview_prep(&prof, "Acme", "Rust Python Engineer", "Need Python and Kubernetes");

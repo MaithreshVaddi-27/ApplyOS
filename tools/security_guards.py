@@ -468,7 +468,7 @@ def _settings_entry_covered(entry: str, allow_resources: list[str]) -> bool:
 
 
 def check_opencode() -> None:
-    """Pin opencode.json (reference runtime) against .claude/settings.json drift.
+    """Pin opencode.json against .claude/settings.json parity.
 
     T1: security_guards never read opencode.json, so a glob-vs-per-portal edit
     in one file silently diverged from the other. This fails closed when:
@@ -531,11 +531,11 @@ def check_opencode() -> None:
                     and not _settings_entry_covered(entry, allow_resources):
                 errors.append(
                     f"opencode.json: no allow rule covers .claude/settings.json entry {entry!r}. "
-                    "Keep the reference runtime's allowlist in sync with Claude Code's."
+                    "Keep opencode.json in sync with .claude/settings.json."
                 )
         # T-M3, reverse direction: every allow rule in opencode.json must have
-        # a covering entry in settings.json, so a widening on the reference
-        # runtime (e.g. {"resource": "curl *", "effect": "allow"}) fails here
+        # a covering entry in settings.json, so a widening in opencode.json
+        # (e.g. {"resource": "curl *", "effect": "allow"}) fails here
         # instead of passing silently.
         settings_entries = [e for e in allow if isinstance(e, str)]
         for rule in rules:

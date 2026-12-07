@@ -1,0 +1,321 @@
+use crate::{compute_skill_gaps, find_scoring_model, load_profile_or_default};
+use anyhow::Result;
+use applyos_core::{
+    detect_latex_engines, evaluate_posting_with_options, resolve_runtime_targets, ApplyosStore,
+    Candidate, ResolvedPaths,
+};
+use applyos_docgen::build_interview_prep;
+use serde_json::{json, Value};
+use std::io::{BufRead, Write};
+use std::path::Path;
+
+fn tool_definitions() -> Value {
+    json!([
+        {
+            "name": "applyos_doctor",
+            "description": "Inspect resolved ApplyOS workspace paths, database status, TeX engines, and configured agent runtime targets.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "applyos_rank",
+            "description": "Rank stored job postings from SQLite against framework/scoring.json, 9 fit gates, and staleness window.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "query": { "type": "string", "description": "FTS search query or '*' for all stored postings" },
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 100 },
+                    "maxAgeDays": { "type": "integer", "minimum": 1, "maximum": 365 }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "applyos_detail",
+            "description": "Look up a stored job posting by URL or posting ID.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "ref": { "type": "string", "description": "Canonical posting URL or stored ID" }
+                },
+                "required": ["ref"],
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "applyos_tracker_list",
+            "description": "List tracked job applications (read-only).",
+            "inputSchema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "applyos_upskill",
+            "description": "Aggregate missing skill gaps across stored job postings relative to the candidate profile.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 50 }
+                },
+                "additionalProperties": false
+            }
+        },
+        {
+            "name": "applyos_interview_prep",
+            "description": "Generate a grounded interview prep pack and gap analysis for a target company and role.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "company": { "type": "string" },
+                    "role": { "type": "string" },
+                    "description": { "type": "string" }
+                },
+                "required": ["company", "role"],
+                "additionalProperties": false
+            }
+        }
+    ])
+}
+
+fn call_tool(name: &str, args: &Value, paths: &ResolvedPaths, cwd: &Path) -> Result<Value> {
+    match name {
+        "applyos_doctor" => {
+            let db_exists = paths.db_path.exists();
+            let posting_count = if db_exists {
+                ApplyosStore::open(&paths.db_path).and_then(|s| s.count_postings()).unwrap_or(0)
+            } else {
+                0
+            };
+            let home = dirs::home_dir().unwrap_or_else(|| cwd.to_path_buf());
+            let runtimes: Vec<Value> = resolve_runtime_targets(paths.is_global, cwd, &home)
+                .into_iter()
+                .map(|t| {
+                    json!({
+                        "runtime": format!("{:?}", t.runtime),
+                        "skillsDir": t.skills_dir,
+                        "skillsInstalled": t.skills_dir.exists(),
+                    })
+                })
+                .collect();
+            let tex = detect_latex_engines(None);
+            Ok(json!({
+                "scope": if paths.is_global { "global" } else { "project" },
+                "dbPath": paths.db_path,
+                "dbExists": db_exists,
+                "storedPostings": posting_count,
+                "latexAvailable": tex.selected.is_some(),
+                "runtimes": runtimes,
+            }))
+        }
+        "applyos_rank" => {
+            let query = args.get("query").and_then(Value::as_str).unwrap_or("*");
+            let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(20).clamp(1, 100) as usize;
+            let max_age = args.get("maxAgeDays").and_then(Value::as_i64).unwrap_or(30).max(1);
+
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let model = find_scoring_model(cwd);
+            let prof = load_profile_or_default(None, &paths.profile_dir).unwrap_or_default();
+            let cand = Candidate {
+                stage: prof.stage.unwrap_or_else(|| "fresher".into()),
+                skills: prof.skills,
+                locations: prof.location.into_iter().collect(),
+                grad_year: prof.grad_year.or(prof.graduation_year),
+                stipend_floor: prof.stipend_floor,
+                ctc_floor: prof.ctc_floor,
+                notice_period_days: prof.notice_period_days,
+                timezone: prof.timezone,
+            };
+            let rows = if query.trim() == "*" || query.trim().is_empty() {
+                store.list_postings(limit).unwrap_or_default()
+            } else {
+                store.search_fts(query.trim(), limit).unwrap_or_default()
+            };
+            let scored: Vec<Value> = rows
+                .into_iter()
+                .map(|p| {
+                    let ev = evaluate_posting_with_options(
+                        &p.title,
+                        &p.description,
+                        p.location.as_deref(),
+                        p.posted_date.as_deref(),
+                        Some(max_age),
+                        &cand,
+                        &model,
+                    );
+                    json!({ "posting": p, "evaluation": ev })
+                })
+                .collect();
+            Ok(json!({ "count": scored.len(), "results": scored }))
+        }
+        "applyos_detail" => {
+            let target = args
+                .get("ref")
+                .and_then(Value::as_str)
+                .ok_or_else(|| anyhow::anyhow!("missing required parameter: ref"))?;
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let item = store
+                .find_posting_by_url(target)?
+                .ok_or_else(|| anyhow::anyhow!("posting not found: {target}"))?;
+            Ok(serde_json::to_value(item)?)
+        }
+        "applyos_tracker_list" => {
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let entries = store.list_tracker(None)?;
+            Ok(json!({ "count": entries.len(), "entries": entries }))
+        }
+        "applyos_upskill" => {
+            let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(10).clamp(1, 50) as usize;
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let prof = load_profile_or_default(None, &paths.profile_dir).unwrap_or_default();
+            let postings = store.list_postings(250).unwrap_or_default();
+            let gaps = compute_skill_gaps(&postings, &prof.skills, limit);
+            Ok(json!({ "postingsScanned": postings.len(), "gaps": gaps }))
+        }
+        "applyos_interview_prep" => {
+            let company = args
+                .get("company")
+                .and_then(Value::as_str)
+                .ok_or_else(|| anyhow::anyhow!("missing required parameter: company"))?;
+            let role = args
+                .get("role")
+                .and_then(Value::as_str)
+                .ok_or_else(|| anyhow::anyhow!("missing required parameter: role"))?;
+            let description = args.get("description").and_then(Value::as_str).unwrap_or("");
+            let prof = load_profile_or_default(None, &paths.profile_dir).unwrap_or_default();
+            let prep = build_interview_prep(&prof, company, role, description);
+            Ok(serde_json::to_value(prep)?)
+        }
+        _ => Err(anyhow::anyhow!("unknown MCP tool: {name}")),
+    }
+}
+
+/// Handle a single JSON-RPC 2.0 request. Returns `None` for notifications.
+pub(crate) fn handle_rpc_request(req: &Value, paths: &ResolvedPaths, cwd: &Path) -> Option<Value> {
+    let id = req.get("id")?.clone();
+    let method = req.get("method").and_then(Value::as_str).unwrap_or("");
+
+    let resp = match method {
+        "initialize" => json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "result": {
+                "protocolVersion": "2024-11-05",
+                "capabilities": { "tools": {} },
+                "serverInfo": { "name": "applyos", "version": env!("CARGO_PKG_VERSION") }
+            }
+        }),
+        "ping" => json!({ "jsonrpc": "2.0", "id": id, "result": {} }),
+        "tools/list" => json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "result": { "tools": tool_definitions() }
+        }),
+        "tools/call" => {
+            let params = req.get("params").unwrap_or(&Value::Null);
+            let tool_name = params.get("name").and_then(Value::as_str).unwrap_or("");
+            let args = params.get("arguments").unwrap_or(&Value::Null);
+            match call_tool(tool_name, args, paths, cwd) {
+                Ok(payload) => json!({
+                    "jsonrpc": "2.0",
+                    "id": id,
+                    "result": {
+                        "content": [{ "type": "text", "text": serde_json::to_string_pretty(&payload).unwrap_or_default() }],
+                        "isError": false
+                    }
+                }),
+                Err(err) => json!({
+                    "jsonrpc": "2.0",
+                    "id": id,
+                    "result": {
+                        "content": [{ "type": "text", "text": format!("error: {err}") }],
+                        "isError": true
+                    }
+                }),
+            }
+        }
+        _ => json!({
+            "jsonrpc": "2.0",
+            "id": id,
+            "error": { "code": -32601, "message": format!("Method not found: {method}") }
+        }),
+    };
+    Some(resp)
+}
+
+/// Run the newline-delimited JSON-RPC 2.0 MCP server over stdin/stdout.
+pub fn run_mcp_stdio(paths: &ResolvedPaths, cwd: &Path) -> Result<()> {
+    let stdin = std::io::stdin();
+    let stdout = std::io::stdout();
+    let mut out = stdout.lock();
+
+    for line in stdin.lock().lines() {
+        let line = line?;
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Ok(req) = serde_json::from_str::<Value>(trimmed) else {
+            let err = json!({
+                "jsonrpc": "2.0",
+                "id": Value::Null,
+                "error": { "code": -32700, "message": "Parse error" }
+            });
+            writeln!(out, "{err}")?;
+            out.flush()?;
+            continue;
+        };
+        if let Some(resp) = handle_rpc_request(&req, paths, cwd) {
+            writeln!(out, "{resp}")?;
+            out.flush()?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use applyos_core::{resolve_paths, InstallScope};
+
+    #[test]
+    fn mcp_initialize_list_and_doctor_work_offline() {
+        let dir = std::env::temp_dir().join(format!("applyos_mcp_test_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let paths = resolve_paths(InstallScope::Project, &dir, &dir);
+
+        let init = handle_rpc_request(&json!({ "jsonrpc": "2.0", "id": 1, "method": "initialize" }), &paths, &dir).unwrap();
+        assert_eq!(init["result"]["protocolVersion"], "2024-11-05");
+        assert_eq!(init["result"]["serverInfo"]["name"], "applyos");
+
+        // Notification must emit no response.
+        assert!(handle_rpc_request(&json!({ "jsonrpc": "2.0", "method": "notifications/initialized" }), &paths, &dir).is_none());
+
+        let listed = handle_rpc_request(&json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" }), &paths, &dir).unwrap();
+        let tools = listed["result"]["tools"].as_array().unwrap();
+        assert!(tools.iter().any(|t| t["name"] == "applyos_doctor"));
+        assert!(tools.iter().any(|t| t["name"] == "applyos_rank"));
+
+        let doc = handle_rpc_request(
+            &json!({ "jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": { "name": "applyos_doctor", "arguments": {} } }),
+            &paths,
+            &dir,
+        )
+        .unwrap();
+        assert_eq!(doc["result"]["isError"], false);
+
+        let unknown = handle_rpc_request(
+            &json!({ "jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": { "name": "missing_tool", "arguments": {} } }),
+            &paths,
+            &dir,
+        )
+        .unwrap();
+        assert_eq!(unknown["result"]["isError"], true);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

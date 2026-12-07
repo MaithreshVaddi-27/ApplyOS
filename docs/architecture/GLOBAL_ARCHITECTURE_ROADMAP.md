@@ -1,6 +1,6 @@
 # ApplyOS Global-First Architecture, File Structure & Roadmap
 
-> **Purpose:** Blueprint for evolving ApplyOS from its legacy India + global-remote baseline into a global, local-first career & application engineering suite backed by native Rust performance (`applyos-rs/`), open standards (`JSON Resume v1.0.0`), multi-currency normalization, and regional ATS/board coverage across North America, Europe/UK, APAC, India, and Global-Remote.
+> **Purpose:** Blueprint for evolving ApplyOS into a global-first, runtime-agnostic career & application engineering suite backed by native Rust performance (`applyos-rs/`), open standards (`JSON Resume v1.0.0`, `AGENTS.md`, `agentskills.io`), multi-currency normalization, and regional ATS/board coverage across North America, Europe/UK, APAC, India, and Global-Remote. See [MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md](MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md) for the multi-agent parity design (`Claude Code`, `OpenCode`, `Factory Droid`, `FreeBuff`, `Codex CLI`, `Antigravity`), clean target directory layout, and `applyos mcp` roadmap.
 
 ---
 

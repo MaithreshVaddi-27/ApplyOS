@@ -263,6 +263,46 @@ pub fn language_gate(description: &str) -> GateResult {
     pass("language")
 }
 
+fn parse_required_min_years(lower: &str) -> Option<u32> {
+    let bytes = lower.as_bytes();
+    for (idx, _) in lower.match_indices("year") {
+        // Scan backwards over optional whitespace, optional '+'/'-', and digits.
+        let mut end = idx;
+        while end > 0 && bytes[end - 1].is_ascii_whitespace() {
+            end -= 1;
+        }
+        if end > 0 && matches!(bytes[end - 1], b'+' | b'-') {
+            end -= 1;
+            while end > 0 && bytes[end - 1].is_ascii_whitespace() {
+                end -= 1;
+            }
+        }
+        let mut start = end;
+        while start > 0 && bytes[start - 1].is_ascii_digit() {
+            start -= 1;
+        }
+        if start == end {
+            continue;
+        }
+        let Ok(yrs) = lower[start..end].parse::<u32>() else {
+            continue;
+        };
+        if !(1..=30).contains(&yrs) {
+            continue;
+        }
+        // Check context after digits ("years of experience", "years experience", "yrs")
+        let after = &lower[idx..lower.len().min(idx + 32)];
+        let before = &lower[start.saturating_sub(24)..start];
+        if (after.contains("experience") || after.contains("exp") || before.contains("experience") || before.contains("minimum") || before.contains("at least"))
+            && !before.contains("bond")
+            && !before.contains("within")
+        {
+            return Some(yrs);
+        }
+    }
+    None
+}
+
 pub fn eligibility_gate(description: &str) -> GateResult {
     if description.trim().is_empty() {
         return not_evaluated("eligibility");
@@ -287,6 +327,31 @@ pub fn eligibility_gate(description: &str) -> GateResult {
         }
     }
     pass("eligibility")
+}
+
+/// Evaluate citizenship/clearance rules plus stage-appropriate experience-floor checks.
+pub fn eligibility_for_candidate(description: &str, candidate: &Candidate) -> GateResult {
+    let base = eligibility_gate(description);
+    if base.verdict != GateVerdict::PASS {
+        return base;
+    }
+    if candidate.stage == "fresher" || candidate.stage == "student" {
+        let lower = description.to_lowercase();
+        let threshold = if candidate.stage == "student" { 2 } else { 3 };
+        if let Some(min_years) = parse_required_min_years(&lower) {
+            if min_years >= threshold {
+                return GateResult {
+                    gate: "eligibility".into(),
+                    verdict: GateVerdict::FAIL,
+                    note: format!(
+                        "seniority mismatch: posting asks for {min_years}+ years experience (stage '{}')",
+                        candidate.stage
+                    ),
+                };
+            }
+        }
+    }
+    base
 }
 
 pub fn batch_gate(description: &str, candidate: &Candidate) -> GateResult {
@@ -566,7 +631,68 @@ pub fn compute_dedupe_key(company: &str, title: &str, location: Option<&str>, ur
     )
 }
 
-/// Evaluate all 9 gates + stage-weighted score over a posting & candidate.
+const TECH_SKILL_LEXICON: &[(&str, &str)] = &[
+    ("rust", "Rust"),
+    ("python", "Python"),
+    ("golang", "Go"),
+    ("go", "Go"),
+    ("java", "Java"),
+    ("kotlin", "Kotlin"),
+    ("typescript", "TypeScript"),
+    ("javascript", "JavaScript"),
+    ("c++", "C++"),
+    ("c#", "C#"),
+    ("sql", "SQL"),
+    ("postgresql", "PostgreSQL"),
+    ("postgres", "PostgreSQL"),
+    ("mysql", "MySQL"),
+    ("sqlite", "SQLite"),
+    ("redis", "Redis"),
+    ("mongodb", "MongoDB"),
+    ("kafka", "Kafka"),
+    ("rabbitmq", "RabbitMQ"),
+    ("docker", "Docker"),
+    ("kubernetes", "Kubernetes"),
+    ("k8s", "Kubernetes"),
+    ("terraform", "Terraform"),
+    ("aws", "AWS"),
+    ("gcp", "GCP"),
+    ("azure", "Azure"),
+    ("linux", "Linux"),
+    ("git", "Git"),
+    ("react", "React"),
+    ("next.js", "Next.js"),
+    ("node.js", "Node.js"),
+    ("nodejs", "Node.js"),
+    ("django", "Django"),
+    ("fastapi", "FastAPI"),
+    ("spring", "Spring"),
+    ("graphql", "GraphQL"),
+    ("grpc", "gRPC"),
+    ("ci/cd", "CI/CD"),
+    ("prometheus", "Prometheus"),
+    ("grafana", "Grafana"),
+    ("pytorch", "PyTorch"),
+    ("tensorflow", "TensorFlow"),
+    ("spark", "Apache Spark"),
+    ("airflow", "Airflow"),
+];
+
+fn normalize_skill_key(raw: &str) -> String {
+    match raw.trim().to_lowercase().as_str() {
+        "golang" | "go" => "go".into(),
+        "postgres" | "postgresql" => "postgresql".into(),
+        "k8s" | "kubernetes" => "kubernetes".into(),
+        "node" | "nodejs" | "node.js" => "node.js".into(),
+        "next" | "nextjs" | "next.js" => "next.js".into(),
+        "ts" | "typescript" => "typescript".into(),
+        "js" | "javascript" => "javascript".into(),
+        "py" | "python" => "python".into(),
+        other => other.into(),
+    }
+}
+
+/// Evaluate all 9 gates (+ optional `stale_gate`) and stage-weighted score over a posting & candidate.
 pub fn evaluate_posting(
     title: &str,
     description: &str,
@@ -574,8 +700,21 @@ pub fn evaluate_posting(
     candidate: &Candidate,
     model: &ScoringModel,
 ) -> EvaluationResult {
-    let gates = vec![
-        eligibility_gate(description),
+    evaluate_posting_with_options(title, description, location, None, None, candidate, model)
+}
+
+/// Extended posting evaluation accepting optional `posted_date` and `max_age_days` staleness window.
+pub fn evaluate_posting_with_options(
+    title: &str,
+    description: &str,
+    location: Option<&str>,
+    posted_date: Option<&str>,
+    max_age_days: Option<i64>,
+    candidate: &Candidate,
+    model: &ScoringModel,
+) -> EvaluationResult {
+    let mut gates = vec![
+        eligibility_for_candidate(description, candidate),
         location_gate(location, candidate),
         language_gate(description),
         batch_gate(description, candidate),
@@ -585,23 +724,50 @@ pub fn evaluate_posting(
         notice_gate(description, candidate),
         timezone_gate(description, candidate),
     ];
+    if posted_date.is_some() || max_age_days.is_some() {
+        let today = chrono::Local::now().date_naive();
+        gates.push(stale_gate(posted_date, max_age_days.unwrap_or(30), today));
+    }
     let pass = gates.iter().all(|g| g.verdict != GateVerdict::FAIL);
 
     let text = format!("{title} {description}").to_lowercase();
-    let mut hits = Vec::new();
-    let mut gaps = Vec::new();
-    for skill in &candidate.skills {
-        if text.contains(&skill.to_lowercase()) {
-            hits.push(skill.clone());
-        } else {
-            gaps.push(skill.clone());
+    let cand_keys: std::collections::HashSet<String> =
+        candidate.skills.iter().map(|s| normalize_skill_key(s)).collect();
+
+    // Build JD-requested skill list from both candidate's declared skills mentioned in the JD
+    // and canonical tech lexicon entries present on word boundaries, avoiding penalizing broad profiles.
+    let mut jd_skills: Vec<(String, String)> = Vec::new();
+    let mut seen_keys = std::collections::HashSet::new();
+    for cand_skill in &candidate.skills {
+        let lower_skill = cand_skill.trim().to_lowercase();
+        let key = normalize_skill_key(cand_skill);
+        if !lower_skill.is_empty() && contains_word_ascii(&text, &lower_skill) && seen_keys.insert(key.clone()) {
+            jd_skills.push((key, cand_skill.clone()));
+        }
+    }
+    for &(token, display) in TECH_SKILL_LEXICON {
+        if contains_word_ascii(&text, token) {
+            let key = normalize_skill_key(token);
+            if seen_keys.insert(key.clone()) {
+                jd_skills.push((key, display.to_string()));
+            }
         }
     }
 
-    let tech_raw = if candidate.skills.is_empty() {
+    let mut hits = Vec::new();
+    let mut gaps = Vec::new();
+    for (key, display) in &jd_skills {
+        if cand_keys.contains(key) {
+            hits.push(display.clone());
+        } else {
+            gaps.push(display.clone());
+        }
+    }
+
+    let tech_raw = if jd_skills.is_empty() || candidate.skills.is_empty() {
         0.5
     } else {
-        hits.len() as f64 / candidate.skills.len() as f64
+        hits.len() as f64 / jd_skills.len() as f64
     };
 
     let weights = model
@@ -619,7 +785,7 @@ pub fn evaluate_posting(
         _ => 0.75,
     };
 
-    let (num, denom) = if candidate.skills.is_empty() {
+    let (num, denom) = if candidate.skills.is_empty() && jd_skills.is_empty() {
         (weights.experience * exp_raw, weights.experience)
     } else {
         (
@@ -715,5 +881,42 @@ mod tests {
         // Band aligns with rounded score cleanly.
         let model = ScoringModel::default();
         assert_eq!(model.band_for(60.0), Band::GoodFit);
+
+        // Broad candidate profiles are scored against JD-requested skills, not penalized for extra skills.
+        let broad = Candidate {
+            stage: "fresher".into(),
+            skills: vec![
+                "Go", "Python", "Rust", "SQL", "PostgreSQL", "Redis", "Docker", "Kubernetes", "AWS", "Linux", "Git", "Kafka",
+            ]
+            .into_iter()
+            .map(String::from)
+            .collect(),
+            locations: vec!["Bengaluru".into()],
+            ..Default::default()
+        };
+        let eval_jd = evaluate_posting(
+            "Backend Software Engineer",
+            "Looking for strong Go, PostgreSQL, and Redis fundamentals for backend APIs.",
+            Some("Bengaluru, India"),
+            &broad,
+            &model,
+        );
+        assert!(eval_jd.score >= 85.0, "expected Strong Fit score >= 85, got {}", eval_jd.score);
+        assert_eq!(eval_jd.verdict, Band::StrongFit);
+        assert!(eval_jd.gaps.is_empty());
+
+        // Fresher seniority guard vetoes roles requiring 5+ years experience.
+        let senior_jd = evaluate_posting_with_options(
+            "Senior Platform Engineer",
+            "Minimum 5+ years of experience with Go and Kubernetes required.",
+            Some("Bengaluru"),
+            Some("2025-01-01"),
+            Some(30),
+            &broad,
+            &model,
+        );
+        assert!(!senior_jd.pass);
+        assert_eq!(senior_jd.gates.iter().find(|g| g.gate == "eligibility").unwrap().verdict, GateVerdict::FAIL);
+        assert_eq!(senior_jd.gates.iter().find(|g| g.gate == "stale").unwrap().verdict, GateVerdict::FLAG);
     }
 }

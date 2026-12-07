@@ -1,10 +1,12 @@
+mod mcp;
 mod skills;
 
 use anyhow::Result;
 use applyos_core::{
     atomic_write, compute_dedupe_key, contains_word_ascii, detect_board_host, detect_latex_engines,
-    evaluate_posting, resolve_paths, resolve_runtime_targets, ApplyosStore, Candidate,
-    EvaluationResult, InstallScope, LatexEngineKind, ScoringModel, StoredPosting, TrackerEntry,
+    evaluate_posting, evaluate_posting_with_options, resolve_paths, resolve_runtime_targets,
+    ApplyosStore, Candidate, EvaluationResult, InstallScope, LatexEngineKind, ScoringModel,
+    StoredPosting, TrackerEntry,
 };
 use applyos_docgen::{
     build_application_pack, build_interview_prep, compile_with_existing_latex, verify_pdf_ats,
@@ -90,20 +92,30 @@ enum Commands {
         #[arg(long)]
         with_skills: bool,
     },
-    /// Standalone setup writing `profile.json`.
+    /// Standalone setup writing `profile.json` (or importing via `--from-profile`).
     Setup {
         #[arg(long)]
-        name: String,
-        #[arg(long)]
-        email: String,
+        from_profile: Option<PathBuf>,
+        #[arg(long, required_unless_present = "from_profile")]
+        name: Option<String>,
+        #[arg(long, required_unless_present = "from_profile")]
+        email: Option<String>,
         #[arg(long)]
         location: Option<String>,
-        #[arg(long, default_value = "fresher")]
-        stage: String,
+        #[arg(long)]
+        stage: Option<String>,
         #[arg(long, value_delimiter = ',')]
         skills: Vec<String>,
         #[arg(long)]
         grad_year: Option<u32>,
+        #[arg(long)]
+        ctc_floor: Option<f64>,
+        #[arg(long)]
+        stipend_floor: Option<f64>,
+        #[arg(long)]
+        notice_period: Option<u32>,
+        #[arg(long)]
+        timezone: Option<String>,
     },
     /// Fetch postings concurrently across native ATS/boards or an external `--format json` plugin into SQLite.
     Scrape {
@@ -146,6 +158,9 @@ enum Commands {
         timezone: Option<String>,
         #[arg(long, default_value_t = 20)]
         limit: usize,
+        /// Staleness threshold in days (flag postings older than N days).
+        #[arg(long, default_value_t = 30)]
+        max_age: i64,
     },
     /// Build tailored `.md` + `.tex` packs (single posting or `--batch file.json`) and compile via installed LaTeX.
     Apply {
@@ -250,6 +265,8 @@ enum Commands {
     Contract,
     /// Show resolved paths, DB status, and runtime skill/agent directories.
     Doctor,
+    /// Run a native Model Context Protocol (MCP) JSON-RPC 2.0 server over stdio.
+    Mcp,
 }
 
 #[derive(Debug, Deserialize)]
@@ -267,7 +284,7 @@ struct BatchInputEntry {
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-struct SkillGapItem {
+pub(crate) struct SkillGapItem {
     skill: String,
     demand_count: usize,
     sample_roles: Vec<String>,
@@ -287,7 +304,7 @@ fn text_has_skill_token(haystack_lower: &str, token: &str) -> bool {
     }
 }
 
-fn compute_skill_gaps(
+pub(crate) fn compute_skill_gaps(
     postings: &[StoredPosting],
     profile_skills: &[String],
     limit: usize,
@@ -328,7 +345,7 @@ fn compute_skill_gaps(
     ranked
 }
 
-fn load_profile_or_default(profile: Option<PathBuf>, profile_dir: &Path) -> Result<CandidateProfile> {
+pub(crate) fn load_profile_or_default(profile: Option<PathBuf>, profile_dir: &Path) -> Result<CandidateProfile> {
     let prof_path = profile.unwrap_or_else(|| profile_dir.join("profile.json"));
     if prof_path.exists() {
         CandidateProfile::from_file(&prof_path)
@@ -389,7 +406,7 @@ fn scope_from_flags(global: bool, project: bool) -> InstallScope {
     }
 }
 
-fn find_scoring_model(cwd: &std::path::Path) -> ScoringModel {
+pub(crate) fn find_scoring_model(cwd: &std::path::Path) -> ScoringModel {
     for p in [
         cwd.join("framework").join("scoring.json"),
         cwd.join("..").join("framework").join("scoring.json"),
@@ -469,18 +486,65 @@ async fn main() -> Result<()> {
                 paths.db_path.display()
             );
         }
-        Commands::Setup { name, email, location, stage, skills: skill_list, grad_year } => {
+        Commands::Setup {
+            from_profile,
+            name,
+            email,
+            location,
+            stage,
+            skills: skill_list,
+            grad_year,
+            ctc_floor,
+            stipend_floor,
+            notice_period,
+            timezone,
+        } => {
             std::fs::create_dir_all(&paths.profile_dir)?;
-            let profile = CandidateProfile {
-                schema_version: Some(1),
-                name,
-                email,
-                location,
-                stage: Some(stage),
-                grad_year,
-                skills: skill_list,
-                ..Default::default()
+            let mut profile = if let Some(src_path) = from_profile {
+                CandidateProfile::from_file(&src_path)?
+            } else {
+                CandidateProfile {
+                    schema_version: Some(1),
+                    name: name.clone().unwrap_or_default(),
+                    email: email.clone().unwrap_or_default(),
+                    ..Default::default()
+                }
             };
+            if let Some(n) = name {
+                profile.name = n;
+            }
+            if let Some(e) = email {
+                profile.email = e;
+            }
+            if let Some(loc) = location {
+                profile.location = Some(loc);
+            }
+            if let Some(st) = stage {
+                profile.stage = Some(st);
+            } else if profile.stage.is_none() {
+                profile.stage = Some("fresher".into());
+            }
+            if !skill_list.is_empty() {
+                profile.skills = skill_list;
+            }
+            if let Some(gy) = grad_year {
+                profile.grad_year = Some(gy);
+            }
+            if let Some(cf) = ctc_floor {
+                profile.ctc_floor = Some(cf);
+            }
+            if let Some(sf) = stipend_floor {
+                profile.stipend_floor = Some(sf);
+            }
+            if let Some(np) = notice_period {
+                profile.notice_period_days = Some(np);
+            }
+            if let Some(tz) = timezone {
+                profile.timezone = Some(tz);
+            }
+            if profile.schema_version.is_none() {
+                profile.schema_version = Some(1);
+            }
             let dest = paths.profile_dir.join("profile.json");
             let json = serde_json::to_string_pretty(&profile)?;
             atomic_write(&dest, json.as_bytes())?;
@@ -553,6 +617,7 @@ async fn main() -> Result<()> {
             notice_period,
             timezone,
             limit,
+            max_age,
         } => {
             let mut store = ApplyosStore::open(&paths.db_path)?;
             let model = find_scoring_model(&cwd);
@@ -575,7 +640,15 @@ async fn main() -> Result<()> {
             let mut scored = Vec::with_capacity(rows.len());
             let mut updated_rows = Vec::with_capacity(rows.len());
             for mut p in rows {
-                let eval = evaluate_posting(&p.title, &p.description, p.location.as_deref(), &cand, &model);
+                let eval = evaluate_posting_with_options(
+                    &p.title,
+                    &p.description,
+                    p.location.as_deref(),
+                    p.posted_date.as_deref(),
+                    Some(max_age),
+                    &cand,
+                    &model,
+                );
                 p.rank_score = Some(eval.score);
                 p.verdict = Some(eval.verdict.as_str().to_string());
                 updated_rows.push(p.clone());
@@ -995,6 +1068,9 @@ async fn main() -> Result<()> {
                 "runtimeTargets": runtimes.iter().map(|t| t.skills_dir.clone()).collect::<Vec<_>>(),
             });
             println!("{}", serde_json::to_string_pretty(&summary)?);
+        }
+        Commands::Mcp => {
+            mcp::run_mcp_stdio(&paths, &cwd)?;
         }
     }
 

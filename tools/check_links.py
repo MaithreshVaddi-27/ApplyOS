@@ -27,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # Directories whose contents are the repository's own documentation.
-DOC_GLOBS = ("docs/**/*.md", "*.md", ".claude/**/*.md", ".agents/**/*.md", ".opencode/**/*.md")
+DOC_GLOBS = ("docs/**/*.md", "*.md", ".claude/**/*.md", ".agents/**/*.md", ".opencode/**/*.md", ".factory/**/*.md")
 
 # Spec files: the ones an agent executes. A wrong path here is a wrong
 # instruction, which is worse than a wrong link in a wiki page.
@@ -37,7 +37,7 @@ SPEC_GLOBS = (".claude/commands/*.md", ".claude/skills/**/*.md")
 # words ("and/or", "read/write") from being read as paths.
 PATH_ROOTS = (
     "input", "output", "workspace", "templates", "tools", "applyos",
-    ".claude", ".agents", ".opencode", ".codex", ".github", "docs", "tests",
+    ".claude", ".agents", ".opencode", ".factory", ".codex", ".github", "docs", "tests",
 )
 
 # A path-looking token: starts at a word boundary, contains a slash, and is

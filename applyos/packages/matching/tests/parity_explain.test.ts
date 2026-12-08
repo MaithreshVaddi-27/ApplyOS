@@ -24,7 +24,7 @@ describe("explain parity fixtures", () => {
       expect(explainedScore(explanation)).toBe(c.expected_score);
       for (const exp of c.expected) {
         const dim = dimensions.find((d) => d.name === exp.name)!;
-        expect(dim.status).toBe(exp.status);
+        expect(dim.status as string).toBe(exp.status);
         expect(dim.weight).toBeCloseTo(exp.weight, 9);
         expect(dim.contribution).toBeCloseTo(exp.contribution, 9);
       }

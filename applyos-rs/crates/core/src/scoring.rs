@@ -166,6 +166,80 @@ pub struct EvaluationResult {
     pub gates: Vec<GateResult>,
     pub strengths: Vec<String>,
     pub gaps: Vec<String>,
+    /// H3 explain-parity: dimension rows mirroring TS `explainDimensions`.
+    /// Behavioral/career are `not evaluated` here (no judgment input in Rust).
+    pub explanation: Vec<ExplainedDimension>,
+}
+
+/// One scored dimension's derivation (TS `ExplainedDimension`).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ExplainedDimension {
+    pub name: String,
+    pub weight: f64,
+    #[serde(rename = "canonicalWeight")]
+    pub canonical_weight: f64,
+    pub raw: f64,
+    pub contribution: f64,
+    pub evidence: String,
+    pub status: String,
+}
+
+/// TS `DimensionInput`.
+#[derive(Debug, Clone)]
+pub struct DimensionInput {
+    pub name: String,
+    pub canonical_weight: f64,
+    pub raw: f64,
+    pub evidence: String,
+}
+
+/// TS `notEvaluated`: a dimension the core did not evaluate.
+pub fn not_evaluated_dimension(name: &str, canonical_weight: f64) -> ExplainedDimension {
+    ExplainedDimension {
+        name: name.to_string(),
+        weight: 0.0,
+        canonical_weight,
+        raw: 0.0,
+        contribution: 0.0,
+        evidence: "not evaluated: no quoted evidence from the posting".to_string(),
+        status: "not evaluated".to_string(),
+    }
+}
+
+/// TS `explainDimensions`: unevaluated dimensions leave the denominator.
+pub fn explain_dimensions(inputs: &[DimensionInput]) -> Vec<ExplainedDimension> {
+    let total_weight: f64 = inputs
+        .iter()
+        .filter(|d| !d.evidence.trim().is_empty())
+        .map(|d| d.canonical_weight)
+        .sum();
+    inputs
+        .iter()
+        .map(|d| {
+            if d.evidence.trim().is_empty() {
+                return not_evaluated_dimension(&d.name, d.canonical_weight);
+            }
+            let weight = if total_weight > 0.0 && d.canonical_weight > 0.0 {
+                d.canonical_weight / total_weight
+            } else {
+                0.0
+            };
+            ExplainedDimension {
+                name: d.name.clone(),
+                weight,
+                canonical_weight: d.canonical_weight,
+                raw: d.raw,
+                contribution: weight * d.raw,
+                evidence: d.evidence.clone(),
+                status: "scored".to_string(),
+            }
+        })
+        .collect()
+}
+
+/// TS `explainedScore`: Σ contribution × 100, rounded the same way.
+pub fn explained_score(dimensions: &[ExplainedDimension]) -> f64 {
+    (100.0 * dimensions.iter().map(|d| d.contribution).sum::<f64>()).round()
 }
 
 fn pass(gate: &str) -> GateResult {
@@ -1118,6 +1192,28 @@ pub fn evaluate_posting_with_options(
     let raw_pct = if denom > 0.0 { (num / denom) * 100.0 } else { 0.0 };
     let score = raw_pct.clamp(0.0, 100.0).round();
 
+    // H3 explain-parity: mirror TS scorePosting's no-judgment shape. The
+    // technical evidence is a posting-quoted skill (hit first, else the
+    // first JD skill present in the text) so the explanation's renormalised
+    // sum still uses the technical dimension exactly as `score` above does.
+    let technical_evidence = hits
+        .first()
+        .cloned()
+        .or_else(|| jd_skills.first().map(|(_, display)| display.clone()))
+        .unwrap_or_default();
+    let title_lower = title.to_lowercase();
+    let experience_evidence = if candidate.skills.iter().any(|s| title_lower.contains(&s.to_lowercase())) {
+        title.to_string()
+    } else {
+        String::new()
+    };
+    let explanation = explain_dimensions(&[
+        DimensionInput { name: "technical".into(), canonical_weight: weights.technical, raw: tech_raw, evidence: technical_evidence },
+        DimensionInput { name: "experience".into(), canonical_weight: weights.experience, raw: exp_raw, evidence: experience_evidence },
+        DimensionInput { name: "behavioral".into(), canonical_weight: weights.behavioral, raw: 0.0, evidence: String::new() },
+        DimensionInput { name: "career".into(), canonical_weight: weights.career, raw: 0.0, evidence: String::new() },
+    ]);
+
     EvaluationResult {
         score,
         verdict: model.band_for(score),
@@ -1125,6 +1221,7 @@ pub fn evaluate_posting_with_options(
         gates,
         strengths: hits,
         gaps,
+        explanation,
     }
 }
 
@@ -1240,5 +1337,51 @@ mod tests {
         assert!(!senior_jd.pass);
         assert_eq!(senior_jd.gates.iter().find(|g| g.gate == "eligibility").unwrap().verdict, GateVerdict::FAIL);
         assert_eq!(senior_jd.gates.iter().find(|g| g.gate == "stale").unwrap().verdict, GateVerdict::FLAG);
+    }
+
+    #[test]
+    fn explain_dimensions_match_shared_fixture() {
+        // Hybrid packet H3-explain-parity: tests/fixtures/parity/explain_cases.json,
+        // also asserted by applyos/packages/matching/tests/parity_explain.test.ts.
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let fixture_path = manifest_dir
+            .join("..").join("..").join("..")
+            .join("tests").join("fixtures").join("parity").join("explain_cases.json");
+        let raw = std::fs::read_to_string(&fixture_path).expect("explain_cases.json must exist");
+        let fixture: serde_json::Value = serde_json::from_str(&raw).expect("fixture is valid JSON");
+        for case in fixture["cases"].as_array().expect("cases array") {
+            let inputs: Vec<DimensionInput> = case["inputs"].as_array().expect("inputs").iter().map(|d| DimensionInput {
+                name: d["name"].as_str().unwrap().to_string(),
+                canonical_weight: d["canonicalWeight"].as_f64().unwrap(),
+                raw: d["raw"].as_f64().unwrap(),
+                evidence: d["evidence"].as_str().unwrap().to_string(),
+            }).collect();
+            let dims = explain_dimensions(&inputs);
+            assert_eq!(explained_score(&dims), case["expected_score"].as_f64().unwrap(), "case {}", case["name"]);
+            for (dim, exp) in dims.iter().zip(case["expected"].as_array().unwrap()) {
+                assert_eq!(dim.name, exp["name"].as_str().unwrap());
+                assert_eq!(dim.status, exp["status"].as_str().unwrap(), "{} {}", case["name"], dim.name);
+                assert!((dim.weight - exp["weight"].as_f64().unwrap()).abs() < 1e-9, "{} weight", dim.name);
+                assert!((dim.contribution - exp["contribution"].as_f64().unwrap()).abs() < 1e-9, "{} contribution", dim.name);
+            }
+        }
+    }
+
+    #[test]
+    fn evaluation_explanation_marks_judgment_dimensions_not_evaluated() {
+        let model = ScoringModel::default();
+        let cand = Candidate {
+            stage: "fresher".into(),
+            skills: vec!["Python".into()],
+            locations: vec!["Bengaluru".into()],
+            ..Default::default()
+        };
+        let r = evaluate_posting("Python Engineer", "We need Python.", Some("Bengaluru"), &cand, &model);
+        assert_eq!(r.explanation.len(), 4);
+        for name in ["behavioral", "career"] {
+            let d = r.explanation.iter().find(|d| d.name == name).unwrap();
+            assert_eq!(d.status, "not evaluated", "{name}");
+            assert_eq!(d.weight, 0.0, "{name}");
+        }
     }
 }

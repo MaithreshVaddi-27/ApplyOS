@@ -123,8 +123,12 @@ function pathForOs(os: PlatformOS) {
  * the target OS. Keeps simulated-path tests and real-host paths both sane.
  */
 function pathFlavor(os: PlatformOS, samples: string[]) {
-  const windowsShaped = samples.some((s) => /^[a-zA-Z]:[\\/]/.test(s) || s.includes("\\"));
-  return windowsShaped ? win32 : pathForOs(os);
+  for (const s of samples) {
+    if (!s) continue;
+    if (/^[a-zA-Z]:[\\/]/.test(s) || s.includes("\\")) return win32;
+    if (s.startsWith("/")) return posix;
+  }
+  return pathForOs(os);
 }
 
 function isRepoRoot(dir: string): boolean {

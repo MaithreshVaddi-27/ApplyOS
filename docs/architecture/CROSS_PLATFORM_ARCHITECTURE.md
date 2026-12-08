@@ -1,7 +1,7 @@
 # ApplyOS Cross-Platform Architecture (P4)
 
 **Date:** 2026-12-06  
-**Inputs:** [BASELINE.md](../audit/BASELINE.md), [MASTER_AUDIT.md](../audit/MASTER_AUDIT.md), [COMPETITOR_ANALYSIS.md](../audit/COMPETITOR_ANALYSIS.md), [RESOURCE_INVENTORY.md](../audit/RESOURCE_INVENTORY.md)  
+**Inputs:** [BASELINE.md](../archive/audit/BASELINE.md), [MASTER_AUDIT.md](../archive/audit/MASTER_AUDIT.md), [COMPETITOR_ANALYSIS.md](../archive/audit/COMPETITOR_ANALYSIS.md), [RESOURCE_INVENTORY.md](../archive/audit/RESOURCE_INVENTORY.md)  
 **Status:** Proposed Architecture (Planning only — no code changes made)
 
 ---

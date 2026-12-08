@@ -310,6 +310,7 @@ The twelve-phase baseline in [docs/PROJECT_BLUEPRINT.md](docs/PROJECT_BLUEPRINT.
 
 - [docs/architecture/GLOBAL_ARCHITECTURE_ROADMAP.md](docs/architecture/GLOBAL_ARCHITECTURE_ROADMAP.md) — global ATS/board expansion, multi-currency FX engine, `JSON Resume v1.0.0`, and regional `RuleSet` presets.
 - [docs/architecture/MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md](docs/architecture/MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md) — multi-agent peer design (`Claude Code`, `OpenCode`, `Factory Droid`, `FreeBuff`, `Codex CLI`, `Antigravity`), `applyos mcp` server, policy compiler, and target consolidated repository layout.
+- [docs/roadmap/hybrid-build-packets/](docs/roadmap/hybrid-build-packets/README.md) — the Rust front-door programme (ADR-0011): H1–H3 parity packets are done and merged, so the standalone binary shares fixtures, gates, contract, profile validation, and score explanations with the TypeScript core. Historical audits are archived under [docs/archive/](docs/archive/audit/MASTER_AUDIT.md).
 
 ## Contributing
 

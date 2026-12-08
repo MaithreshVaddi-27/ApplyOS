@@ -43,10 +43,11 @@ reading the whole repo. Do exactly one packet per session.
 | [H3-gate-parity.md](./H3-gate-parity.md) | H3 | **DONE 2026-12-08** — 35 shared gate cases TS+Rust; batch proximity + CTC scaling fixed in Rust | H3 dedupe |
 | [H3-contract-parity.md](./H3-contract-parity.md) | H3 | **DONE 2026-12-08** — Rust `contract` embeds full TS contract document (`framework/contract.json`), drift-guarded both sides | H3 gates |
 | [H3-profile-parity.md](./H3-profile-parity.md) | H3 | **DONE 2026-12-08** — Rust profile loading mirrors TS `validateProfile` (field-named errors, grounding warnings) | H3 contract |
+| [H3-explain-parity.md](./H3-explain-parity.md) | H3 | **DONE 2026-12-08** — Rust `explain_dimensions` mirrors TS explanation semantics; `docs/audit`+`docs/status` archived | H3 profile |
 
-Status note (2026-12-08): PR #1 (`rust-app` → `main`) is open with all checks
-green, including the first 3-OS `rust-checks` runs (macOS/Ubuntu/Windows).
-Landing via PR remains a maintainer/human step, not a packet.
+Status note (2026-12-08): PR #1 (`rust-app` → `main`) merged (`2cbfc95`) with all
+checks green, including the 3-OS `rust-checks` runs (macOS/Ubuntu/Windows).
+Historical audit/status docs live under `docs/archive/`.
 
 ## Report template (copy into your final message / PR description)
 

@@ -11,8 +11,8 @@ that contains both `applyos/` and `applyos-rs/`). **Timebox:** one session.
 > **Divergence found & fixed in Rust:** `compute_dedupe_key` dropped *all* query
 > params and lowercased URLs vs TS `normalizeUrl` (keeps non-tracking params,
 > case preserved); now mirrors TS via new `normalize_url` in
-> `applyos-rs/crates/core/src/scoring.rs`. **Known gap:** Rust has no
-> `collapseReqSpread` equivalent — collapse cases assert in TS only (H3 unit).
+> `applyos-rs/crates/core/src/scoring.rs`. **Known gap (closed by H3 dedupe
+> unit, 2026-12-08):** Rust `collapse_req_spread` now passes the same cases.
 
 ## Goal (one sentence)
 

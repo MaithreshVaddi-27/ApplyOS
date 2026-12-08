@@ -39,6 +39,7 @@ reading the whole repo. Do exactly one packet per session.
 | [H1-02-embed-and-fail-loud.md](./H1-02-embed-and-fail-loud.md) | H1 | Rust embeds `scoring.json` + `registry.yaml`; silent default fallback removed | H1-01 |
 | [H2-01-isolated-smoke.md](./H2-01-isolated-smoke.md) | H2 | Binary smoke from an isolated directory (no repo/Bun/Python) | H1-02 |
 | [H3-UNIT-TEMPLATE.md](./H3-UNIT-TEMPLATE.md) | H3 | Copy per unit: record TS behaviour → diff Rust → gate → approval | H2-01 |
+| [H3-dedupe-collapse.md](./H3-dedupe-collapse.md) | H3 | **DONE 2026-12-08** — `collapseReqSpread` ported to Rust, parity green | H2-01 |
 
 Status note (2026-12-08): `rust-app` has not yet landed on `main`, so GitHub
 `rust-checks` has never run. Landing via PR is a maintainer/human step, not a packet.

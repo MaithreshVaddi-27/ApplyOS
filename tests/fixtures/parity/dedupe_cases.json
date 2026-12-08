@@ -1,5 +1,5 @@
 {
-  "notes": "Packet H1-01. Vectors copied from applyos/packages/core/tests/dedupe.test.ts (no live data). key_cases assert in TS (dedupeKey) and Rust (compute_dedupe_key). collapse_cases assert in TS only today: Rust has no collapseReqSpread equivalent yet (H3 unit).",
+  "notes": "Packet H1-01. Vectors copied from applyos/packages/core/tests/dedupe.test.ts (no live data). key_cases assert in TS (dedupeKey) and Rust (compute_dedupe_key). collapse_cases assert in TS (collapseReqSpread) and Rust (collapse_req_spread, H3 dedupe unit 2026-12-08).",
   "key_cases": [
     {
       "name": "tracking-params-stripped",

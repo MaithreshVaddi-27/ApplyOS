@@ -141,6 +141,54 @@ fn collapse_cases_match_ts() {
 }
 
 #[test]
+fn gate_cases_match_ts() {
+    // H3 gate-parity: same cases as applyos/packages/matching/tests/parity_gates.test.ts.
+    let fixture = read_json("tests/fixtures/parity/gate_cases.json");
+    let verdict_name = |v: applyos_core::GateVerdict| match v {
+        applyos_core::GateVerdict::PASS => "PASS",
+        applyos_core::GateVerdict::FAIL => "FAIL",
+        applyos_core::GateVerdict::FLAG => "FLAG",
+    };
+    for case in fixture["cases"].as_array().expect("cases array") {
+        let name = case["name"].as_str().unwrap_or("?");
+        let cand_json = &case["candidate"];
+        let cand = applyos_core::Candidate {
+            stage: cand_json["stage"].as_str().unwrap_or("").to_string(),
+            skills: vec![],
+            locations: cand_json["locations"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|v| v.as_str()).map(str::to_string).collect())
+                .unwrap_or_default(),
+            grad_year: cand_json["gradYear"].as_u64().map(|n| n as u32),
+            stipend_floor: cand_json["stipendFloor"].as_f64(),
+            ctc_floor: cand_json["ctcFloor"].as_f64(),
+            notice_period_days: cand_json["noticePeriodDays"].as_u64().map(|n| n as u32),
+            timezone: cand_json["timezone"].as_str().map(str::to_string),
+        };
+        let description = case["description"].as_str().unwrap_or("");
+        let location = case["location"].as_str();
+        let result = match case["gate"].as_str().unwrap_or("") {
+            "location" => applyos_core::location_gate(location, &cand),
+            "language" => applyos_core::language_gate(description),
+            "eligibility" => applyos_core::eligibility_gate(description),
+            "batch" => applyos_core::batch_gate(description, &cand),
+            "stipend" => applyos_core::stipend_gate(description, &cand),
+            "compensation" => applyos_core::compensation_gate(description, &cand),
+            "bond" => applyos_core::bond_gate(description),
+            other => panic!("unknown gate {other} in case {name}"),
+        };
+        assert_eq!(
+            verdict_name(result.verdict),
+            case["expected_verdict"].as_str().expect("expected_verdict"),
+            "case {name}"
+        );
+        if let Some(needle) = case["expected_note_contains"].as_str() {
+            assert!(result.note.contains(needle), "case {name}: note {:?} lacks {needle:?}", result.note);
+        }
+    }
+}
+
+#[test]
 fn collapse_plan_matches_collapse_req_spread() {
     // Production scrape calls collapse_plan by index; it must apply the same
     // kept-row locations and collapsed count as collapse_req_spread.

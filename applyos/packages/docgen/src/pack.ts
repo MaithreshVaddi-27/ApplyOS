@@ -42,6 +42,10 @@ export function keywordGaps(title: string, description: string, skills: string[]
     "your", "their", "join", "help", "strong", "passion", "driven", "ideal",
     "looking", "hiring", "dynamic", "growing", "every", "their", "about",
     "into", "across", "through", "more", "than", "also", "such",
+    // Compensation/legal boilerplate is never a skill gap (manual-probe repro:
+    // "Monthly stipend... Service bond applies" reported all five as gaps).
+    "salary", "compensation", "stipend", "bond", "monthly", "month", "months",
+    "apply", "applies", "indemnity", "notice", "period",
   ]);
   const freq = new Map<string, number>();
   for (const w of words(`${title} ${title}`)) freq.set(w, (freq.get(w) ?? 0) + 2);

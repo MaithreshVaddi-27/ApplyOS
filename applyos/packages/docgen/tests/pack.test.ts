@@ -31,6 +31,8 @@ describe("docgen", () => {
     const noise = keywordGaps("Backend Role", "join our strong team with passion", ["python"]);
     expect(noise.missing).not.toContain("team");
     expect(noise.missing).not.toContain("strong");
+    const comp = keywordGaps("Intern", "Monthly stipend with service bond applies. Salary as per company standards.", ["python"]);
+    for (const w of ["salary", "stipend", "bond", "monthly", "applies"]) expect(comp.missing).not.toContain(w);
   });
   test("selectBullets ranks keyword hits first, keeps sources", () => {
     const picked = selectBullets(profile.experience[0].bullets, ["python"], 2);

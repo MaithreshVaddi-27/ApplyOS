@@ -388,6 +388,25 @@ pub fn eligibility_for_candidate(description: &str, candidate: &Candidate) -> Ga
     base
 }
 
+/// Word tokens (byte ranges) of `lower`, for proximity-based gate checks.
+fn word_token_ranges<'a>(lower: &'a str) -> Vec<(usize, usize, &'a str)> {
+    let mut tokens = Vec::new();
+    let mut start: Option<usize> = None;
+    for (idx, ch) in lower.char_indices() {
+        if ch.is_alphanumeric() {
+            if start.is_none() {
+                start = Some(idx);
+            }
+        } else if let Some(s) = start.take() {
+            tokens.push((s, idx, &lower[s..idx]));
+        }
+    }
+    if let Some(s) = start {
+        tokens.push((s, lower.len(), &lower[s..]));
+    }
+    tokens
+}
+
 pub fn batch_gate(description: &str, candidate: &Candidate) -> GateResult {
     if candidate.stage != "student" && candidate.stage != "fresher" {
         return pass("batch");
@@ -398,35 +417,75 @@ pub fn batch_gate(description: &str, candidate: &Candidate) -> GateResult {
     if description.trim().is_empty() {
         return not_evaluated("batch");
     }
-    let batch_terms = ["batch", "graduat", "passout", "pass out", "passing out", "class of", "cohort", "fresher"];
-    let mut found_years = Vec::new();
-    let mut exclusive = false;
-    for sentence in description.split(['.', ';', '!', '?', '\n']) {
-        let lower = sentence.to_lowercase();
-        let has_batch = batch_terms.iter().any(|t| lower.contains(t));
-        if !has_batch {
-            continue;
+    // Mirror TS batchGate intent: a year counts as a batch year only when a
+    // batch term sits within 30 chars of it in the same clause. A year merely
+    // sharing a long sentence with a batch word ("founded in 2019 ... hiring
+    // 2025 batch") must not be read as a batch restriction.
+    let lower = description.to_lowercase();
+    let tokens = word_token_ranges(&lower);
+    let single_terms = [
+        "batch", "graduat", "graduating", "graduates", "graduation", "graduator", "graduators",
+        "passout", "cohort", "fresher",
+    ];
+    let pair_terms: [(&str, &str); 3] = [("pass", "out"), ("passing", "out"), ("class", "of")];
+    let mut term_ranges: Vec<(usize, usize)> = Vec::new();
+    for (i, &(s, e, tok)) in tokens.iter().enumerate() {
+        if single_terms.contains(&tok) {
+            term_ranges.push((s, e));
         }
-        let s_exclusive = contains_word_ascii(&lower, "only")
-            || contains_word_ascii(&lower, "exclusively")
-            || contains_word_ascii(&lower, "exclusive")
-            || contains_word_ascii(&lower, "restricted");
-        for (idx, _) in lower.match_indices("20") {
-            let candidate_slice = lower.get(idx..idx + 4);
-            let before_ok = idx == 0 || !lower.as_bytes()[idx - 1].is_ascii_alphanumeric();
-            if let Some(sub) = candidate_slice {
-                let after_ok = lower.as_bytes().get(idx + 4).is_none_or(|b| !b.is_ascii_alphanumeric());
-                if before_ok && after_ok && sub.bytes().all(|b| b.is_ascii_digit()) {
-                    if let Ok(y) = sub.parse::<u32>() {
-                        if !found_years.contains(&y) {
-                            found_years.push(y);
-                        }
-                        // Only treat exclusivity as applying when it sits near the batch clause cleanly.
-                        exclusive |= s_exclusive;
+        for &(a, b) in &pair_terms {
+            if tok == a {
+                if let Some(&(s2, _, tok2)) = tokens.get(i + 1) {
+                    let between = &lower[e..s2];
+                    if tok2 == b && !between.is_empty() && between.chars().all(|c| c.is_whitespace()) {
+                        term_ranges.push((s, tokens[i + 1].1));
                     }
                 }
             }
         }
+    }
+    let near = |a_start: usize, a_end: usize, b_start: usize, b_end: usize| -> bool {
+        let (lo_end, hi_start) = if a_end <= b_start {
+            (a_end, b_start)
+        } else if b_end <= a_start {
+            (b_end, a_start)
+        } else {
+            return false;
+        };
+        let between = &lower[lo_end..hi_start];
+        between.chars().count() <= 30
+            && !between
+                .chars()
+                .any(|c| matches!(c, '.' | ';' | '!' | '?' | '|' | '\n'))
+    };
+    let sentence_exclusive = |at: usize| -> bool {
+        let start = lower[..at.min(lower.len())]
+            .rfind(['.', ';', '!', '?'])
+            .map(|i| i + 1)
+            .unwrap_or(0);
+        let end = lower[at.min(lower.len())..]
+            .find(['.', ';', '!', '?', '\n'])
+            .map(|i| at + i + 1)
+            .unwrap_or(lower.len());
+        let segment = &lower[start..end];
+        word_token_ranges(segment)
+            .iter()
+            .any(|&(_, _, t)| matches!(t, "only" | "exclusively" | "exclusive" | "restricted"))
+    };
+    let mut found_years: Vec<u32> = Vec::new();
+    let mut exclusive = false;
+    for &(ys, ye, ytok) in &tokens {
+        if ytok.len() != 4 || !ytok.starts_with("20") || !ytok.bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        if !term_ranges.iter().any(|&(ts, te)| near(ys, ye, ts, te)) {
+            continue;
+        }
+        let Ok(year) = ytok.parse::<u32>() else { continue };
+        if !found_years.contains(&year) {
+            found_years.push(year);
+        }
+        exclusive |= sentence_exclusive(ys);
     }
     if found_years.is_empty() || found_years.contains(&cand_year) {
         return pass("batch");
@@ -560,8 +619,11 @@ pub fn compensation_gate(description: &str, candidate: &Candidate) -> GateResult
         &lower,
         &["per annum", "per year", "annually", "/yr", "/year", "salary", "compensation"],
     ) {
-        let has_inr = lower.contains('₹') || lower.contains("inr") || lower.contains("rs.");
-        let normalized = if floor < 500.0 && has_inr { ann / 100_000.0 } else { ann };
+        // A lakh-scale floor (< 500) means the annual figure is rupees unless a
+        // foreign-currency symbol says otherwise; requiring an explicit ₹/INR
+        // marker missed bare Indian-format amounts ("8,00,000 per annum").
+        let has_foreign = lower.contains(['$', '€', '£']);
+        let normalized = if floor < 500.0 && !has_foreign { ann / 100_000.0 } else { ann };
         if normalized < floor {
             return GateResult {
                 gate: "compensation".into(),

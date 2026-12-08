@@ -389,7 +389,7 @@ pub fn eligibility_for_candidate(description: &str, candidate: &Candidate) -> Ga
 }
 
 /// Word tokens (byte ranges) of `lower`, for proximity-based gate checks.
-fn word_token_ranges<'a>(lower: &'a str) -> Vec<(usize, usize, &'a str)> {
+fn word_token_ranges(lower: &str) -> Vec<(usize, usize, &str)> {
     let mut tokens = Vec::new();
     let mut start: Option<usize> = None;
     for (idx, ch) in lower.char_indices() {

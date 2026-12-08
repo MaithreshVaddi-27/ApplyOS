@@ -118,6 +118,25 @@ methodology files tell you which of your customized files a release touched.
 - **`tools/rank_state.py validate` — a read-only contract check.** Reads the store against the
   canonical schema and reports each violation, so an agent can check the store before trusting a
   write.
+- **Native Rust engine (`applyos-rs/`) merged to `main`.** A standalone
+  `applyos-rs` CLI/TUI/MCP binary (SQLite + FTS5, 16 native providers) that embeds
+  `framework/scoring.json` and the provider registry and fails loudly when both
+  on-disk and embedded inputs are unavailable — no silent default fallback. It is
+  proven standalone by `scripts/hybrid-smoke.sh`, which now always incremental-builds
+  first so a stale binary can never pass silently.
+- **Hybrid parity programme H1–H3 complete.** Shared fixtures now assert identical
+  behaviour in TypeScript, Python, and Rust for dedupe/collapse, all nine gates,
+  the contract document, profile validation, score explanations, and — finally —
+  score math itself: Rust scores are derived from their own explanations and match
+  the canonical TS `scorePosting` exactly on shared cases (33/67/33/0 on the
+  manual-probe set that previously diverged 61/93/93/61).
+- **`.env.example`** documents every environment variable the code reads
+  (`APPLYOS_HOME/SCOPE/REPO/TEX_BIN/LATEX_ENGINE/LATEX_CMD/COUNTRY`, `APPLYOS_RS_BIN`),
+  with a `!.env.example` negation allowlisted in `tools/security_guards.py`.
+- **Contributor identity consolidated.** `.mailmap` folds historical author and
+  co-author identities (alternate byline, prior collaborator account, tool
+  co-authors) into the single maintainer identity; repository access is likewise
+  single-owner. History itself is unchanged.
 
 ### Changed
 
@@ -606,6 +625,24 @@ methodology files tell you which of your customized files a release touched.
   two jobs (`latex-smoke` always, `latex-smoke-bookworm` on schedule +
   dispatch); verified with actionlint. Display names preserved so any
   required-check settings keep matching.
+- **Windows engine leg: target-OS path joins.** `platform.ts` resolved
+  simulated darwin/linux paths with the host's `join`/`resolve`, failing four
+  path tests on Windows runners (pre-existing red on `main`). Resolution now
+  picks the path flavour from the actual path shapes, so simulated and
+  real-host paths both resolve correctly on every OS.
+- **Keyword gaps no longer report boilerplate.** Compensation/legal words
+  (`salary`, `stipend`, `bond`, `monthly`, `applies`, `indemnity`, …) were
+  listed as missing-keyword gaps in both implementations. Both noise lists now
+  cover them; regression assertions added on both sides.
+- **`verify_pdf.py --check-ats` phone rule downgraded to a warning.** A
+  phone-less profile (phone is optional in validation) produced CVs that
+  passed the binary's own ATS check but failed canonical verification on the
+  phone number alone. Missing email remains a hard failure.
+- **Time-flake tests hardened.** Internshala `parsePostedAgo` bounds captured
+  `now` before the parser's own `Date.now()` and flaked on slow runners;
+  lower bounds now carry the same 5s slack as the upper bounds. The provider
+  deadline test's 150ms wall-clock bound was loosened to 1s (the deadline
+  message is the real assertion).
 
 ## [1.8.0] - 2026-10-12
 

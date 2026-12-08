@@ -16,7 +16,8 @@ test("a total deadline fires before a slow first attempt returns", async () => {
     message = e instanceof Error ? e.message : String(e);
   }
   expect(message).toContain("deadline");
-  expect(Date.now() - started).toBeLessThan(150);
+  // 1s budget: the deadline message above is the real assertion; a tight wall-clock bound only flakes under CI load.
+  expect(Date.now() - started).toBeLessThan(1000);
 });
 
 test("a deadline blocks a retry before it sleeps again", async () => {

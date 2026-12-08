@@ -23,7 +23,7 @@
 
 ## Overview
 
-ApplyOS combines two layers that share one scoring model:
+ApplyOS is two layers sharing one scoring model — a deterministic engine you can run anywhere, and agent workflows that drive it:
 
 - **The workflow & agent layer** — Runtime-neutral Markdown specs, portable [`agentskills.io`](.agents/skills/) packages (all 14 workflows + 13 portal CLIs), [`.agents/mcp.json`](.agents/mcp.json), and thin per-agent adapters (`.claude/`, `.opencode/`, `.factory/droids/`, `.codex/`).
 - **The deterministic engine (`applyos-rs/` + `applyos/`)** —
@@ -116,6 +116,7 @@ A CI parity suite enforces that every canonical workflow is reachable from `AGEN
 - **[Bun](https://bun.sh)** — for the `.agents/skills/*-search/` portal CLIs, TypeScript engine, and evals.
 - **A LaTeX distribution with `lualatex`** — [TeX Live](https://tug.org/texlive/), [MacTeX](https://tug.org/mactex/), [TinyTeX](https://yihui.org/tinytex/), or [MiKTeX](https://miktex.org/). See [SETUP.md](SETUP.md) for minimal installs.
 - **Optional:** `pypdf` for the ATS parseability check (Poppler `pdftotext` is a fallback).
+- **Optional env overrides** (config/data roots, LaTeX engine, binary path): see [`.env.example`](.env.example) — copy to `.env` only if you need them; every variable has a sane default.
 
 ## Quick start
 
@@ -311,6 +312,8 @@ The twelve-phase baseline in [docs/PROJECT_BLUEPRINT.md](docs/PROJECT_BLUEPRINT.
 - [docs/architecture/GLOBAL_ARCHITECTURE_ROADMAP.md](docs/architecture/GLOBAL_ARCHITECTURE_ROADMAP.md) — global ATS/board expansion, multi-currency FX engine, `JSON Resume v1.0.0`, and regional `RuleSet` presets.
 - [docs/architecture/MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md](docs/architecture/MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md) — multi-agent peer design (`Claude Code`, `OpenCode`, `Factory Droid`, `FreeBuff`, `Codex CLI`, `Antigravity`), `applyos mcp` server, policy compiler, and target consolidated repository layout.
 - [docs/roadmap/hybrid-build-packets/](docs/roadmap/hybrid-build-packets/README.md) — the Rust front-door programme (ADR-0011): H1–H3 parity packets are done and merged, so the standalone binary shares fixtures, gates, contract, profile validation, and score explanations with the TypeScript core. Historical audits are archived under [docs/archive/](docs/archive/audit/MASTER_AUDIT.md).
+
+**Next up:** aligning the Rust score *math* itself with the TypeScript canonical implementation (today the Rust score and its explanation can differ where a posting offers no quoted evidence — recorded in the H3 explain packet), and a Windows PowerShell twin of the smoke script.
 
 ## Contributing
 

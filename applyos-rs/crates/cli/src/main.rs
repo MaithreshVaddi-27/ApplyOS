@@ -347,9 +347,15 @@ pub(crate) fn compute_skill_gaps(
 }
 
 pub(crate) fn load_profile_or_default(profile: Option<PathBuf>, profile_dir: &Path) -> Result<CandidateProfile> {
+    let explicit = profile.is_some();
     let prof_path = profile.unwrap_or_else(|| profile_dir.join("profile.json"));
     if prof_path.exists() {
         CandidateProfile::from_file(&prof_path)
+    } else if explicit {
+        // Mirror TS loadProfileFile: an explicitly named missing profile is
+        // an error, never a silent default (only the implicit default path
+        // may fall back when no profile has been set up yet).
+        anyhow::bail!("profile not found: {}", prof_path.display())
     } else {
         Ok(CandidateProfile {
             name: "Candidate".into(),
@@ -651,7 +657,7 @@ async fn main() -> Result<()> {
         } => {
             let mut store = ApplyosStore::open(&paths.db_path)?;
             let model = find_scoring_model(&cwd);
-            let prof = load_profile_or_default(profile, &paths.profile_dir).unwrap_or_default();
+            let prof = load_profile_or_default(profile, &paths.profile_dir)?;
             let cand = Candidate {
                 stage: stage.or(prof.stage).unwrap_or_else(|| "fresher".into()),
                 skills: if skill_list.is_empty() { prof.skills } else { skill_list },
@@ -938,8 +944,7 @@ async fn main() -> Result<()> {
         Commands::Upskill { profile, limit } => {
             let store = ApplyosStore::open(&paths.db_path)?;
             let prof_skills = load_profile_or_default(profile, &paths.profile_dir)
-                .map(|p| p.skills)
-                .unwrap_or_default();
+                .map(|p| p.skills)?;
             let postings = store.list_postings(250)?;
             let gaps = compute_skill_gaps(&postings, &prof_skills, limit);
             if cli.format == "json" {

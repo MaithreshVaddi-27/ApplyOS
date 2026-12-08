@@ -1,7 +1,7 @@
 # ApplyOS Cross-Platform & Standalone Roadmap (P4)
 
 **Date:** 2026-12-06  
-**Baseline & Inputs:** [BASELINE.md](../audit/BASELINE.md), [MASTER_AUDIT.md](../audit/MASTER_AUDIT.md), [PRODUCT_DIFFERENTIATION.md](../audit/PRODUCT_DIFFERENTIATION.md), [CROSS_PLATFORM_ARCHITECTURE.md](../architecture/CROSS_PLATFORM_ARCHITECTURE.md), [PLATFORM_ABSTRACTION.md](../architecture/PLATFORM_ABSTRACTION.md), [PLATFORM_DECISIONS.md](../decisions/PLATFORM_DECISIONS.md)  
+**Baseline & Inputs:** [BASELINE.md](../archive/audit/BASELINE.md), [MASTER_AUDIT.md](../archive/audit/MASTER_AUDIT.md), [PRODUCT_DIFFERENTIATION.md](../archive/audit/PRODUCT_DIFFERENTIATION.md), [CROSS_PLATFORM_ARCHITECTURE.md](../architecture/CROSS_PLATFORM_ARCHITECTURE.md), [PLATFORM_ABSTRACTION.md](../architecture/PLATFORM_ABSTRACTION.md), [PLATFORM_DECISIONS.md](../decisions/PLATFORM_DECISIONS.md)  
 **Mode:** Architecture & Planning Only (Requires user approval of `PLATFORM_DECISIONS.md` Q1–Q4 before implementation)
 
 ---
@@ -99,4 +99,4 @@ A standalone cross-platform release is **Ready** only when **all** of the follow
 2. **Zero Security Regressions:** `security_guards.py`, `posting_guard`, SSRF/IP-pinned network tests, CSV formula escaping, and LaTeX `--no-shell-escape` tests pass 100% on all 3 OSs.
 3. **100% 3-OS CI Green:** `python-tests` (3.10 & 3.12), `applyos-checks`, `cli-checks`, compiled-binary smoke tests, and `latex-smoke` pass across `ubuntu-latest`, `macos-latest`, and `windows-latest` without live network dependencies or `SyntaxWarning`s.
 4. **Non-Destructive Upgrades & Uninstall:** `applyos update` and `applyos uninstall` leave `User Data` (`profile`, `tracker.csv`, `seen_jobs.json`, `output/`) intact by default, verified by automated migration/round-trip tests.
-5. **Compatibility Ledger Updated:** Every cell in [PLATFORM_COMPATIBILITY.md](../status/PLATFORM_COMPATIBILITY.md) for Core CLI, Config, Storage, Discovery, Resume Gen, Updates, and Uninstallation reaches **Verified** on macOS, Linux, and Windows (with Browser Automation remaining explicitly `Unsupported`/not-in-core by design).
+5. **Compatibility Ledger Updated:** Every cell in [PLATFORM_COMPATIBILITY.md](../archive/status/PLATFORM_COMPATIBILITY.md) for Core CLI, Config, Storage, Discovery, Resume Gen, Updates, and Uninstallation reaches **Verified** on macOS, Linux, and Windows (with Browser Automation remaining explicitly `Unsupported`/not-in-core by design).

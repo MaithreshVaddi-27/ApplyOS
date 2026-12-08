@@ -117,10 +117,14 @@ def check_ats_rules(extracted_text, extractor):
     if not has_email:
         issues.append("missing recognizable email address in extractable text layer")
 
-    # 5. Check for phone number (supporting +91 India, international prefixes, or standard digits)
+    # 5. Phone number: warn only. ATS parseability needs a contact channel
+    # (email, rule 4, stays a hard failure); profiles legitimately omit
+    # phone, and their CVs must not fail canonical verification for it.
+    # Repro: phone-less sample profile compiled fine and passed the Rust
+    # binary's own ATS check, then failed here.
     has_phone = bool(re.search(r"(?:\+[0-9X]{1,3}[\s-]?)?\(?[0-9X]{2,5}\)?[\s.-]?[0-9X]{2,5}[\s.-]?[0-9X]{2,5}|\[\+XX[^\]]+\]", extracted_text))
     if not has_phone:
-        issues.append("missing recognizable phone number in extractable text layer")
+        print("warning: no recognizable phone number in extractable text layer", file=sys.stderr)
 
     # 6. Check for standard ATS section headings
     standard_sections = [

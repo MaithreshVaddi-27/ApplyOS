@@ -2,7 +2,7 @@
   <img src="assets/mascot/applyos-mascot.svg" alt="ApplyOS" width="200">
 </p>
 
-# ApplyOS — Global & Multi-Agent Job Application System
+# ApplyOS — Your job search, run locally and well
 
 <p align="center">
   <a href="https://github.com/MaithreshVaddi-27/ApplyOS/actions/workflows/ci.yml"><img src="https://github.com/MaithreshVaddi-27/ApplyOS/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -11,7 +11,7 @@
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue?logo=python" alt="Python"></a>
 </p>
 
-**A local-first, runtime-agnostic job application system.** Fill in your profile once, then let any AI coding agent (**Claude Code**, **OpenCode**, **Factory Droid**, **FreeBuff**, **Codex CLI**, **Google Antigravity**, **ZCode**) — or the standalone `applyos` CLI/TUI — search global job portals, score each posting against a transparent multi-currency rubric, draft and verify a tailored CV, and prepare you for interviews. No single agent vendor is treated as primary.
+**Job searching is tedious. ApplyOS makes it systematic — without handing your career data to anyone.** Set up your profile once, and ApplyOS searches job portals for you, scores every posting against a transparent rubric (so you can see *why* something fit or didn't), drafts a tailored CV you can verify line by line, and helps you prepare for the interview. It runs locally, works with any AI coding agent — **Claude Code**, **OpenCode**, **Factory Droid**, **FreeBuff**, **Codex CLI**, **Google Antigravity**, **ZCode** — or entirely on its own via the `applyos` CLI/TUI. No vendor is treated as primary, and nothing leaves your machine.
 
 > This is an independent open-source project, not affiliated with Anthropic. It has no cryptocurrency, token, or paid sponsorship program — anything claiming otherwise is unauthorized.
 
@@ -32,7 +32,7 @@ ApplyOS combines two layers that share one scoring model:
 
 The core pipeline is language- and market-agnostic. Scraping defaults to `--market global` (overridable via `--market us|eu|india|all` and `--country <ISO>`), with regional defaults configurable in [search-queries.md](.claude/skills/job-scraper/search-queries.md).
 
-What ApplyOS deliberately does **not** do: hosted cloud service, telemetry, auto-submission without approval, or email sending. Wait — all data stays strictly local under `workspace/`, `~/.local/share/applyos`, or gitignored `.applyos/`.
+What ApplyOS deliberately does **not** do: host your data in the cloud, collect telemetry, submit applications without your approval, or send email on your behalf. Everything stays on your machine — under `workspace/`, `~/.local/share/applyos`, or the gitignored `.applyos/`.
 
 ## Applications
 

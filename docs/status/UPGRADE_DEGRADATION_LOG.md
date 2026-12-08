@@ -120,3 +120,23 @@
 - **Platforms Affected:** macOS, Linux, Windows.
 - **Evidence:** `applyos/packages/core/src/platform.ts`, `applyos/apps/cli/src/latex.ts`, CLI smoke check (`lualatex` cache error -> auto fallback to `xelatex`).
 - **Status:** Implemented on `feat/applyos-standalone-skills`.
+
+### `UDL-106` — Branch Consolidation Reality Check (2026-12-08)
+- **Date:** 2026-12-08 (verified in [BRANCH_VERIFICATION_2026-12-08.md](../audit/BRANCH_VERIFICATION_2026-12-08.md))
+- **Affected Component:** Git refs `main`, `origin/main`, `origin/standalone`, `origin/rust-app`
+- **Previous Behavior:** UDL-101/105 referenced branch `feat/applyos-standalone-skills`; P0 audit treated a local `standalone` checkout as a live branch.
+- **New Behavior:** No such ref exists. `origin/standalone@46213a8` and local `main@5fde3bf` are strict ancestors of `origin/main@233e269`, which is a strict ancestor of `origin/rust-app@5003e7f` (+12 commits, additive only). `feat/applyos-standalone-skills` work landed via `237769d`.
+- **Impact (incl. Trade-offs / Degradation):** **Positive:** Nothing to merge — `rust-app` is a superset of `main`. **Negative:** `rust-app` has never run GitHub CI (push trigger is `main`-only), and `main` CI is red on one eval-baseline hash test; the Rust `rust-checks` job is therefore unproven until a PR lands.
+- **Platforms Affected:** macOS, Linux, Windows.
+- **Evidence:** `git rev-list --count`, `gh run list/view 47824283575`, [BRANCH_VERIFICATION_2026-12-08.md](../audit/BRANCH_VERIFICATION_2026-12-08.md).
+- **Status:** Recorded; branch deletion/consolidation pending explicit approval.
+
+### `UDL-107` — Hybrid Front-Door Adoption (ADR-0011, 2026-12-08)
+- **Date:** 2026-12-08 (maintainer-approved)
+- **Affected Component:** `applyos-rs/` (distribution shell), `docs/architecture/`, `docs/roadmap/hybrid-build-packets/`, `docs/decisions/PLATFORM_DECISIONS.md` (ADR-001/003/006 amended)
+- **Previous Behavior:** ADR-001 position was TS-canonical with Rust only as a rejected rewrite alternative; `applyos-rs` existed hand-written with no parity-gate discipline.
+- **New Behavior:** Rust is the distribution front door (9.2 MB binary, SQLite/FTS5 derived store, TUI/MCP) and earns units via recorded parity gates (H1 harness → H2 isolated smoke → H3 per-unit record/diff/gate → H4 contraction only after 2 green releases). Execution is packetized for small models in `docs/roadmap/hybrid-build-packets/`.
+- **Impact (incl. Trade-offs / Degradation):** **Positive:** standalone install path that Bun compile (measured 84 MB, fails standalone today) does not provide. **Negative / Trade-offs:** until H4, scoring/provider logic lives in up to three implementations; drift control depends entirely on the H1 parity harness and on removing the Rust silent `ScoringModel::default()` fallback (H1-02). Rust has never run GitHub CI (push trigger is `main`-only) until `rust-app` lands via PR.
+- **Platforms Affected:** macOS, Linux, Windows.
+- **Evidence:** [ADR-0011](../architecture/adr/0011-hybrid-rust-front-door.md), [HYBRID_UPDATE_PROPOSAL_2026-12-08.md](../architecture/HYBRID_UPDATE_PROPOSAL_2026-12-08.md), [BRANCH_VERIFICATION_2026-12-08.md](../audit/BRANCH_VERIFICATION_2026-12-08.md).
+- **Status:** Approved; implementation pending per-packet (no code changed by this entry).

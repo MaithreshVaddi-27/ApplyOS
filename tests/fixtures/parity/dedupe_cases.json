@@ -1,0 +1,91 @@
+{
+  "notes": "Packet H1-01. Vectors copied from applyos/packages/core/tests/dedupe.test.ts (no live data). key_cases assert in TS (dedupeKey) and Rust (compute_dedupe_key). collapse_cases assert in TS only today: Rust has no collapseReqSpread equivalent yet (H3 unit).",
+  "key_cases": [
+    {
+      "name": "tracking-params-stripped",
+      "company": "Example",
+      "title": "SDE Intern",
+      "location": "Bengaluru",
+      "url": "https://example.com/jobs/abc-123?utm_source=x#frag",
+      "expected": "https://example.com/jobs/abc-123"
+    },
+    {
+      "name": "non-tracking-param-kept",
+      "company": "Example",
+      "title": "SDE Intern",
+      "location": "Bengaluru",
+      "url": "https://example.com/jobs/abc123def456?x=1",
+      "expected": "https://example.com/jobs/abc123def456?x=1"
+    },
+    {
+      "name": "ref-param-stripped",
+      "company": "Example",
+      "title": "SDE Intern",
+      "location": "Bengaluru",
+      "url": "https://example.com/careers/senior-engineer-9f8e7d6c5b4a?ref=x",
+      "expected": "https://example.com/careers/senior-engineer-9f8e7d6c5b4a"
+    },
+    {
+      "name": "trailing-slash-stripped",
+      "company": "Example",
+      "title": "SDE Intern",
+      "location": "Bengaluru",
+      "url": "https://example.com/jobs/abc-123/",
+      "expected": "https://example.com/jobs/abc-123"
+    },
+    {
+      "name": "empty-url-fallback",
+      "company": "Example",
+      "title": "SDE Intern",
+      "location": "Bengaluru",
+      "url": "",
+      "expected": "example|sde intern|bengaluru"
+    },
+    {
+      "name": "fallback-whitespace-collapse",
+      "company": "  Example   Co ",
+      "title": "SDE   Intern",
+      "location": " Bengaluru ",
+      "url": "  ",
+      "expected": "example co|sde intern|bengaluru"
+    }
+  ],
+  "collapse_cases": [
+    {
+      "name": "spread-two-cities",
+      "rows": [
+        {"company": "Example", "title": "SDE Intern", "location": "Bengaluru", "url": "https://example.com/jobs/abc-123"},
+        {"company": "Example", "title": "SDE Intern", "location": "Pune", "url": "https://example.com/jobs/abc-123"}
+      ],
+      "expected_collapsed": 1,
+      "expected_locations": ["Bengaluru (+1 cities: Pune)"]
+    },
+    {
+      "name": "same-city-no-spread-note",
+      "rows": [
+        {"company": "Example", "title": "SDE Intern", "location": "Bengaluru", "url": "https://example.com/jobs/abc123def456"},
+        {"company": "Example", "title": "SDE Intern", "location": "Bengaluru", "url": "https://example.com/jobs/abc123def456?x=1"}
+      ],
+      "expected_collapsed": 1,
+      "expected_locations": ["Bengaluru"]
+    },
+    {
+      "name": "hex-slug-word-is-not-req-id",
+      "rows": [
+        {"company": "Example", "title": "Frontend Engineer", "location": "Bengaluru", "url": "https://example.com/careers/facade-engineering"},
+        {"company": "Example", "title": "Backend Engineer", "location": "Pune", "url": "https://example.com/careers/facade-experience"}
+      ],
+      "expected_collapsed": 0,
+      "expected_locations": ["Bengaluru", "Pune"]
+    },
+    {
+      "name": "date-segment-is-not-req-id",
+      "rows": [
+        {"company": "Example", "title": "Analyst", "location": "Pune", "url": "https://example.com/jobs/2026-11-07/analyst"},
+        {"company": "Example", "title": "Analyst", "location": "Pune", "url": "https://example.com/jobs/2026-11-08/analyst"}
+      ],
+      "expected_collapsed": 0,
+      "expected_locations": ["Pune", "Pune"]
+    }
+  ]
+}

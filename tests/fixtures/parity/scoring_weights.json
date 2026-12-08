@@ -1,0 +1,57 @@
+{
+  "dimensions": [
+    "technical",
+    "experience",
+    "behavioral",
+    "career"
+  ],
+  "stageWeights": {
+    "student": {
+      "technical": 0.3,
+      "experience": 0.15,
+      "behavioral": 0.15,
+      "career": 0.4
+    },
+    "fresher": {
+      "technical": 0.35,
+      "experience": 0.2,
+      "behavioral": 0.15,
+      "career": 0.3
+    },
+    "experienced": {
+      "technical": 0.3,
+      "experience": 0.25,
+      "behavioral": 0.15,
+      "career": 0.3
+    },
+    "remote-global": {
+      "technical": 0.3,
+      "experience": 0.25,
+      "behavioral": 0.15,
+      "career": 0.3
+    }
+  },
+  "bands": [
+    {
+      "name": "Strong Fit",
+      "min": 75
+    },
+    {
+      "name": "Good Fit",
+      "min": 60
+    },
+    {
+      "name": "Moderate Fit",
+      "min": 45
+    },
+    {
+      "name": "Weak Fit",
+      "min": 30
+    },
+    {
+      "name": "Poor Fit",
+      "min": 0
+    }
+  ],
+  "_generated_from": "framework/scoring.json (packet H1-01; regenerate by copying these three keys)"
+}

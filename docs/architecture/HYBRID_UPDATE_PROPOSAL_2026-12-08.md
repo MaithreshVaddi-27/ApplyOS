@@ -1,7 +1,7 @@
 # Hybrid Update Proposal — 2026-12-08 (P4 amendment, for approval)
 
 **Status:** Accepted 2026-12-08 (maintainer approval). Recorded as [ADR-0011](adr/0011-hybrid-rust-front-door.md). Build work proceeds packet-by-packet from [hybrid-build-packets](../roadmap/hybrid-build-packets/README.md); each packet is independently approvable and stops at its gate.
-**Inputs:** [BRANCH_VERIFICATION_2026-12-08.md](../audit/BRANCH_VERIFICATION_2026-12-08.md), `rust-anything analyze applyos`, local binary measurements, skills loaded 2026-12-08 (`rust-anything`, `architecture-designer`, `migration`).
+**Inputs:** [BRANCH_VERIFICATION_2026-12-08.md](../archive/audit/BRANCH_VERIFICATION_2026-12-08.md), `rust-anything analyze applyos`, local binary measurements, skills loaded 2026-12-08 (`rust-anything`, `architecture-designer`, `migration`).
 
 ## 1. Recommendation in one paragraph
 
@@ -70,8 +70,8 @@ Per unit (rust-anything loop): `record` TS behaviour (incl. `--from-tests`) → 
 
 - `docs/decisions/PLATFORM_DECISIONS.md`: amend ADR-001 (hybrid front-door instead of TS-only), ADR-003 (Rust SQLite store = derived index, canonical files unchanged), ADR-006 (Rust binary primary *after* H2 gate; `bun install`/git secondary). New ADR-009 records end-state choices.
 - `docs/roadmap/CROSS_PLATFORM_ROADMAP.md`: insert H1–H4 waves ahead of its Phase 3 packaging; Workday-last ordering recorded.
-- `docs/status/UPGRADE_DEGRADATION_LOG.md`: UDL-107 entry (hybrid adoption, trade-off: third implementation surface until H4 contraction).
-- `docs/status/PLATFORM_COMPATIBILITY.md`: Rust binary rows stay **Not Tested** until H2 isolated smoke passes on each OS.
+- `docs/archive/status/UPGRADE_DEGRADATION_LOG.md`: UDL-107 entry (hybrid adoption, trade-off: third implementation surface until H4 contraction).
+- `docs/archive/status/PLATFORM_COMPATIBILITY.md`: Rust binary rows stay **Not Tested** until H2 isolated smoke passes on each OS.
 
 ## 7. Skill reuse decision
 

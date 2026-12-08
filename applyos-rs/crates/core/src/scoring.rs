@@ -788,61 +788,107 @@ fn req_id_of(url: &str) -> Option<String> {
     path.split('/').find_map(req_id_in_segment)
 }
 
+fn collapse_group_key(r: &CollapseRow) -> String {
+    let id = req_id_of(&r.url).unwrap_or_else(|| normalize_url(&r.url));
+    let key_part = if !id.is_empty() { id } else { r.title.to_lowercase() };
+    format!("{}|{}", r.company.to_lowercase(), key_part)
+}
+
+fn collapse_group_location(list: &[CollapseRow]) -> Option<String> {
+    let mut cities: Vec<String> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for r in list {
+        let city = r.location.as_deref().unwrap_or("").trim();
+        if city.is_empty() {
+            continue;
+        }
+        let key = city.to_lowercase();
+        if seen.contains(&key) {
+            continue;
+        }
+        seen.push(key);
+        cities.push(city.to_string());
+    }
+    if cities.len() > 1 {
+        Some(format!(
+            "{} (+{} cities: {})",
+            cities[0],
+            cities.len() - 1,
+            cities[1..].join(", ")
+        ))
+    } else if let Some(c) = cities.into_iter().next() {
+        Some(c)
+    } else {
+        list[0].location.clone()
+    }
+}
+
+/// Group row indices by requisition key, preserving first-seen order.
+fn collapse_groups(rows: &[CollapseRow]) -> Vec<Vec<usize>> {
+    let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
+    for (idx, r) in rows.iter().enumerate() {
+        let req = collapse_group_key(r);
+        match groups.iter_mut().find(|(k, _)| *k == req) {
+            Some((_, list)) => list.push(idx),
+            None => groups.push((req, vec![idx])),
+        }
+    }
+    groups.into_iter().map(|(_, list)| list).collect()
+}
+
 /// Collapse same-requisition rows posted across cities into one row with a
 /// spread note. Mirror of `collapseReqSpread` in `@applyos/core/dedupe`
 /// (H3 dedupe unit, ADR-0011): group key is company + requisition id (whole
 /// hex/digit token in a URL segment), else the normalized URL, else the
 /// lowercased title. Returns (rows, collapsed_count) preserving first-seen order.
 pub fn collapse_req_spread(rows: Vec<CollapseRow>) -> (Vec<CollapseRow>, usize) {
-    let mut groups: Vec<(String, Vec<CollapseRow>)> = Vec::new();
-    for r in rows {
-        let id = req_id_of(&r.url).unwrap_or_else(|| normalize_url(&r.url));
-        let key_part = if !id.is_empty() { id } else { r.title.to_lowercase() };
-        let req = format!("{}|{}", r.company.to_lowercase(), key_part);
-        match groups.iter_mut().find(|(k, _)| *k == req) {
-            Some((_, list)) => list.push(r),
-            None => groups.push((req, vec![r])),
-        }
-    }
+    let groups = collapse_groups(&rows);
     let mut out: Vec<CollapseRow> = Vec::new();
     let mut collapsed = 0usize;
-    for (_, list) in groups {
+    for list in groups {
         if list.len() == 1 {
-            out.push(list.into_iter().next().expect("single row group"));
+            out.push(rows[list[0]].clone());
             continue;
         }
-        let mut cities: Vec<String> = Vec::new();
-        let mut seen: Vec<String> = Vec::new();
-        for r in &list {
-            let city = r.location.as_deref().unwrap_or("").trim();
-            if city.is_empty() {
-                continue;
-            }
-            let key = city.to_lowercase();
-            if seen.contains(&key) {
-                continue;
-            }
-            seen.push(key);
-            cities.push(city.to_string());
-        }
-        let location = if cities.len() > 1 {
-            Some(format!(
-                "{} (+{} cities: {})",
-                cities[0],
-                cities.len() - 1,
-                cities[1..].join(", ")
-            ))
-        } else if let Some(c) = cities.into_iter().next() {
-            Some(c)
-        } else {
-            list[0].location.clone()
-        };
-        let mut first = list[0].clone();
-        first.location = location;
-        collapsed += list.len() - 1;
+        let members: Vec<CollapseRow> = list.iter().map(|&i| rows[i].clone()).collect();
+        let mut first = members[0].clone();
+        first.location = collapse_group_location(&members);
+        collapsed += members.len() - 1;
         out.push(first);
     }
     (out, collapsed)
+}
+
+/// One kept row from a collapse group: index into the caller's slice, the
+/// location it should carry (spread note applied), and how many duplicate
+/// rows it absorbed. Lets callers collapse richer row types (e.g.
+/// `ProviderRow`) by index without losing fields.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CollapsePlanEntry {
+    pub keep: usize,
+    pub location: Option<String>,
+    pub collapsed: usize,
+}
+
+pub fn collapse_plan(rows: &[CollapseRow]) -> Vec<CollapsePlanEntry> {
+    collapse_groups(rows)
+        .into_iter()
+        .map(|list| {
+            // TS leaves singleton rows untouched, whitespace included.
+            let location = if list.len() == 1 {
+                rows[list[0]].location.clone()
+            } else {
+                let members: Vec<CollapseRow> =
+                    list.iter().map(|&i| rows[i].clone()).collect();
+                collapse_group_location(&members)
+            };
+            CollapsePlanEntry {
+                keep: list[0],
+                location,
+                collapsed: list.len() - 1,
+            }
+        })
+        .collect()
 }
 
 const TECH_SKILL_LEXICON: &[(&str, &str)] = &[

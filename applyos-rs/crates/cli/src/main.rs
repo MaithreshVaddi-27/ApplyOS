@@ -3,7 +3,8 @@ mod skills;
 
 use anyhow::Result;
 use applyos_core::{
-    atomic_write, compute_dedupe_key, contains_word_ascii, detect_board_host, detect_latex_engines,
+    atomic_write, collapse_plan, compute_dedupe_key, CollapseRow, contains_word_ascii,
+    detect_board_host, detect_latex_engines,
     evaluate_posting, evaluate_posting_with_options, resolve_paths, resolve_runtime_targets,
     ApplyosStore, Candidate, EvaluationResult, InstallScope, LatexEngineKind, ScoringModel,
     StoredPosting, TrackerEntry,
@@ -579,6 +580,26 @@ async fn main() -> Result<()> {
                     scrape_boards_concurrent(&client, &boards, &query, &seeds).await
                 }
             };
+
+            // Collapse same-requisition multi-city rows before storing,
+            // mirroring `collapseReqSpread` in the TS scrape flow.
+            let plan_source: Vec<CollapseRow> = rows
+                .iter()
+                .map(|r| CollapseRow {
+                    company: r.company.clone(),
+                    title: r.title.clone(),
+                    location: r.location.clone(),
+                    url: r.url.clone(),
+                })
+                .collect();
+            let rows: Vec<_> = collapse_plan(&plan_source)
+                .iter()
+                .map(|e| {
+                    let mut row = rows[e.keep].clone();
+                    row.location = e.location.clone();
+                    row
+                })
+                .collect();
 
             let batch_rows: Vec<StoredPosting> = rows
                 .iter()

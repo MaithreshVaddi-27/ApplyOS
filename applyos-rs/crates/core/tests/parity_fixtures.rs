@@ -141,6 +141,51 @@ fn collapse_cases_match_ts() {
 }
 
 #[test]
+fn collapse_plan_matches_collapse_req_spread() {
+    // Production scrape calls collapse_plan by index; it must apply the same
+    // kept-row locations and collapsed count as collapse_req_spread.
+    let cases = read_json("tests/fixtures/parity/dedupe_cases.json");
+    for case in cases["collapse_cases"].as_array().expect("collapse_cases array") {
+        let rows: Vec<applyos_core::CollapseRow> = case["rows"]
+            .as_array()
+            .expect("rows array")
+            .iter()
+            .map(|r| applyos_core::CollapseRow {
+                company: r["company"].as_str().unwrap_or("").to_string(),
+                title: r["title"].as_str().unwrap_or("").to_string(),
+                location: r["location"].as_str().map(|s| s.to_string()),
+                url: r["url"].as_str().unwrap_or("").to_string(),
+            })
+            .collect();
+        let (spread, collapsed) = applyos_core::collapse_req_spread(rows.clone());
+        let plan = applyos_core::collapse_plan(&rows);
+        let planned_locations: Vec<Option<String>> = plan
+            .iter()
+            .map(|e| e.location.clone())
+            .collect();
+        let spread_locations: Vec<Option<String>> =
+            spread.iter().map(|r| r.location.clone()).collect();
+        assert_eq!(planned_locations, spread_locations, "case {}", case["name"].as_str().unwrap_or("?"));
+        assert_eq!(
+            plan.iter().map(|e| e.collapsed).sum::<usize>(),
+            collapsed,
+            "case {}",
+            case["name"].as_str().unwrap_or("?")
+        );
+    }
+
+    let singleton = vec![applyos_core::CollapseRow {
+        company: "Example".to_string(),
+        title: "SDE Intern".to_string(),
+        location: Some("  Bengaluru  ".to_string()),
+        url: "https://example.com/jobs/singleton".to_string(),
+    }];
+    let plan = applyos_core::collapse_plan(&singleton);
+    assert_eq!(plan.len(), 1);
+    assert_eq!(plan[0].location.as_deref(), Some("  Bengaluru  "));
+}
+
+#[test]
 fn embedded_scoring_loads_from_empty_cwd() {
     // H1-02: with no framework/ anywhere above the cwd, the embedded copy
     // loads and matches the on-disk canonical file exactly.

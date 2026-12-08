@@ -710,6 +710,141 @@ pub fn compute_dedupe_key(company: &str, title: &str, location: Option<&str>, ur
     )
 }
 
+/// Row shape `collapse_req_spread` needs — mirrors the TS `JobPosting` fields
+/// the algorithm reads (company, title, location, url).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CollapseRow {
+    pub company: String,
+    pub title: String,
+    pub location: Option<String>,
+    pub url: String,
+}
+
+fn is_date_only(s: &str) -> bool {
+    let b = s.as_bytes();
+    if b.len() != 8 || !b.iter().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    if &s[0..2] != "19" && &s[0..2] != "20" {
+        return false;
+    }
+    let month: u32 = s[2..4].parse().unwrap_or(0);
+    let day: u32 = s[4..6].parse().unwrap_or(0);
+    (1..=12).contains(&month) && (1..=31).contains(&day)
+}
+
+fn contains_date_like(seg: &str) -> bool {
+    let b = seg.as_bytes();
+    b.windows(10).any(|w| {
+        w[4] == b'-'
+            && w[7] == b'-'
+            && w.iter().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+    })
+}
+
+fn req_id_in_segment(segment: &str) -> Option<String> {
+    let seg = segment.to_lowercase();
+    if seg.is_empty() || contains_date_like(&seg) || is_date_only(&seg) {
+        return None;
+    }
+    let groups_ok = {
+        let parts: Vec<&str> = seg.split('-').collect();
+        parts.len() >= 2
+            && parts
+                .iter()
+                .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_hexdigit()))
+    };
+    if groups_ok && seg.replace('-', "").len() >= 8 && seg.chars().any(|c| c.is_ascii_digit()) {
+        return Some(seg);
+    }
+    for token in seg.split(['-', '.']) {
+        if token.len() >= 8
+            && token.chars().all(|c| c.is_ascii_hexdigit())
+            && token.chars().any(|c| c.is_ascii_digit())
+            && !is_date_only(token)
+        {
+            return Some(token.to_string());
+        }
+        let mut run = String::new();
+        for ch in token.chars().chain(std::iter::once(' ')) {
+            if ch.is_ascii_digit() {
+                run.push(ch);
+            } else {
+                if run.len() >= 8 && !is_date_only(&run) {
+                    return Some(run);
+                }
+                run.clear();
+            }
+        }
+    }
+    None
+}
+
+fn req_id_of(url: &str) -> Option<String> {
+    let path = match url::Url::parse(url.trim()) {
+        Ok(u) => u.path().to_string(),
+        Err(_) => url.split(['?', '#']).next().unwrap_or("").to_string(),
+    };
+    path.split('/').find_map(req_id_in_segment)
+}
+
+/// Collapse same-requisition rows posted across cities into one row with a
+/// spread note. Mirror of `collapseReqSpread` in `@applyos/core/dedupe`
+/// (H3 dedupe unit, ADR-0011): group key is company + requisition id (whole
+/// hex/digit token in a URL segment), else the normalized URL, else the
+/// lowercased title. Returns (rows, collapsed_count) preserving first-seen order.
+pub fn collapse_req_spread(rows: Vec<CollapseRow>) -> (Vec<CollapseRow>, usize) {
+    let mut groups: Vec<(String, Vec<CollapseRow>)> = Vec::new();
+    for r in rows {
+        let id = req_id_of(&r.url).unwrap_or_else(|| normalize_url(&r.url));
+        let key_part = if !id.is_empty() { id } else { r.title.to_lowercase() };
+        let req = format!("{}|{}", r.company.to_lowercase(), key_part);
+        match groups.iter_mut().find(|(k, _)| *k == req) {
+            Some((_, list)) => list.push(r),
+            None => groups.push((req, vec![r])),
+        }
+    }
+    let mut out: Vec<CollapseRow> = Vec::new();
+    let mut collapsed = 0usize;
+    for (_, list) in groups {
+        if list.len() == 1 {
+            out.push(list.into_iter().next().expect("single row group"));
+            continue;
+        }
+        let mut cities: Vec<String> = Vec::new();
+        let mut seen: Vec<String> = Vec::new();
+        for r in &list {
+            let city = r.location.as_deref().unwrap_or("").trim();
+            if city.is_empty() {
+                continue;
+            }
+            let key = city.to_lowercase();
+            if seen.contains(&key) {
+                continue;
+            }
+            seen.push(key);
+            cities.push(city.to_string());
+        }
+        let location = if cities.len() > 1 {
+            Some(format!(
+                "{} (+{} cities: {})",
+                cities[0],
+                cities.len() - 1,
+                cities[1..].join(", ")
+            ))
+        } else if let Some(c) = cities.into_iter().next() {
+            Some(c)
+        } else {
+            list[0].location.clone()
+        };
+        let mut first = list[0].clone();
+        first.location = location;
+        collapsed += list.len() - 1;
+        out.push(first);
+    }
+    (out, collapsed)
+}
+
 const TECH_SKILL_LEXICON: &[(&str, &str)] = &[
     ("rust", "Rust"),
     ("python", "Python"),

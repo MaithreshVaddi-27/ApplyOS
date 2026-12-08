@@ -12,10 +12,12 @@ pub use platform::{
     RuntimeTarget, SupportedRuntime,
 };
 pub use scoring::{
-    batch_gate, bond_gate, compensation_gate, compute_dedupe_key, contains_word_ascii,
+    batch_gate, bond_gate, collapse_req_spread, compensation_gate, compute_dedupe_key,
+    contains_word_ascii,
     eligibility_for_candidate, eligibility_gate, evaluate_posting, evaluate_posting_with_options,
     language_gate, location_gate, normalize_url, notice_gate, stale_gate, stipend_gate,
-    timezone_gate, Band, Candidate, EvaluationResult, GateResult, GateVerdict, ScoringModel,
+    timezone_gate, Band, Candidate, CollapseRow, EvaluationResult, GateResult, GateVerdict,
+    ScoringModel,
 };
 pub use security::{detect_board_host, validate_public_url, BoardKind, DetectedBoard};
 pub use store::{

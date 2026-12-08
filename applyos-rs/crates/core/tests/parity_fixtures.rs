@@ -103,6 +103,44 @@ fn scoring_weights_match_framework_and_fixture() {
 }
 
 #[test]
+fn collapse_cases_match_ts() {
+    // H3 dedupe unit: collapse_cases were recorded from TS in H1-01 and
+    // asserted only there until this port existed.
+    let cases = read_json("tests/fixtures/parity/dedupe_cases.json");
+    for case in cases["collapse_cases"].as_array().expect("collapse_cases array") {
+        let rows: Vec<applyos_core::CollapseRow> = case["rows"]
+            .as_array()
+            .expect("rows array")
+            .iter()
+            .map(|r| applyos_core::CollapseRow {
+                company: r["company"].as_str().unwrap_or("").to_string(),
+                title: r["title"].as_str().unwrap_or("").to_string(),
+                location: r["location"].as_str().map(|s| s.to_string()),
+                url: r["url"].as_str().unwrap_or("").to_string(),
+            })
+            .collect();
+        let (out, collapsed) = applyos_core::collapse_req_spread(rows);
+        assert_eq!(
+            collapsed,
+            case["expected_collapsed"].as_u64().expect("expected_collapsed") as usize,
+            "case {}",
+            case["name"].as_str().unwrap_or("?")
+        );
+        let locations: Vec<String> = out
+            .iter()
+            .map(|r| r.location.clone().unwrap_or_default())
+            .collect();
+        let expected: Vec<String> = case["expected_locations"]
+            .as_array()
+            .expect("expected_locations array")
+            .iter()
+            .map(|v| v.as_str().unwrap_or("").to_string())
+            .collect();
+        assert_eq!(locations, expected, "case {}", case["name"].as_str().unwrap_or("?"));
+    }
+}
+
+#[test]
 fn embedded_scoring_loads_from_empty_cwd() {
     // H1-02: with no framework/ anywhere above the cwd, the embedded copy
     // loads and matches the on-disk canonical file exactly.

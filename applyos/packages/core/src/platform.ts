@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { basename, dirname, extname, isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, posix, resolve, win32 } from "node:path";
 
 export type PlatformOS = "darwin" | "linux" | "win32";
 export type InstallScope = "auto" | "global" | "project";
@@ -111,6 +111,11 @@ export function normalizeOS(platform: NodeJS.Platform = process.platform): Platf
   return "linux";
 }
 
+/** Path operations for the *target* OS, not the host running this process. */
+function pathForOs(os: PlatformOS) {
+  return os === "win32" ? win32 : posix;
+}
+
 function isRepoRoot(dir: string): boolean {
   return (
     existsSync(join(dir, "AGENTS.md")) &&
@@ -147,31 +152,32 @@ function osGlobalDirs(
   home: string,
   env: Record<string, string | undefined>,
 ): { configDir: string; dataDir: string; cacheDir: string } {
+  const p = pathForOs(os);
   if (env.APPLYOS_HOME && env.APPLYOS_HOME.trim()) {
-    const root = resolve(env.APPLYOS_HOME.trim());
-    return { configDir: root, dataDir: root, cacheDir: join(root, "cache") };
+    const root = p.resolve(env.APPLYOS_HOME.trim());
+    return { configDir: root, dataDir: root, cacheDir: p.join(root, "cache") };
   }
   if (os === "darwin") {
-    const base = join(home, "Library", "Application Support", "ApplyOS");
-    const cache = join(home, "Library", "Caches", "ApplyOS");
+    const base = p.join(home, "Library", "Application Support", "ApplyOS");
+    const cache = p.join(home, "Library", "Caches", "ApplyOS");
     return { configDir: base, dataDir: base, cacheDir: cache };
   }
   if (os === "win32") {
-    const appData = env.APPDATA || join(home, "AppData", "Roaming");
-    const localAppData = env.LOCALAPPDATA || join(home, "AppData", "Local");
+    const appData = env.APPDATA || p.join(home, "AppData", "Roaming");
+    const localAppData = env.LOCALAPPDATA || p.join(home, "AppData", "Local");
     return {
-      configDir: join(appData, "ApplyOS"),
-      dataDir: join(localAppData, "ApplyOS", "data"),
-      cacheDir: join(localAppData, "ApplyOS", "cache"),
+      configDir: p.join(appData, "ApplyOS"),
+      dataDir: p.join(localAppData, "ApplyOS", "data"),
+      cacheDir: p.join(localAppData, "ApplyOS", "cache"),
     };
   }
-  const xdgConfig = env.XDG_CONFIG_HOME || join(home, ".config");
-  const xdgData = env.XDG_DATA_HOME || join(home, ".local", "share");
-  const xdgCache = env.XDG_CACHE_HOME || join(home, ".cache");
+  const xdgConfig = env.XDG_CONFIG_HOME || p.join(home, ".config");
+  const xdgData = env.XDG_DATA_HOME || p.join(home, ".local", "share");
+  const xdgCache = env.XDG_CACHE_HOME || p.join(home, ".cache");
   return {
-    configDir: join(xdgConfig, "applyos"),
-    dataDir: join(xdgData, "applyos"),
-    cacheDir: join(xdgCache, "applyos"),
+    configDir: p.join(xdgConfig, "applyos"),
+    dataDir: p.join(xdgData, "applyos"),
+    cacheDir: p.join(xdgCache, "applyos"),
   };
 }
 
@@ -181,9 +187,11 @@ function osGlobalDirs(
  */
 export function resolvePaths(options: PathResolveOptions = {}): ResolvedPaths {
   const os = normalizeOS(options.platform);
+  const p = pathForOs(os);
+  const join = p.join;
   const env = options.env ?? process.env;
   const home = options.home ?? (os === "win32" ? env.USERPROFILE || homedir() : env.HOME || homedir());
-  const cwd = resolve(options.cwd ?? process.cwd());
+  const cwd = p.resolve(options.cwd ?? process.cwd());
   const repoRoot = findRepoRoot(options.moduleDir ?? cwd) ?? findRepoRoot(import.meta.dir);
 
   const requestedScope = options.scope ?? (env.APPLYOS_SCOPE as InstallScope | undefined) ?? "auto";
@@ -282,9 +290,11 @@ export function resolveRuntimeTargets(options: {
   runtimes?: readonly SupportedRuntime[];
 }): RuntimeTarget[] {
   const os = normalizeOS(options.platform);
+  const p = pathForOs(os);
+  const join = p.join;
   const env = options.env ?? process.env;
   const home = options.home ?? (os === "win32" ? env.USERPROFILE || homedir() : env.HOME || homedir());
-  const projectBase = resolve(options.cwd ?? process.cwd());
+  const projectBase = p.resolve(options.cwd ?? process.cwd());
   const runtimes = options.runtimes ?? ALL_RUNTIMES;
 
   const targets: RuntimeTarget[] = [];

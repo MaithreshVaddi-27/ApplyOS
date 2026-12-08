@@ -2,7 +2,7 @@
 import { describe, expect, test } from "bun:test";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import {
   adaptLatexSource,
   compileLatex,
@@ -24,7 +24,7 @@ describe("resolvePaths", () => {
     expect(p.os).toBe("darwin");
     expect(p.configDir).toBe("/Users/alice/Library/Application Support/ApplyOS");
     expect(p.cacheDir).toBe("/Users/alice/Library/Caches/ApplyOS");
-    expect(p.trackerPath).toBe(join("/Users/alice/Library/Application Support/ApplyOS", "workspace", "job_search_tracker.csv"));
+    expect(p.trackerPath).toBe(posix.join("/Users/alice/Library/Application Support/ApplyOS", "workspace", "job_search_tracker.csv"));
   });
 
   test("resolves Linux XDG paths and honors overrides", () => {

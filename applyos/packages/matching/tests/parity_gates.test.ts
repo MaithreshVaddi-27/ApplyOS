@@ -66,7 +66,7 @@ describe("gate parity fixtures", () => {
                   : c.gate === "compensation"
                     ? compensationGate(c.description, cand)
                     : bondGate(c.description);
-      expect(result.verdict).toBe(c.expected_verdict);
+      expect(result.verdict as string).toBe(c.expected_verdict);
       if (c.expected_note_contains) expect(result.note).toContain(c.expected_note_contains);
     });
   }

@@ -103,6 +103,28 @@ fn scoring_weights_match_framework_and_fixture() {
 }
 
 #[test]
+fn embedded_scoring_loads_from_empty_cwd() {
+    // H1-02: with no framework/ anywhere above the cwd, the embedded copy
+    // loads and matches the on-disk canonical file exactly.
+    let empty = std::env::temp_dir().join(format!("applyos-parity-empty-{}", std::process::id()));
+    std::fs::create_dir_all(&empty).expect("temp cwd");
+    let embedded = applyos_core::ScoringModel::load_from_cwd(&empty)
+        .expect("embedded scoring model loads");
+    let _ = std::fs::remove_dir_all(&empty);
+    let on_disk = applyos_core::ScoringModel::from_file(
+        &repo_root().join("framework/scoring.json"),
+    )
+    .expect("framework scoring loads");
+    for stage in ["student", "fresher", "experienced", "remote-global"] {
+        let a = embedded.stage_weights.get(stage).expect("stage present");
+        let b = on_disk.stage_weights.get(stage).expect("stage present");
+        assert_eq!((a.technical, a.experience, a.behavioral, a.career),
+                   (b.technical, b.experience, b.behavioral, b.career), "{stage}");
+    }
+    assert_eq!(embedded.bands.len(), on_disk.bands.len());
+}
+
+#[test]
 fn tracker_fixture_parses_quoted_comma_and_multiline() {
     let raw = std::fs::read_to_string(repo_root().join("tests/fixtures/parity/tracker_rows.csv"))
         .expect("tracker fixture readable");

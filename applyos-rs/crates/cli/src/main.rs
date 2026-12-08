@@ -13,7 +13,7 @@ use applyos_docgen::{
     ApplicationPack, AtsCheckResult, CandidateProfile,
 };
 use applyos_providers::{
-    boards::{fetch_board_for_slug, fetch_posting_detail, load_registry_companies, scrape_boards_concurrent},
+    boards::{fetch_board_for_slug, fetch_posting_detail, parse_registry_companies, scrape_boards_concurrent},
     build_http_client, run_external_portal_plugin,
 };
 use clap::{Parser, Subcommand, ValueEnum};
@@ -406,25 +406,31 @@ fn scope_from_flags(global: bool, project: bool) -> InstallScope {
     }
 }
 
+/// Provider registry embedded at compile time (ADR-0011 H1-02), so the
+/// standalone binary seeds company boards without a repo checkout.
+const EMBEDDED_REGISTRY: &str =
+    include_str!("../../../../applyos/packages/provider/registry.yaml");
+
 pub(crate) fn find_scoring_model(cwd: &std::path::Path) -> ScoringModel {
-    for p in [
-        cwd.join("framework").join("scoring.json"),
-        cwd.join("..").join("framework").join("scoring.json"),
-    ] {
-        if let Ok(m) = ScoringModel::from_file(&p) {
-            return m;
+    match ScoringModel::load_from_cwd(cwd) {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("error: {e}");
+            std::process::exit(1);
         }
     }
-    ScoringModel::default()
 }
 
-fn find_registry_yaml(cwd: &std::path::Path) -> Option<PathBuf> {
-    [
+fn find_registry_yaml_text(cwd: &std::path::Path) -> String {
+    for p in [
         cwd.join("applyos").join("packages").join("provider").join("registry.yaml"),
         cwd.join("..").join("applyos").join("packages").join("provider").join("registry.yaml"),
-    ]
-    .into_iter()
-    .find(|p| p.is_file())
+    ] {
+        if let Ok(text) = std::fs::read_to_string(&p) {
+            return text;
+        }
+    }
+    EMBEDDED_REGISTRY.to_string()
 }
 
 fn contract_json() -> serde_json::Value {
@@ -565,9 +571,7 @@ async fn main() -> Result<()> {
                     let rows = fetch_board_for_slug(&client, b, &s, &s, &query).await?;
                     (rows, Vec::new())
                 } else {
-                    let mut seeds = find_registry_yaml(&cwd)
-                        .and_then(|p| load_registry_companies(&p).ok())
-                        .unwrap_or_default();
+                    let mut seeds = parse_registry_companies(&find_registry_yaml_text(&cwd));
                     let m_low = market.trim().to_lowercase();
                     if m_low != "all" {
                         seeds.retain(|s| s.region == m_low || s.region == "global");

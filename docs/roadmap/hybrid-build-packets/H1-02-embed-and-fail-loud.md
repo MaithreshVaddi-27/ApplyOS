@@ -2,6 +2,16 @@
 
 **Wave:** H1 · **Prerequisite:** H1-01 done. **Timebox:** one session.
 
+> **Status: DONE 2026-12-08.** `ScoringModel::load_from_cwd` (core) prefers
+> on-disk `framework/scoring.json`, falls back to the compile-time embedded
+> copy, and the CLI exits non-zero naming the file if both fail — the silent
+> `ScoringModel::default()` fallback is gone from production (remaining
+> callers are unit tests only, grep-verified). Registry likewise embeds
+> (`EMBEDDED_REGISTRY` + `parse_registry_companies` text split in providers).
+> Evidence: cargo workspace 28 pass (incl. new `embedded_scoring_loads_from_empty_cwd`),
+> clippy clean, release binary 9.2 MB; `rank --help` and `rank --format json`
+> exit 0 from an isolated `/private/tmp` cwd with no repo present.
+
 ## Goal (one sentence)
 
 The Rust binary carries its own scoring tables and registry, and fails loudly

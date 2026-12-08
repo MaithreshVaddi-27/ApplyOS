@@ -67,6 +67,9 @@ pub struct ScoringModel {
     pub bands: Vec<BandDef>,
 }
 
+/// Test fixtures only — production entry points load via
+/// `load_from_cwd`/`from_file` (ADR-0011 H1-02). Never substitute these
+/// hand-mirrored values for missing framework input at runtime.
 impl Default for ScoringModel {
     fn default() -> Self {
         let mut stage_weights = HashMap::new();
@@ -92,6 +95,37 @@ impl ScoringModel {
     pub fn from_file(path: &Path) -> Result<Self> {
         let raw = std::fs::read_to_string(path)?;
         Ok(serde_json::from_str(&raw)?)
+    }
+
+    /// Canonical scoring tables embedded at compile time (ADR-0011 H1-02), so
+    /// the standalone binary carries its own copy of `framework/scoring.json`.
+    pub fn embedded_json() -> &'static str {
+        include_str!("../../../../framework/scoring.json")
+    }
+
+    pub fn from_embedded() -> Result<Self> {
+        Ok(serde_json::from_str(Self::embedded_json())?)
+    }
+
+    /// Load scoring tables preferring an on-disk checkout (cwd, then parent,
+    /// so repo workspaces always win), falling back to the embedded copy.
+    /// Errors only when the embedded copy itself is unreadable — production
+    /// callers must not substitute `ScoringModel::default()` for this.
+    pub fn load_from_cwd(cwd: &Path) -> Result<Self> {
+        for p in [
+            cwd.join("framework").join("scoring.json"),
+            cwd.join("..").join("framework").join("scoring.json"),
+        ] {
+            if let Ok(m) = Self::from_file(&p) {
+                return Ok(m);
+            }
+        }
+        Self::from_embedded().map_err(|e| {
+            anyhow::anyhow!(
+                "framework/scoring.json not found under {} and the embedded copy is unreadable: {e}",
+                cwd.display()
+            )
+        })
     }
 
     pub fn band_for(&self, rounded_score: f64) -> Band {

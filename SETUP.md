@@ -6,15 +6,19 @@ Step-by-step instructions for getting ApplyOS running.
 
 ## 1. Prerequisites
 
-### Claude Code
+### AI Coding Agent (Optional — Choose Any Peer Runtime)
 
-Install Claude Code (Anthropic's CLI for Claude):
+ApplyOS works identically across any `AGENTS.md` / `agentskills.io`-compatible coding agent, or standalone via `applyos-rs`:
 
-```bash
-npm install -g @anthropic-ai/claude-code
-```
+- **Claude Code:** `npm install -g @anthropic-ai/claude-code`
+- **OpenCode:** see [opencode.ai](https://opencode.ai) (adapters in `.opencode/` + `opencode.json`)
+- **Factory Droid (`droid`):** reads `AGENTS.md`, `.agents/skills/`, and custom droids in `.factory/droids/`
+- **FreeBuff:** reads `AGENTS.md`, `.agents/skills/`, and `.agents/mcp.json` natively
+- **Codex CLI / Google Antigravity / ZCode:** read `AGENTS.md` and auto-discover `.agents/skills/`
 
-You'll need an Anthropic API key or a Claude Pro/Team subscription. See the [Claude Code docs](https://docs.anthropic.com/en/docs/claude-code) for details.
+### Rust / Cargo (Native CLI, TUI & MCP Server)
+
+Install Rust (1.75+) via [rustup.rs](https://rustup.rs) to build and install the `applyos-rs` binary (`cargo install --offline --locked --path applyos-rs/crates/cli`).
 
 ### Python
 

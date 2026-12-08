@@ -8,6 +8,9 @@ import { detailLever } from "@applyos/company-scraper/connectors/lever";
 import { detailSmartRecruiters } from "@applyos/company-scraper/connectors/smartrecruiters";
 import { detailAmazon } from "@applyos/company-scraper/connectors/amazon";
 import { detailWorkday } from "@applyos/company-scraper/connectors/workday";
+import { detailAshby } from "@applyos/company-scraper/connectors/ashby";
+import { detailDarwinbox } from "@applyos/company-scraper/connectors/darwinbox";
+import { detailKeka } from "@applyos/company-scraper/connectors/keka";
 import { loadRegistry } from "@applyos/company-scraper/registry";
 
 export interface ApplyOptions {
@@ -173,6 +176,26 @@ async function resolvePosting(ref: string, fallbackDescription: string): Promise
       (e) => e.board === "workday" && e.slug.toLowerCase().startsWith(`${tenant.toLowerCase()}/`),
     )?.company ?? tenant;
     const d = await detailWorkday(company, { tenant, site, instance: `wd${instance}` }, ref);
+    return { posting: d, description: d.description };
+  }
+  if (detected.board === "ashby") {
+    const slug = detected.slug ?? "";
+    const id = ref.split("/").filter(Boolean).pop() ?? ref;
+    const d = await detailAshby(slug, id, slug);
+    return { posting: d, description: d.description };
+  }
+  if (detected.board === "darwinbox") {
+    const slug = detected.slug ?? "";
+    const u = new URL(ref);
+    const id = u.searchParams.get("job_id") ?? u.searchParams.get("id") ?? (ref.split("/").filter(Boolean).pop() ?? ref);
+    const host = u.hostname.endsWith(".com") ? "darwinbox.com" : "darwinbox.in";
+    const d = await detailDarwinbox(slug, id, slug, host);
+    return { posting: d, description: d.description };
+  }
+  if (detected.board === "keka") {
+    const slug = detected.slug ?? "";
+    const id = ref.split("/").filter(Boolean).pop() ?? ref;
+    const d = await detailKeka(slug, id, slug);
     return { posting: d, description: d.description };
   }
   if (fallbackDescription) {

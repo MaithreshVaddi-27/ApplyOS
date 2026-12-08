@@ -83,12 +83,13 @@ commands, so the specs are checked, not merely trusted.
 
 | Runtime | Adapter | State | Evidence |
 |---|---|---|---|
-| OpenCode (reference) | `.opencode/command/*.md` (14 files) | `IMPLEMENTED` | Each is a 7-line thin pointer to a canonical spec |
-| Claude Code | `.claude/` native + `.claude/settings.json` | `IMPLEMENTED` | 23-entry Bash allowlist |
-| Codex CLI | `AGENTS.md` routing table + `.codex/agents/*.toml` | `IMPLEMENTED` | Adapter is a routing table, not a command set |
-| Antigravity | `.agents/skills/` auto-discovery | `IMPLEMENTED` | No dedicated adapter directory; discovery is native |
-| ZCode | `AGENTS.md` routing table | `IMPLEMENTED` | No dedicated adapter directory: ZCode auto-loads `AGENTS.md` and discovers `.agents/skills/` natively. The stale `.zcode/` row was removed from `PROJECT_MAP.md` |
-| FreeBuff / other | `AGENTS.md` | `IMPLEMENTED` | No adapter needed |
+| OpenCode | `.opencode/command/*.md` (14 files) + `.opencode/agent/*.md` (3 files) + `opencode.json` | `IMPLEMENTED` | Thin pointers to `.claude/` specs + read-only subagents |
+| Claude Code | `.claude/` native (`commands/`, `skills/`, `agents/`, `settings.json`) | `IMPLEMENTED` | Full command, skill, and read-only subagent support |
+| Factory Droid (`droid`) | `AGENTS.md` + `.agents/skills/` + `.factory/droids/*.md` (3 files) | `IMPLEMENTED` | Auto-discovers `.agents/skills/` + custom read-only droids |
+| FreeBuff | `AGENTS.md` + `.agents/skills/` (12 `source-command-*` + all skills) | `IMPLEMENTED` | Native `AGENTS.md` + `agentskills.io` discovery |
+| Codex CLI | `AGENTS.md` routing table + `.agents/skills/` + `.codex/agents/*.toml` | `IMPLEMENTED` | Routing table, portable skills, and read-only TOML subagents |
+| Antigravity | `AGENTS.md` + `.agents/skills/` auto-discovery | `IMPLEMENTED` | Portable skill auto-discovery across all 14 workflows |
+| ZCode & other agents | `AGENTS.md` + `.agents/skills/` | `IMPLEMENTED` | Runtime-agnostic routing table + portable skill wrappers |
 
 **Resolved in Phase 8:** the three `gemini-research-expert` mirrors were deleted. Their `gemini -p`
 binary was removed on 2026-10-07, and `.claude/agents/` auto-loads the mirror, so a runtime kept

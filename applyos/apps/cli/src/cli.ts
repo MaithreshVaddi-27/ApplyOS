@@ -1,15 +1,29 @@
 // Origin: clean-room 2026-10-07, own CLI (no framework code reused). Author: OpenCode agent.
 import { existsSync, readFileSync } from "node:fs";
-import { toJsonPayload, toTable, toPlain, statusLines, cliArg, cliNumArg, cliNumValue, cliFail, cliFormat, cliStage, cliType } from "@applyos/core";
+import { join } from "node:path";
+import {
+  ALL_RUNTIMES,
+  compileLatex,
+  detectLatexEngines,
+  resolvePaths,
+  toJsonPayload, toTable, toPlain, statusLines,
+  cliArg, cliNumArg, cliNumValue, cliFail, cliFormat, cliStage, cliType,
+  contractDocument,
+  type InstallScope,
+  type LatexEngineName,
+  type SupportedRuntime,
+} from "@applyos/core";
 import { runUnifiedSearch } from "./scrape";
 import { runRank } from "./rank";
 import { runApply, runApplyBatch, applyErrorCode } from "./apply";
 import { runDoctor, formatDoctorTable } from "./doctor";
 import { runTrackerList, runTrackerSet, runTrackerMigrate } from "./tracker";
 import { buildSnapshot } from "./snapshot";
-import { loadProfileFile } from "@applyos/docgen";
+import { buildResumeDocument } from "./latex";
+import { installSkillsAndAgents, uninstallSkillsAndAgents } from "./skills";
+import { runInit, runReport, runSetup } from "./init";
+import { defaultProfile, loadProfileFile } from "@applyos/docgen";
 import { runAll, updateBaseline, writeBaseline } from "../../../evals/runner";
-import { contractDocument } from "@applyos/core";
 
 /** Split a comma list into trimmed parts; empty means "not given". */
 function splitList(v: string | undefined): string[] {
@@ -122,6 +136,25 @@ apply has the full description and runs all nine:
                  Exits 1 when a metric breaches its tolerance. Never touches the network.
                  --update-baseline is a maintainer action: it rewrites the stored baseline.
 
+  applyos init [--global | --project] [--runtime all|claude,opencode,codex,agents,antigravity]
+               [--no-skills] [--dry-run] [--format json|table]
+                 Initialize ApplyOS globally (AppSupport/XDG/AppData) or in the current project
+                 (.applyos/), and install skills & agents across supported coding-agent runtimes.
+
+  applyos setup [--global | --project] [--name N] [--email E] [--location L] [--skills a,b]
+                [--stage STAGE] [--grad-year YYYY] [--latex-engine lualatex|xelatex|pdflatex]
+                [--template file.tex] [--format json|table]
+                 Standalone non-agent setup writing profile.json and config.json.
+
+  applyos install-skills [--global | --project] [--runtime all|claude,opencode,codex,agents,antigravity]
+                         [--no-portals] [--no-engineering] [--dry-run] [--format json|table]
+  applyos uninstall-skills [--global | --project] [--runtime ...] [--format json|table]
+
+  applyos latex detect [--engine lualatex|xelatex|pdflatex] [--format json|table]
+  applyos latex compile <file.tex> [--engine lualatex|xelatex|pdflatex] [--out-dir dir] [--format json|table]
+
+  applyos report [--global | --project] [--out file.html] [--format json|table]
+
   applyos contract [--format json|table|plain]
                  Prints the shared contract: the field names and shapes each boundary uses
                  (the provider result, the engine row, the seen-store entry, the tracker
@@ -178,6 +211,7 @@ function positionalArgAfter(cmdIndex: number): string | undefined {
   const valueFlags = new Set([
     "--format", "--profile", "--description", "--skills", "--locations",
     "--stage", "--grad-year", "--stipend-floor", "--ctc-floor", "--batch",
+    "--out-dir", "--latex-engine", "--template", "--engine", "--out", "--runtime",
   ]);
   for (let i = cmdIndex + 1; i < process.argv.length; i++) {
     const token = process.argv[i];
@@ -208,9 +242,10 @@ async function cmdApply(): Promise<void> {
   // apply path does have the posting text, so those gates can really run.
   const { gradYear, stipendFloor, ctcFloor } = gateFloors();
   try {
+    const profilePath = cliArg("--profile");
     const { pack, gated } = await runApply({
       ref,
-      profilePath: cliArg("--profile"),
+      profilePath,
       description: cliArg("--description"),
       skills: split(cliArg("--skills")),
       locations: split(cliArg("--locations")),
@@ -219,8 +254,27 @@ async function cmdApply(): Promise<void> {
       stipendFloor,
       ctcFloor,
     });
+    const emitLatex = process.argv.includes("--latex") || process.argv.includes("--compile");
+    let docResult: ReturnType<typeof buildResumeDocument> | null = null;
+    if (emitLatex) {
+      const profileObj = profilePath ? loadProfileFile(profilePath).profile : defaultProfile();
+      const paths = resolvePaths({
+        scope: process.argv.includes("--global") ? "global" : process.argv.includes("--project") ? "project" : "auto",
+        moduleDir: import.meta.dir,
+      });
+      const rawEngine = cliArg("--latex-engine")?.trim().toLowerCase();
+      const engine = rawEngine === "lualatex" || rawEngine === "xelatex" || rawEngine === "pdflatex" ? rawEngine : undefined;
+      docResult = buildResumeDocument({
+        pack,
+        profile: profileObj,
+        outDir: cliArg("--out-dir") ?? paths.outputDir,
+        compile: process.argv.includes("--compile"),
+        engine,
+        templatePath: cliArg("--template"),
+      });
+    }
     if (format === "json") {
-      process.stdout.write(JSON.stringify({ pack, gated }, null, 2) + "\n");
+      process.stdout.write(JSON.stringify(docResult ? { pack, gated, document: docResult } : { pack, gated }, null, 2) + "\n");
       return;
     }
     const fails = gated.filter((g) => g.verdict === "FAIL");
@@ -241,6 +295,16 @@ async function cmdApply(): Promise<void> {
         "",
         `### Gaps kept visible (${pack.gaps.length}): ${pack.gaps.join(", ") || "none"}`,
         `### Claim traces: ${pack.traces.length} bullets, all sourced`,
+        ...(docResult
+          ? [
+              `### LaTeX output: ${docResult.texPath} (template: ${docResult.templateKind})`,
+              ...(docResult.pdfPath
+                ? [`### Compiled PDF: ${docResult.pdfPath} (engine: ${docResult.compiled?.engine ?? "unknown"})`]
+                : docResult.compiled
+                  ? [`### LaTeX compile skipped/failed: ${docResult.compiled.notes.join("; ")}`]
+                  : []),
+            ]
+          : []),
       ].join("\n") + "\n",
     );
   } catch (e) {
@@ -317,7 +381,8 @@ async function cmdDoctor(): Promise<void> {
   // GitHub CLI whether the origin repository is public. Without it, doctor
   // stays entirely offline and reports the remote as "verify it is private".
   const checkRemote = process.argv.includes("--check-remote");
-  const outcome = runDoctor({ checkRemote });
+  const scope: InstallScope = process.argv.includes("--global") ? "global" : process.argv.includes("--project") ? "project" : "auto";
+  const outcome = runDoctor({ checkRemote, scope });
   if (format === "json") {
     process.stdout.write(JSON.stringify(outcome, null, 2) + "\n");
   } else if (format === "plain") {
@@ -361,6 +426,31 @@ async function cmdContract(): Promise<void> {
   lines.push("## scoring tables (the spec is the reference)", "");
   for (const [k, v] of Object.entries(scoring)) lines.push(`   ${k.padEnd(14)} ${v}`);
   process.stdout.write(lines.join("\n") + "\n");
+}
+
+function resolveRuntimesArg(): SupportedRuntime[] {
+  const raw = (cliArg("--runtime") ?? "all").trim().toLowerCase();
+  if (!raw || raw === "all") return [...ALL_RUNTIMES];
+  const requested = raw.split(",").map((s) => s.trim()).filter(Boolean);
+  const valid = new Set<string>(ALL_RUNTIMES);
+  const out: SupportedRuntime[] = [];
+  for (const r of requested) {
+    if (r === "zcode") {
+      out.push("agents");
+      continue;
+    }
+    if (!valid.has(r)) {
+      cliFail("bad-format", `unknown runtime: ${r} (want all|${ALL_RUNTIMES.join("|")})`);
+    }
+    out.push(r as SupportedRuntime);
+  }
+  return out;
+}
+
+function resolveScopeFlag(defaultScope: "global" | "project" = "project"): "global" | "project" {
+  if (process.argv.includes("--global")) return "global";
+  if (process.argv.includes("--project")) return "project";
+  return defaultScope;
 }
 
 const cmd = process.argv[2];
@@ -427,6 +517,130 @@ else if (cmd === "eval") {
   }
 }
 else if (cmd === "contract") await cmdContract();
+else if (cmd === "init") {
+  const scope = resolveScopeFlag("project");
+  const dryRun = process.argv.includes("--dry-run");
+  const installSkills = !process.argv.includes("--no-skills");
+  const outcome = runInit({
+    scope,
+    installSkills,
+    runtimes: resolveRuntimesArg(),
+    dryRun,
+  });
+  if (cliFormat() === "json") {
+    process.stdout.write(JSON.stringify(outcome, null, 2) + "\n");
+  } else {
+    process.stdout.write(
+      [
+        `Initialized ApplyOS (${outcome.paths.scope}, os=${outcome.paths.os})`,
+        `  data dir:   ${outcome.paths.dataDir}`,
+        `  config:     ${outcome.configPath}`,
+        `  profile:    ${outcome.profilePath}`,
+        `  tracker:    ${outcome.trackerPath}`,
+        `  LaTeX:      ${outcome.detectedLatex ?? "none detected (will keep .tex + Markdown)"}`,
+        ...(outcome.skillsOutcome
+          ? [`  skills/agents: ${outcome.skillsOutcome.skillsCount} skills, ${outcome.skillsOutcome.agentsCount} agents (${outcome.skillsOutcome.dryRun ? "dry-run" : "installed"})`]
+          : []),
+      ].join("\n") + "\n",
+    );
+  }
+}
+else if (cmd === "setup") {
+  const scope = resolveScopeFlag("project");
+  const stageArg = cliArg("--stage");
+  const stage = stageArg ? cliStage(stageArg) : undefined;
+  const rawEngine = cliArg("--latex-engine")?.trim().toLowerCase();
+  const latexEngine = rawEngine === "lualatex" || rawEngine === "xelatex" || rawEngine === "pdflatex" ? rawEngine : undefined;
+  const res = runSetup({
+    scope,
+    name: cliArg("--name"),
+    email: cliArg("--email"),
+    phone: cliArg("--phone"),
+    location: cliArg("--location"),
+    summary: cliArg("--summary"),
+    skills: cliArg("--skills") ? splitList(cliArg("--skills")) : undefined,
+    stage,
+    gradYear: cliNumValue("--grad-year"),
+    stipendFloor: cliNumValue("--stipend-floor"),
+    ctcFloor: cliNumValue("--ctc-floor"),
+    latexEngine,
+    latexTemplate: cliArg("--template"),
+  });
+  if (cliFormat() === "json") {
+    process.stdout.write(JSON.stringify(res, null, 2) + "\n");
+  } else {
+    process.stdout.write(`Saved profile: ${res.profilePath}\nSaved config:  ${res.configPath}\n`);
+  }
+}
+else if (cmd === "install-skills") {
+  const scope = resolveScopeFlag("project");
+  const dryRun = process.argv.includes("--dry-run");
+  const out = installSkillsAndAgents({
+    scope,
+    runtimes: resolveRuntimesArg(),
+    dryRun,
+    includePortalSkills: !process.argv.includes("--no-portals"),
+    includeEngineeringSkills: !process.argv.includes("--no-engineering"),
+  });
+  if (cliFormat() === "json") {
+    process.stdout.write(JSON.stringify(out, null, 2) + "\n");
+  } else {
+    process.stdout.write(
+      `Skills (${out.skillsCount}) + Agents (${out.agentsCount}) -> ${out.scope} (${out.dryRun ? "dry-run" : "applied"}, ${out.actions.length} action(s))\n`,
+    );
+  }
+}
+else if (cmd === "uninstall-skills") {
+  const scope = resolveScopeFlag("project");
+  const out = uninstallSkillsAndAgents({ scope, runtimes: resolveRuntimesArg() });
+  if (cliFormat() === "json") {
+    process.stdout.write(JSON.stringify(out, null, 2) + "\n");
+  } else {
+    process.stdout.write(`Removed ${out.removed.length} ApplyOS skill/agent entry(s).\n`);
+  }
+}
+else if (cmd === "report") {
+  const scope: InstallScope = process.argv.includes("--global") ? "global" : process.argv.includes("--project") ? "project" : "auto";
+  const out = runReport({ scope, outPath: cliArg("--out") });
+  if (cliFormat() === "json") {
+    process.stdout.write(JSON.stringify(out, null, 2) + "\n");
+  } else {
+    process.stdout.write(`Wrote report: ${out.outPath} (${out.totalApplications} tracked, ${out.totalSeen} seen)\n`);
+  }
+}
+else if (cmd === "latex") {
+  const sub = process.argv[3];
+  const format = cliFormat();
+  const rawEngine = cliArg("--engine")?.trim().toLowerCase();
+  const preferred: LatexEngineName | undefined =
+    rawEngine === "lualatex" || rawEngine === "xelatex" || rawEngine === "pdflatex" ? rawEngine : undefined;
+  if (sub === "detect") {
+    const discovery = detectLatexEngines({ preferred });
+    if (format === "json") {
+      process.stdout.write(JSON.stringify(discovery, null, 2) + "\n");
+    } else if (discovery.selected) {
+      process.stdout.write(
+        `Selected: ${discovery.selected.name} [${discovery.selected.distribution}] — ${discovery.selected.version}\nAvailable: ${discovery.available.map((e) => e.name).join(", ")}\nmoderncv: ${discovery.moderncvAvailable ? "yes" : "no"}, pdftotext: ${discovery.pdftotextAvailable ? "yes" : "no"}\n`,
+      );
+    } else {
+      process.stdout.write("No LaTeX engine detected (checked lualatex, xelatex, pdflatex). Apply will emit .tex + Markdown.\n");
+    }
+  } else if (sub === "compile") {
+    const texFile = positionalArgAfter(3);
+    if (!texFile) cliFail("missing-arg", "latex compile <file.tex> [--engine lualatex|xelatex|pdflatex] [--out-dir dir]");
+    const res = compileLatex(texFile, { engine: preferred, outDir: cliArg("--out-dir") });
+    if (format === "json") {
+      process.stdout.write(JSON.stringify(res, null, 2) + "\n");
+    } else {
+      process.stdout.write(
+        `${res.ok ? "Compiled PDF" : "Compile incomplete"}: ${res.pdfPath ?? res.texPath} (${res.notes.join("; ")})\n`,
+      );
+    }
+    if (!res.ok) process.exit(1);
+  } else {
+    cliFail("unknown-command", `unknown latex subcommand: ${sub ?? "(none)"} (detect|compile)`);
+  }
+}
 else if (cmd === "tracker") {
   const sub = process.argv[3];
   if (sub === "list") runTrackerList(cliFormat(), cliArg("--status"));

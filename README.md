@@ -2,7 +2,7 @@
   <img src="assets/mascot/applyos-mascot.svg" alt="ApplyOS" width="200">
 </p>
 
-# ApplyOS — India + Global Remote Edition
+# ApplyOS — Your job search, run locally and well
 
 <p align="center">
   <a href="https://github.com/MaithreshVaddi-27/ApplyOS/actions/workflows/ci.yml"><img src="https://github.com/MaithreshVaddi-27/ApplyOS/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -11,7 +11,7 @@
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue?logo=python" alt="Python"></a>
 </p>
 
-**A local-first job application system.** Fill in your profile once, then let your AI coding agent search job portals, score each posting against a transparent rubric, draft and verify a tailored CV, and prepare you for interviews. The reference runtime is [OpenCode](https://opencode.ai); the framework is runtime-agnostic.
+**Job searching is tedious. ApplyOS makes it systematic — without handing your career data to anyone.** Set up your profile once, and ApplyOS searches job portals for you, scores every posting against a transparent rubric (so you can see *why* something fit or didn't), drafts a tailored CV you can verify line by line, and helps you prepare for the interview. It runs locally, works with any AI coding agent — **Claude Code**, **OpenCode**, **Factory Droid**, **FreeBuff**, **Codex CLI**, **Google Antigravity**, **ZCode** — or entirely on its own via the `applyos` CLI/TUI. No vendor is treated as primary, and nothing leaves your machine.
 
 > This is an independent open-source project, not affiliated with Anthropic. It has no cryptocurrency, token, or paid sponsorship program — anything claiming otherwise is unauthorized.
 
@@ -25,18 +25,30 @@
 
 ApplyOS combines two layers that share one scoring model:
 
-- **The workflow layer** — Markdown specifications and portal-search CLIs that any AI agent can execute. This is where `/setup`, `/scrape`, `/rank`, and `/apply` live.
-- **The engine** — a deterministic, zero-runtime-dependency Bun workspace that provides the canonical contracts, scoring, document generation, and two runnable applications.
+- **The workflow & agent layer** — Runtime-neutral Markdown specs, portable [`agentskills.io`](.agents/skills/) packages (all 14 workflows + 13 portal CLIs), [`.agents/mcp.json`](.agents/mcp.json), and thin per-agent adapters (`.claude/`, `.opencode/`, `.factory/droids/`, `.codex/`).
+- **The deterministic engine (`applyos-rs/` + `applyos/`)** —
+  - **`applyos-rs/` (Native Rust CLI / TUI / MCP)**: single fast binary with SQLite + FTS5, 16 native ATS/board providers (`Greenhouse`, `Lever US/EU`, `Ashby`, `Workday`, `SmartRecruiters`, `RemoteOK`, `Remotive`, `WeWorkRemotely`, `Arbeitnow`, etc.), global `--market` / `--country` / multi-currency gating, `moderncv` LaTeX compilation & ATS check, interactive `ratatui` UI (`applyos-rs ui`), and native `stdio` MCP server (`applyos-rs mcp`).
+  - **`applyos/` (Bun workspace)**: canonical TypeScript reference contracts, offline eval corpus (`applyos/evals/`), and portal SDK packages.
 
-The core pipeline is language- and market-agnostic. This edition ships an India + global-remote default, switchable to any market through one `market:` setting in [search-queries.md](.claude/skills/job-scraper/search-queries.md).
+The core pipeline is language- and market-agnostic. Scraping defaults to `--market global` (overridable via `--market us|eu|india|all` and `--country <ISO>`), with regional defaults configurable in [search-queries.md](.claude/skills/job-scraper/search-queries.md).
 
-What ApplyOS deliberately does **not** do: hosted service, telemetry, multi-language documents, a web UI, auto-submission, or email sending. It is a private, local, LaTeX-based workflow — not a job marketplace. Distribution is "clone the repository."
+What ApplyOS deliberately does **not** do: host your data in the cloud, collect telemetry, submit applications without your approval, or send email on your behalf. Everything stays on your machine — under `workspace/`, `~/.local/share/applyos`, or the gitignored `.applyos/`.
 
 ## Applications
 
 This is the executable surface of the repository. Every path below exists as tracked code.
 
-### Engine applications (`applyos/apps/`)
+### Native Rust engine (`applyos-rs/crates/`)
+
+| Crate | Purpose |
+|---|---|
+| [`crates/cli`](applyos-rs/crates/cli) | The `applyos-rs` binary: `init`, `setup` (`--from-profile`, `--ctc-floor`, `--stipend-floor`), `scrape` (`--market`, `--country`), `rank` (`--max-age`), `apply` (`--compile` on URL, `--batch`, or pasted `--title`/`--description`), `detail`, `upskill`, `interview`, `tracker`, `search`, `ui`, `install-skills`, `report`, `doctor`, `contract`, and `mcp`. |
+| [`crates/core`](applyos-rs/crates/core) | Cross-platform paths, LaTeX discovery (`LuaLaTeX`/`XeLaTeX`/`pdfLaTeX`), SQLite + FTS5 persistence, SSRF URL hardening, multi-currency/city 9-gate & seniority scoring over `framework/scoring.json`, and 6-runtime target resolution. |
+| [`crates/providers`](applyos-rs/crates/providers) | 16 native async providers (Greenhouse, Lever US/EU, Ashby, SmartRecruiters, Workday, Amazon, Salesforce, Darwinbox, Keka, Eightfold, RemoteOK, Remotive, Arbeitnow, WeWorkRemotely, Unstop, freehire) + HTML fetcher & external plugin runner. |
+| [`crates/docgen`](applyos-rs/crates/docgen) | Grounded `ClaimTrace` selector, stop-word-filtered keyword gap extractor, `moderncv` + standalone LaTeX/Markdown synthesis, interview prep generator, and `pdftotext` ATS verification. |
+| [`crates/tui`](applyos-rs/crates/tui) | Interactive `ratatui` TUI (`applyos-rs ui`) with live FTS5 search, pipeline/shortlist/analytics views, and non-TTY `--snapshot` mode. |
+
+### Reference TypeScript workspace (`applyos/apps/` & `applyos/packages/`)
 
 | Application | Purpose |
 |---|---|
@@ -58,9 +70,9 @@ This is the executable surface of the repository. Every path below exists as tra
 
 | Component | Purpose |
 |---|---|
-| `.agents/skills/*-search/` | Thirteen zero-dependency Bun CLIs that query job boards (twelve enabled by default). The workflow layer's source for `/scrape`. |
-| `.claude/` | Canonical slash-command and methodology specifications — the single source of truth. |
-| `.opencode/`, `.codex/`, `.agents/skills/source-command-*` | Thin adapter pointers to the canonical specs. Runtime folders have fixed names; do not rename them. |
+| `.agents/skills/*-search/`, `source-command-*` | Portable `agentskills.io` portal CLIs + thin workflow wrappers discovered natively by Droid, FreeBuff, Codex, Antigravity, OpenCode, and Claude Code. |
+| `.claude/` | Workflow command specs, skills, and Claude Code permissions. |
+| `.opencode/`, `.factory/`, `.codex/` | Thin runtime adapters and read-only subagent descriptors (never duplicate workflow logic). |
 | `applyos/evals/` | A redacted, provenance-tagged corpus and four offline deterministic runners with a committed baseline and a CI tolerance gate. |
 | `tools/` | Python tooling for verification, scoring parity, PDF/ATS checks, link checks, and security guards. |
 | `templates/cv-stock/` | The stock moderncv LaTeX templates that `/apply` tailors and compiles. |
@@ -82,23 +94,26 @@ These are repository facts you can verify, not aspirations:
 
 ## Runtime support
 
-The workflow specs live once under `.claude/`; every other runtime uses thin pointers, so there are no duplicated instructions to drift. [AGENTS.md](AGENTS.md) is the universal entry point and carries the full command-routing table.
+ApplyOS treats **every agent runtime as an equal peer** over one CLI contract (`applyos <command> [flags] --format json`), the open [`agentskills.io`](.agents/skills/) layout, and [AGENTS.md](AGENTS.md) — **no OpenCode-only or Claude-only assumptions**.
 
-| Runtime | Loads | Slash commands |
+| Runtime | Loads | Workflow Discovery |
 |---|---|---|
-| OpenCode (reference) | `AGENTS.md` + `opencode.json` | `.opencode/command/*.md` |
-| Claude Code | `CLAUDE.md` + `.claude/skills/` + `.claude/agents/` | native |
-| ZCode / Google Antigravity | `AGENTS.md` + `.agents/skills/` | routing table |
-| Codex CLI | `AGENTS.md` | ask for the workflow by name |
-| FreeBuff and others | `AGENTS.md` (or equivalent) | routing table |
+| Claude Code | `CLAUDE.md` + `AGENTS.md` + `.claude/` | Native `.claude/commands/*.md`, `.claude/skills/`, `.claude/agents/` |
+| OpenCode | `AGENTS.md` + `.agents/skills/` + `opencode.json` | `.opencode/command/*.md`, `.opencode/agent/*.md`, `.agents/skills/` |
+| Factory Droid (`droid`) | `AGENTS.md` + `.agents/skills/` + `.factory/droids/` | `.agents/skills/source-command-*` + `AGENTS.md` routing table |
+| FreeBuff | `AGENTS.md` + `.agents/skills/` | `.agents/skills/source-command-*` + `AGENTS.md` routing table |
+| Codex CLI | `AGENTS.md` + `.agents/skills/` + `.codex/agents/` | `.agents/skills/source-command-*` + `AGENTS.md` routing table |
+| Google Antigravity / ZCode | `AGENTS.md` + `.agents/skills/` | `.agents/skills/source-command-*` + `AGENTS.md` routing table |
+| Standalone (Zero-Agent) | `applyos` CLI (`applyos-rs` or Bun) | `applyos scrape \| rank \| apply \| tracker \| ui` directly |
 
-A CI spec guard pins the parity invariant: each canonical workflow has its adapters, each adapter references a real spec, and the routing table covers everything.
+A CI parity suite enforces that every canonical workflow is reachable from `AGENTS.md`, `.opencode/command/`, `.claude/commands/`, and `.agents/skills/source-command-*`, and that subagents stay aligned across `.claude/agents/`, `.opencode/agent/`, `.factory/droids/`, and `.codex/agents/`.
 
 ## Prerequisites
 
-- **An AI coding agent** — [OpenCode](https://opencode.ai) is the reference runtime; the runtimes above work through adapters.
+- **An AI coding agent (optional)** — works equally with **Claude Code**, **OpenCode**, **Factory Droid (`droid`)**, **FreeBuff**, **Codex CLI**, **Google Antigravity**, **ZCode**, or standalone via the `applyos-rs` CLI/TUI.
+- **Rust / Cargo 1.75+** — builds the native `applyos-rs` CLI, TUI (`ratatui`), and `mcp` server.
 - **Python 3.10+** (CI uses 3.12).
-- **[Bun](https://bun.sh)** for the portal and engine CLIs.
+- **[Bun](https://bun.sh)** — for the `.agents/skills/*-search/` portal CLIs, TypeScript engine, and evals.
 - **A LaTeX distribution with `lualatex`** — [TeX Live](https://tug.org/texlive/), [MacTeX](https://tug.org/mactex/), [TinyTeX](https://yihui.org/tinytex/), or [MiKTeX](https://miktex.org/). See [SETUP.md](SETUP.md) for minimal installs.
 - **Optional:** `pypdf` for the ATS parseability check (Poppler `pdftotext` is a fallback).
 
@@ -121,22 +136,37 @@ There is no package installer: cloning **is** the distribution. Contributors add
 ### 2. Install and verify the toolchain
 
 ```bash
+# Install native Rust CLI/TUI/MCP binary (adds applyos-rs to ~/.cargo/bin)
+cd applyos-rs && cargo install --offline --locked --path crates/cli && cd ..
+
+# Or run the full cross-runtime bootstrap script:
 ./scripts/bootstrap.sh          # PowerShell: .\scripts\bootstrap.ps1
 ```
 
-One command checks the toolchain, installs every dependency surface, and runs the same checks as CI. It never touches `input/`, `output/`, or `workspace/`. To do it manually:
+It checks the toolchain, installs dependencies, and runs offline checks without touching `input/`, `output/`, `workspace/`, or `.applyos/`. To install workspace packages manually:
 
 ```bash
 cd applyos && bun install --frozen-lockfile && cd ..
 for d in .agents/skills/*-search/cli; do (cd "$d" && bun install); done
 ```
 
-Verify with `bun run applyos/apps/cli/src/cli.ts doctor` — offline by default; `--check-remote` is the only flag that reaches the network.
+Verify both runtimes:
+
+```bash
+applyos-rs doctor
+bun run applyos/apps/cli/src/cli.ts doctor
+```
+
+(Optional) Sync ApplyOS skills, `source-command-*` workflow wrappers, and read-only subagents into Claude Code, OpenCode, Factory Droid (`droid`), Codex, and `~/.agents/skills`:
+
+```bash
+applyos-rs --global install-skills
+```
 
 ### 3. Build your profile
 
 ```bash
-claude          # or: opencode / codex / your AGENTS.md-compatible agent
+claude          # or: opencode / droid / freebuff / codex / your AGENTS.md-compatible agent
 # inside the agent:
 /setup
 ```
@@ -182,7 +212,8 @@ If a portal blocks automated access, paste the full job description instead (`/a
 
 ### Engine commands
 
-The `applyos` binary exposes `scrape`, `rank`, `apply` (including `--batch`), `tracker list|set|migrate`, `snapshot`, `profile validate`, `eval`, `doctor`, and `contract`. Run `applyos --help` for the full flag reference. `snapshot` is the stable, read-only consumer contract used by `apps/tui`.
+- **Native Rust CLI (`applyos-rs`):** exposes `init`, `setup` (`--from-profile`, `--ctc-floor`, `--stipend-floor`), `scrape` (`--market all|global|us|eu|india`, `--country <ISO>`), `rank` (`--max-age <days>`), `apply` (`<ref_url>`, `--batch`, or pasted `--title`/`--company`/`--description` + `--compile`), `detail`, `upskill`, `interview`, `tracker`, `search`, `ui` (`--snapshot`), `latex-detect`, `install-skills`, `uninstall-skills`, `report`, `contract`, `doctor`, and `mcp` (JSON-RPC 2.0 stdio server declared in [`.agents/mcp.json`](.agents/mcp.json)).
+- **Bun CLI (`applyos`):** exposes `scrape`, `rank`, `apply` (including `--batch`), `tracker list|set|migrate`, `snapshot`, `profile validate`, `eval`, `doctor`, and `contract`. Run `--help` on either binary for full flags.
 
 ## Search coverage
 
@@ -215,16 +246,21 @@ ApplyOS/
 ├── input/                  # Your career materials (personal, gitignored)
 ├── output/                 # Generated CVs, archives, research, reports (personal)
 ├── workspace/              # Pipeline state and tracker (personal, gitignored)
-├── applyos/                # Deterministic engine — Bun workspace
-│   ├── apps/cli/           #   applyos binary
-│   ├── apps/tui/           #   read-only terminal view
-│   ├── packages/           #   core, provider, company-scraper, portals,
-│   │                       #   matching, docgen
+├── applyos-rs/             # Native Rust CLI, providers, docgen, TUI & MCP server
+│   ├── crates/core/        #   paths, SQLite+FTS5, 9-gate & seniority scoring
+│   ├── crates/providers/   #   16 async ATS & global board providers
+│   ├── crates/docgen/      #   LaTeX/Markdown pack builder & ATS check
+│   ├── crates/tui/         #   ratatui interactive pipeline & search TUI
+│   └── crates/cli/         #   applyos-rs binary (`cli` + `mcp` + `install-skills`)
+├── applyos/                # Deterministic TypeScript workspace & eval corpus
+│   ├── apps/cli/           #   applyos Bun CLI
+│   ├── apps/tui/           #   read-only terminal snapshot view
+│   ├── packages/           #   core, provider, company-scraper, portals, matching, docgen
 │   ├── evals/              #   redacted corpus + offline runners
 │   └── PROVENANCE.md       #   clean-room origin log
-├── .agents/skills/         # Portal-search CLIs + mirrored methodology skills
-├── .claude/                # Canonical commands and specifications
-├── .opencode/  .codex/     # Thin runtime adapters
+├── .agents/skills/         # Portable agentskills.io CLIs, skill mirrors & command wrappers
+├── .claude/                # Canonical workflow specs, skills, agents & Claude settings
+├── .opencode/ .factory/ .codex/ # Thin adapters & read-only subagents (OpenCode/Droid/Codex)
 ├── templates/cv-stock/     # Stock LaTeX CV and resume
 ├── tools/  tests/          # Python tooling and the test suite
 ├── scripts/                # bootstrap + one-command verification
@@ -249,9 +285,10 @@ Every claim is checked against your actual profile; the system never fabricates 
 
 ## Verification
 
-All acceptance checks are offline and deterministic. Run the same command CI runs:
+The Rust, Python, and TypeScript checks are offline and deterministic:
 
 ```bash
+cd applyos-rs && cargo test --offline --locked --workspace && cargo clippy --offline --locked --workspace --all-targets -- -D warnings && cd ..
 python tools/check_contribution.py    # or scripts/check.sh / scripts/check.ps1
 ```
 
@@ -269,7 +306,10 @@ Salary benchmarking is optional: copy `salary_data.example.json` to `salary_data
 
 ## Status and roadmap
 
-The twelve-phase engineering blueprint is complete; current state is in [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) and the plan in [docs/PROJECT_BLUEPRINT.md](docs/PROJECT_BLUEPRINT.md). All in-repo open questions are closed — see [docs/OPEN_QUESTIONS.md](docs/OPEN_QUESTIONS.md); Q12 remains external (repository branch-protection settings). Earlier audits under `docs/` are historical records, not live backlogs — their numeric baselines are superseded by the grown suite. The only acceptance evidence still outside the repository is the three-OS CI matrix, which runs on every push; the local Windows run is green.
+The twelve-phase baseline in [docs/PROJECT_BLUEPRINT.md](docs/PROJECT_BLUEPRINT.md) and [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) is complemented by the native Rust engine (`applyos-rs/`) and two active architecture roadmaps:
+
+- [docs/architecture/GLOBAL_ARCHITECTURE_ROADMAP.md](docs/architecture/GLOBAL_ARCHITECTURE_ROADMAP.md) — global ATS/board expansion, multi-currency FX engine, `JSON Resume v1.0.0`, and regional `RuleSet` presets.
+- [docs/architecture/MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md](docs/architecture/MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md) — multi-agent peer design (`Claude Code`, `OpenCode`, `Factory Droid`, `FreeBuff`, `Codex CLI`, `Antigravity`), `applyos mcp` server, policy compiler, and target consolidated repository layout.
 
 ## Contributing
 
@@ -279,7 +319,7 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a PR: it separates core c
 
 - [Mads Lorentzen](https://github.com/MadsLorentzen) — creator of the original [ai-job-search](https://github.com/MadsLorentzen/ai-job-search) framework this edition builds on (core pipeline, drafter-reviewer design, verification loops; MIT).
 - [Mikkel Krogholm](https://github.com/mikkelkrogsholm) — the job-search CLI skill lineage.
-- Built with [OpenCode](https://opencode.ai), this edition's reference runtime. Claude Code by [Anthropic](https://anthropic.com) remains a fully supported runtime via the `.claude/` specifications.
+- Designed to be **agent-agnostic** across [Claude Code](https://anthropic.com), [OpenCode](https://opencode.ai), [Factory Droid](https://factory.ai), [FreeBuff](https://freebuff.com), Codex CLI, Google Antigravity, and ZCode via `AGENTS.md` and `.agents/skills/`.
 
 ## License
 

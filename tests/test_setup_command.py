@@ -1,4 +1,4 @@
-"""Guards for the /setup command spec.
+r"""Guards for the /setup command spec.
 
 The command is a markdown spec (the spec IS the implementation). These tests pin
 one invariant that broke silently: Step 3 must personalise every contact block

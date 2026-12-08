@@ -1,0 +1,1244 @@
+use anyhow::Result;
+use chrono::NaiveDate;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+use std::path::Path;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum GateVerdict {
+    PASS,
+    FAIL,
+    FLAG,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GateResult {
+    pub gate: String,
+    pub verdict: GateVerdict,
+    pub note: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Band {
+    #[serde(rename = "Strong Fit")]
+    StrongFit,
+    #[serde(rename = "Good Fit")]
+    GoodFit,
+    #[serde(rename = "Moderate Fit")]
+    ModerateFit,
+    #[serde(rename = "Weak Fit")]
+    WeakFit,
+    #[serde(rename = "Poor Fit")]
+    PoorFit,
+}
+
+impl Band {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::StrongFit => "Strong Fit",
+            Self::GoodFit => "Good Fit",
+            Self::ModerateFit => "Moderate Fit",
+            Self::WeakFit => "Weak Fit",
+            Self::PoorFit => "Poor Fit",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct StageWeights {
+    pub technical: f64,
+    pub experience: f64,
+    pub behavioral: f64,
+    pub career: f64,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct BandDef {
+    pub name: String,
+    pub min: f64,
+}
+
+/// Canonical scoring tables read directly from `framework/scoring.json` (single source of truth).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScoringModel {
+    pub scoring_version: String,
+    pub stage_weights: HashMap<String, StageWeights>,
+    pub bands: Vec<BandDef>,
+}
+
+/// Test fixtures only — production entry points load via
+/// `load_from_cwd`/`from_file` (ADR-0011 H1-02). Never substitute these
+/// hand-mirrored values for missing framework input at runtime.
+impl Default for ScoringModel {
+    fn default() -> Self {
+        let mut stage_weights = HashMap::new();
+        stage_weights.insert("student".into(), StageWeights { technical: 0.30, experience: 0.15, behavioral: 0.15, career: 0.40 });
+        stage_weights.insert("fresher".into(), StageWeights { technical: 0.35, experience: 0.20, behavioral: 0.15, career: 0.30 });
+        stage_weights.insert("experienced".into(), StageWeights { technical: 0.30, experience: 0.25, behavioral: 0.15, career: 0.30 });
+        stage_weights.insert("remote-global".into(), StageWeights { technical: 0.30, experience: 0.25, behavioral: 0.15, career: 0.30 });
+        Self {
+            scoring_version: "1.0.0".into(),
+            stage_weights,
+            bands: vec![
+                BandDef { name: "Strong Fit".into(), min: 75.0 },
+                BandDef { name: "Good Fit".into(), min: 60.0 },
+                BandDef { name: "Moderate Fit".into(), min: 45.0 },
+                BandDef { name: "Weak Fit".into(), min: 30.0 },
+                BandDef { name: "Poor Fit".into(), min: 0.0 },
+            ],
+        }
+    }
+}
+
+impl ScoringModel {
+    pub fn from_file(path: &Path) -> Result<Self> {
+        let raw = std::fs::read_to_string(path)?;
+        Ok(serde_json::from_str(&raw)?)
+    }
+
+    /// Canonical scoring tables embedded at compile time (ADR-0011 H1-02), so
+    /// the standalone binary carries its own copy of `framework/scoring.json`.
+    pub fn embedded_json() -> &'static str {
+        include_str!("../../../../framework/scoring.json")
+    }
+
+    pub fn from_embedded() -> Result<Self> {
+        Ok(serde_json::from_str(Self::embedded_json())?)
+    }
+
+    /// Load scoring tables preferring an on-disk checkout (cwd, then parent,
+    /// so repo workspaces always win), falling back to the embedded copy.
+    /// Errors only when the embedded copy itself is unreadable — production
+    /// callers must not substitute `ScoringModel::default()` for this.
+    pub fn load_from_cwd(cwd: &Path) -> Result<Self> {
+        for p in [
+            cwd.join("framework").join("scoring.json"),
+            cwd.join("..").join("framework").join("scoring.json"),
+        ] {
+            if let Ok(m) = Self::from_file(&p) {
+                return Ok(m);
+            }
+        }
+        Self::from_embedded().map_err(|e| {
+            anyhow::anyhow!(
+                "framework/scoring.json not found under {} and the embedded copy is unreadable: {e}",
+                cwd.display()
+            )
+        })
+    }
+
+    pub fn band_for(&self, rounded_score: f64) -> Band {
+        let mut sorted = self.bands.clone();
+        sorted.sort_by(|a, b| b.min.partial_cmp(&a.min).unwrap_or(std::cmp::Ordering::Equal));
+        for b in sorted {
+            if rounded_score >= b.min {
+                return match b.name.as_str() {
+                    "Strong Fit" => Band::StrongFit,
+                    "Good Fit" => Band::GoodFit,
+                    "Moderate Fit" => Band::ModerateFit,
+                    "Weak Fit" => Band::WeakFit,
+                    _ => Band::PoorFit,
+                };
+            }
+        }
+        Band::PoorFit
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Candidate {
+    pub stage: String,
+    pub skills: Vec<String>,
+    pub locations: Vec<String>,
+    pub grad_year: Option<u32>,
+    pub stipend_floor: Option<f64>,
+    pub ctc_floor: Option<f64>,
+    pub notice_period_days: Option<u32>,
+    pub timezone: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct EvaluationResult {
+    pub score: f64,
+    pub verdict: Band,
+    pub pass: bool,
+    pub gates: Vec<GateResult>,
+    pub strengths: Vec<String>,
+    pub gaps: Vec<String>,
+}
+
+fn pass(gate: &str) -> GateResult {
+    GateResult { gate: gate.into(), verdict: GateVerdict::PASS, note: String::new() }
+}
+
+fn not_evaluated(gate: &str) -> GateResult {
+    GateResult {
+        gate: gate.into(),
+        verdict: GateVerdict::PASS,
+        note: "not evaluated: no description text in this pass (see language, batch, stipend, ctc, bond)".into(),
+    }
+}
+
+fn normalize_location(s: &str) -> String {
+    s.to_lowercase()
+        .replace("bangalore", "bengaluru")
+        .replace("bombay", "mumbai")
+        .replace("new delhi", "delhi")
+        .replace("gurgaon", "gurugram")
+}
+
+/// Extract a UTF-8 char-safe snippet from `haystack` around the first match of `needle_lower`.
+fn safe_snippet_around(haystack: &str, needle_lower: &str, max_chars: usize) -> Option<String> {
+    let lower = haystack.to_lowercase();
+    let pos_lower = lower.find(needle_lower)?;
+    let prefix_chars = lower[..pos_lower].chars().count();
+    let byte_start = haystack
+        .char_indices()
+        .nth(prefix_chars)
+        .map(|(idx, _)| idx)
+        .unwrap_or(0);
+    let snippet: String = haystack[byte_start..]
+        .chars()
+        .take(max_chars)
+        .map(|c| if c == '\r' || c == '\n' { ' ' } else { c })
+        .collect();
+    Some(snippet.trim().to_string())
+}
+
+pub fn contains_word_ascii(haystack_lower: &str, word_lower: &str) -> bool {
+    let bytes = haystack_lower.as_bytes();
+    let wlen = word_lower.len();
+    if wlen == 0 || bytes.len() < wlen {
+        return false;
+    }
+    let mut start = 0;
+    while let Some(pos) = haystack_lower[start..].find(word_lower) {
+        let abs = start + pos;
+        let before_ok = abs == 0 || !bytes[abs - 1].is_ascii_alphanumeric();
+        let after = abs + wlen;
+        let after_ok = after == bytes.len() || !bytes[after].is_ascii_alphanumeric();
+        if before_ok && after_ok {
+            return true;
+        }
+        start = abs + 1;
+    }
+    false
+}
+
+pub fn stale_gate(posted_date: Option<&str>, max_age_days: i64, today: NaiveDate) -> GateResult {
+    let Some(raw) = posted_date else {
+        return GateResult { gate: "stale".into(), verdict: GateVerdict::FLAG, note: "no posting date; freshness unknown".into() };
+    };
+    let Ok(parsed) = NaiveDate::parse_from_str(raw.trim(), "%Y-%m-%d") else {
+        return GateResult { gate: "stale".into(), verdict: GateVerdict::FLAG, note: "unparseable posting date; freshness unknown".into() };
+    };
+    let age = (today - parsed).num_days();
+    if age > max_age_days {
+        return GateResult { gate: "stale".into(), verdict: GateVerdict::FLAG, note: format!("posted {age}d ago (> {max_age_days}d window)") };
+    }
+    pass("stale")
+}
+
+pub fn location_gate(location: Option<&str>, candidate: &Candidate) -> GateResult {
+    if candidate.locations.is_empty() {
+        return pass("location");
+    }
+    let Some(loc_raw) = location else {
+        return GateResult { gate: "location".into(), verdict: GateVerdict::FAIL, note: "location unstated (source gave none)".into() };
+    };
+    let loc = normalize_location(loc_raw);
+    let loc_city = loc.split(',').next().unwrap_or("").trim();
+    for cand_loc in &candidate.locations {
+        let norm_cand = normalize_location(cand_loc);
+        let cand_city = norm_cand.split(',').next().unwrap_or("").trim();
+        if loc.contains(&norm_cand)
+            || (!cand_city.is_empty() && loc.contains(cand_city))
+            || (!loc_city.is_empty() && norm_cand.contains(loc_city))
+        {
+            return pass("location");
+        }
+    }
+    if candidate.locations.iter().any(|l| l.eq_ignore_ascii_case("remote")) && loc.contains("remote") {
+        return pass("location");
+    }
+    GateResult { gate: "location".into(), verdict: GateVerdict::FAIL, note: format!("location \"{loc_raw}\" outside accepted set") }
+}
+
+const NON_ENGLISH_LANGS: &[&str] = &[
+    "hindi", "kannada", "tamil", "telugu", "malayalam", "marathi", "bengali", "gujarati", "punjabi",
+    "urdu", "odia", "assamese", "german", "french", "spanish", "japanese", "mandarin", "cantonese",
+    "korean", "arabic", "portuguese", "italian", "dutch", "russian", "polish", "danish", "swedish",
+    "norwegian",
+];
+
+pub fn language_gate(description: &str) -> GateResult {
+    if description.trim().is_empty() {
+        return not_evaluated("language");
+    }
+    let lower = description.to_lowercase();
+    for lang in NON_ENGLISH_LANGS {
+        for pat in [
+            format!("fluent in {lang}"),
+            format!("fluent {lang}"),
+            format!("{lang} required"),
+            format!("{lang} must"),
+            format!("{lang} essential"),
+        ] {
+            if contains_word_ascii(&lower, &pat) {
+                return GateResult {
+                    gate: "language".into(),
+                    verdict: GateVerdict::FAIL,
+                    note: format!("requires working language: \"{pat}\""),
+                };
+            }
+        }
+    }
+    pass("language")
+}
+
+fn parse_required_min_years(lower: &str) -> Option<u32> {
+    let bytes = lower.as_bytes();
+    for (idx, _) in lower.match_indices("year") {
+        // Scan backwards over optional whitespace, optional '+'/'-', and digits.
+        let mut end = idx;
+        while end > 0 && bytes[end - 1].is_ascii_whitespace() {
+            end -= 1;
+        }
+        if end > 0 && matches!(bytes[end - 1], b'+' | b'-') {
+            end -= 1;
+            while end > 0 && bytes[end - 1].is_ascii_whitespace() {
+                end -= 1;
+            }
+        }
+        let mut start = end;
+        while start > 0 && bytes[start - 1].is_ascii_digit() {
+            start -= 1;
+        }
+        if start == end {
+            continue;
+        }
+        let Ok(yrs) = lower[start..end].parse::<u32>() else {
+            continue;
+        };
+        if !(1..=30).contains(&yrs) {
+            continue;
+        }
+        // Check context after digits ("years of experience", "years experience", "yrs")
+        let after = &lower[idx..lower.len().min(idx + 32)];
+        let before = &lower[start.saturating_sub(24)..start];
+        if (after.contains("experience") || after.contains("exp") || before.contains("experience") || before.contains("minimum") || before.contains("at least"))
+            && !before.contains("bond")
+            && !before.contains("within")
+        {
+            return Some(yrs);
+        }
+    }
+    None
+}
+
+pub fn eligibility_gate(description: &str) -> GateResult {
+    if description.trim().is_empty() {
+        return not_evaluated("eligibility");
+    }
+    for pat in [
+        "citizenship required",
+        "citizenship mandatory",
+        "must be a citizen",
+        "permanent residency required",
+        "permanent resident of",
+        "pr required",
+        "security clearance required",
+        "security clearance mandatory",
+        "requires security clearance",
+    ] {
+        if let Some(snippet) = safe_snippet_around(description, pat, 60) {
+            return GateResult {
+                gate: "eligibility".into(),
+                verdict: GateVerdict::FAIL,
+                note: format!("eligibility requirement: \"{}\"", snippet),
+            };
+        }
+    }
+    pass("eligibility")
+}
+
+/// Evaluate citizenship/clearance rules plus stage-appropriate experience-floor checks.
+pub fn eligibility_for_candidate(description: &str, candidate: &Candidate) -> GateResult {
+    let base = eligibility_gate(description);
+    if base.verdict != GateVerdict::PASS {
+        return base;
+    }
+    if candidate.stage == "fresher" || candidate.stage == "student" {
+        let lower = description.to_lowercase();
+        let threshold = if candidate.stage == "student" { 2 } else { 3 };
+        if let Some(min_years) = parse_required_min_years(&lower) {
+            if min_years >= threshold {
+                return GateResult {
+                    gate: "eligibility".into(),
+                    verdict: GateVerdict::FAIL,
+                    note: format!(
+                        "seniority mismatch: posting asks for {min_years}+ years experience (stage '{}')",
+                        candidate.stage
+                    ),
+                };
+            }
+        }
+    }
+    base
+}
+
+/// Word tokens (byte ranges) of `lower`, for proximity-based gate checks.
+fn word_token_ranges(lower: &str) -> Vec<(usize, usize, &str)> {
+    let mut tokens = Vec::new();
+    let mut start: Option<usize> = None;
+    for (idx, ch) in lower.char_indices() {
+        if ch.is_alphanumeric() {
+            if start.is_none() {
+                start = Some(idx);
+            }
+        } else if let Some(s) = start.take() {
+            tokens.push((s, idx, &lower[s..idx]));
+        }
+    }
+    if let Some(s) = start {
+        tokens.push((s, lower.len(), &lower[s..]));
+    }
+    tokens
+}
+
+pub fn batch_gate(description: &str, candidate: &Candidate) -> GateResult {
+    if candidate.stage != "student" && candidate.stage != "fresher" {
+        return pass("batch");
+    }
+    let Some(cand_year) = candidate.grad_year else {
+        return pass("batch");
+    };
+    if description.trim().is_empty() {
+        return not_evaluated("batch");
+    }
+    // Mirror TS batchGate intent: a year counts as a batch year only when a
+    // batch term sits within 30 chars of it in the same clause. A year merely
+    // sharing a long sentence with a batch word ("founded in 2019 ... hiring
+    // 2025 batch") must not be read as a batch restriction.
+    let lower = description.to_lowercase();
+    let tokens = word_token_ranges(&lower);
+    let single_terms = [
+        "batch", "graduat", "graduating", "graduates", "graduation", "graduator", "graduators",
+        "passout", "cohort", "fresher",
+    ];
+    let pair_terms: [(&str, &str); 3] = [("pass", "out"), ("passing", "out"), ("class", "of")];
+    let mut term_ranges: Vec<(usize, usize)> = Vec::new();
+    for (i, &(s, e, tok)) in tokens.iter().enumerate() {
+        if single_terms.contains(&tok) {
+            term_ranges.push((s, e));
+        }
+        for &(a, b) in &pair_terms {
+            if tok == a {
+                if let Some(&(s2, _, tok2)) = tokens.get(i + 1) {
+                    let between = &lower[e..s2];
+                    if tok2 == b && !between.is_empty() && between.chars().all(|c| c.is_whitespace()) {
+                        term_ranges.push((s, tokens[i + 1].1));
+                    }
+                }
+            }
+        }
+    }
+    let near = |a_start: usize, a_end: usize, b_start: usize, b_end: usize| -> bool {
+        let (lo_end, hi_start) = if a_end <= b_start {
+            (a_end, b_start)
+        } else if b_end <= a_start {
+            (b_end, a_start)
+        } else {
+            return false;
+        };
+        let between = &lower[lo_end..hi_start];
+        between.chars().count() <= 30
+            && !between
+                .chars()
+                .any(|c| matches!(c, '.' | ';' | '!' | '?' | '|' | '\n'))
+    };
+    let sentence_exclusive = |at: usize| -> bool {
+        let start = lower[..at.min(lower.len())]
+            .rfind(['.', ';', '!', '?'])
+            .map(|i| i + 1)
+            .unwrap_or(0);
+        let end = lower[at.min(lower.len())..]
+            .find(['.', ';', '!', '?', '\n'])
+            .map(|i| at + i + 1)
+            .unwrap_or(lower.len());
+        let segment = &lower[start..end];
+        word_token_ranges(segment)
+            .iter()
+            .any(|&(_, _, t)| matches!(t, "only" | "exclusively" | "exclusive" | "restricted"))
+    };
+    let mut found_years: Vec<u32> = Vec::new();
+    let mut exclusive = false;
+    for &(ys, ye, ytok) in &tokens {
+        if ytok.len() != 4 || !ytok.starts_with("20") || !ytok.bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        if !term_ranges.iter().any(|&(ts, te)| near(ys, ye, ts, te)) {
+            continue;
+        }
+        let Ok(year) = ytok.parse::<u32>() else { continue };
+        if !found_years.contains(&year) {
+            found_years.push(year);
+        }
+        exclusive |= sentence_exclusive(ys);
+    }
+    if found_years.is_empty() || found_years.contains(&cand_year) {
+        return pass("batch");
+    }
+    found_years.sort_unstable();
+    let listed = found_years.iter().map(u32::to_string).collect::<Vec<_>>().join("/");
+    if exclusive {
+        GateResult { gate: "batch".into(), verdict: GateVerdict::FAIL, note: format!("batch-restricted to {listed} (candidate: {cand_year})") }
+    } else {
+        GateResult { gate: "batch".into(), verdict: GateVerdict::FLAG, note: format!("mentions batches {listed} (candidate: {cand_year})") }
+    }
+}
+
+/// Extract numeric monetary amount tied to `unit_markers` without confusing headcounts or work-hours.
+fn parse_first_amount_near(text_lower: &str, unit_markers: &[&str]) -> Option<f64> {
+    let time_words = ["hour", "hours", "hr", "hrs", "day", "days", "week", "weeks", "intern", "interns", "people", "month", "months"];
+    for sentence in text_lower.split(['.', ';', '!', '?', '\n']) {
+        let mut best_pos: Option<usize> = None;
+        for marker in unit_markers {
+            if let Some(p) = sentence.find(marker) {
+                best_pos = Some(best_pos.map_or(p, |b| b.min(p)));
+            }
+        }
+        let Some(marker_pos) = best_pos else {
+            continue;
+        };
+
+        // Scan whitespace-or-slash separated tokens, tracking byte distance to marker & currency prefix.
+        let mut candidates: Vec<(usize, f64, bool)> = Vec::new();
+        for tok in sentence.split(|c: char| c.is_whitespace() || c == '/') {
+            let tok_trim = tok.trim_matches(|c: char| matches!(c, '(' | ')' | ':' | ',' | '-'));
+            if tok_trim.is_empty() {
+                continue;
+            }
+            let ptr = tok_trim.as_ptr() as usize;
+            let base = sentence.as_ptr() as usize;
+            let offset = ptr.saturating_sub(base);
+            let after_tok = sentence.get(offset + tok_trim.len()..).unwrap_or("").trim_start();
+            let first_after = after_tok.split_whitespace().next().unwrap_or("").trim_matches(|c: char| !c.is_ascii_alphanumeric());
+            if time_words.contains(&first_after) && !tok_trim.contains('₹') && !tok_trim.starts_with("rs") && !tok_trim.starts_with("inr") {
+                continue;
+            }
+
+            let has_cur = tok_trim.contains(['₹', '$', '€', '£'])
+                || tok_trim.starts_with("rs")
+                || tok_trim.starts_with("inr")
+                || tok_trim.starts_with("usd")
+                || tok_trim.starts_with("eur")
+                || tok_trim.starts_with("gbp")
+                || offset.checked_sub(4).and_then(|s| sentence.get(s..offset)).is_some_and(|prev| {
+                    prev.contains(['₹', '$', '€', '£'])
+                        || prev.contains("rs")
+                        || prev.contains("inr")
+                        || prev.contains("usd")
+                        || prev.contains("eur")
+                        || prev.contains("gbp")
+                });
+
+            let mut norm = tok_trim
+                .trim_start_matches(['₹', '$', '€', '£'])
+                .trim_start_matches("rs.")
+                .trim_start_matches("rs")
+                .trim_start_matches("inr")
+                .trim_start_matches("usd")
+                .trim_start_matches("eur")
+                .trim_start_matches("gbp")
+                .replace(',', "");
+            let mut mult = 1.0_f64;
+            if let Some(stripped) = norm.strip_suffix("lpa") {
+                norm = stripped.to_string();
+            } else if let Some(stripped) = norm.strip_suffix('k') {
+                norm = stripped.to_string();
+                mult = 1_000.0;
+            }
+            if let Ok(val) = norm.parse::<f64>() {
+                let scaled = val * mult;
+                if scaled.is_finite() && scaled > 0.0 {
+                    let dist = offset.abs_diff(marker_pos);
+                    if dist <= 32 {
+                        candidates.push((dist, scaled, has_cur));
+                    }
+                }
+            }
+        }
+        // Prefer currency-marked amounts closest to the unit marker cleanly.
+        candidates.sort_by(|a, b| b.2.cmp(&a.2).then_with(|| a.0.cmp(&b.0)));
+        if let Some((_, amount, _)) = candidates.first() {
+            return Some(*amount);
+        }
+    }
+    None
+}
+
+pub fn stipend_gate(description: &str, candidate: &Candidate) -> GateResult {
+    if candidate.stage != "student" {
+        return pass("stipend");
+    }
+    let Some(floor) = candidate.stipend_floor else {
+        return pass("stipend");
+    };
+    if description.trim().is_empty() {
+        return not_evaluated("stipend");
+    }
+    let lower = description.to_lowercase();
+    match parse_first_amount_near(&lower, &["per month", "per mo", "/month", "/mo", "monthly"]) {
+        None => GateResult { gate: "stipend".into(), verdict: GateVerdict::FLAG, note: "no stipend stated".into() },
+        Some(v) if v < floor => GateResult { gate: "stipend".into(), verdict: GateVerdict::FAIL, note: format!("stipend {v} < floor {floor}/month") },
+        Some(_) => pass("stipend"),
+    }
+}
+
+pub fn compensation_gate(description: &str, candidate: &Candidate) -> GateResult {
+    let Some(floor) = candidate.ctc_floor else {
+        return pass("compensation");
+    };
+    if description.trim().is_empty() {
+        return not_evaluated("compensation");
+    }
+    let lower = description.to_lowercase();
+    if let Some(lpa) = parse_first_amount_near(&lower, &["lpa", "lakh", "lakhs"]) {
+        if lpa < floor {
+            return GateResult {
+                gate: "compensation".into(),
+                verdict: GateVerdict::FLAG,
+                note: format!("CTC ~{lpa:.1} LPA < floor {floor} LPA"),
+            };
+        }
+        return pass("compensation");
+    }
+    if let Some(ann) = parse_first_amount_near(
+        &lower,
+        &["per annum", "per year", "annually", "/yr", "/year", "salary", "compensation"],
+    ) {
+        // A lakh-scale floor (< 500) means the annual figure is rupees unless a
+        // foreign-currency symbol says otherwise; requiring an explicit ₹/INR
+        // marker missed bare Indian-format amounts ("8,00,000 per annum").
+        let has_foreign = lower.contains(['$', '€', '£']);
+        let normalized = if floor < 500.0 && !has_foreign { ann / 100_000.0 } else { ann };
+        if normalized < floor {
+            return GateResult {
+                gate: "compensation".into(),
+                verdict: GateVerdict::FLAG,
+                note: format!("compensation ~{normalized:.0} < floor {floor:.0}"),
+            };
+        }
+        return pass("compensation");
+    }
+    GateResult { gate: "compensation".into(), verdict: GateVerdict::FLAG, note: "no compensation stated".into() }
+}
+
+pub fn bond_gate(description: &str) -> GateResult {
+    if description.trim().is_empty() {
+        return not_evaluated("bond");
+    }
+    for term in ["service agreement", "service bond", "training bond", "bond of"] {
+        if let Some(snippet) = safe_snippet_around(description, term, 80) {
+            let quoted = snippet.replace('|', "\\|");
+            return GateResult { gate: "bond".into(), verdict: GateVerdict::FLAG, note: format!("bond terms: \"{quoted}\"") };
+        }
+    }
+    pass("bond")
+}
+
+pub fn notice_gate(description: &str, candidate: &Candidate) -> GateResult {
+    if candidate.stage != "experienced" {
+        return pass("notice");
+    }
+    let Some(cand_days) = candidate.notice_period_days else {
+        return pass("notice");
+    };
+    if description.trim().is_empty() {
+        return not_evaluated("notice");
+    }
+    let lower = description.to_lowercase();
+    for sentence in lower.split(['.', ';', '\n']) {
+        if !sentence.contains("notice period") {
+            continue;
+        }
+        let tokens: Vec<&str> = sentence.split_whitespace().collect();
+        for w in tokens.windows(2) {
+            if let Ok(n) = w[0].parse::<u32>() {
+                let mult: u32 = if w[1].starts_with("month") { 30 } else if w[1].starts_with("week") { 7 } else if w[1].starts_with("day") { 1 } else { 0 };
+                if mult > 0 && n.saturating_mul(mult) > cand_days {
+                    return GateResult {
+                        gate: "notice".into(),
+                        verdict: GateVerdict::FLAG,
+                        note: format!("notice period \"{} {}\" exceeds {cand_days}d", w[0], w[1]),
+                    };
+                }
+            }
+        }
+    }
+    pass("notice")
+}
+
+pub fn timezone_gate(description: &str, candidate: &Candidate) -> GateResult {
+    if candidate.stage != "remote-global" {
+        return pass("timezone");
+    }
+    if description.trim().is_empty() {
+        return not_evaluated("timezone");
+    }
+    let lower = description.to_lowercase();
+    for sentence in lower.split(['.', ';', '\n']) {
+        if !(sentence.contains("timezone") || sentence.contains("time zone") || sentence.contains("overlap") || sentence.contains("ist shift")) {
+            continue;
+        }
+        if sentence.contains("async") || sentence.contains("flexible hours") || sentence.contains("no overlap required") {
+            return pass("timezone");
+        }
+        if let Some(tz) = &candidate.timezone {
+            if sentence.contains(&tz.to_lowercase()) {
+                return pass("timezone");
+            }
+        }
+        return GateResult {
+            gate: "timezone".into(),
+            verdict: GateVerdict::FLAG,
+            note: format!("timezone requirement: \"{}\"", sentence.trim()),
+        };
+    }
+    pass("timezone")
+}
+
+/// Tracking parameters dropped by `normalizeUrl` in
+/// `applyos/packages/core/src/dedupe.ts`. All other parameters are kept so
+/// distinct postings stay distinct.
+const TRACKING_PARAMS: [&str; 7] = [
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_term",
+    "utm_content",
+    "ref",
+    "source",
+];
+
+/// Mirror of `normalizeUrl` in `@applyos/core/dedupe`: trim, drop the fragment
+/// and tracking parameters (keep the rest, case preserved), strip one trailing
+/// `/`. Unparseable input falls back to lowercase with the fragment cut.
+pub fn normalize_url(url: &str) -> String {
+    let u = url.trim();
+    if u.is_empty() {
+        return String::new();
+    }
+    match url::Url::parse(u) {
+        Ok(mut parsed) => {
+            parsed.set_fragment(None);
+            let kept: Vec<(String, String)> = parsed
+                .query_pairs()
+                .filter(|(k, _)| !TRACKING_PARAMS.contains(&k.as_ref()))
+                .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                .collect();
+            parsed.query_pairs_mut().clear();
+            // `clear()` leaves a trailing `?` in the serialization; reset the
+            // query so an all-tracking-params URL serializes clean.
+            parsed.set_query(None);
+            for (k, v) in &kept {
+                parsed.query_pairs_mut().append_pair(k, v);
+            }
+            let s = parsed.to_string();
+            s.strip_suffix('/').map(|x| x.to_string()).unwrap_or(s)
+        }
+        Err(_) => {
+            let lower = u.to_lowercase();
+            let cut = lower.split('#').next().unwrap_or(&lower);
+            cut.strip_suffix('/').unwrap_or(cut).to_string()
+        }
+    }
+}
+
+/// Canonical URL deduplication key mirroring `@applyos/core/dedupe`.
+pub fn compute_dedupe_key(company: &str, title: &str, location: Option<&str>, url: &str) -> String {
+    let normalized = normalize_url(url);
+    if !normalized.is_empty() {
+        return normalized;
+    }
+    let field = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
+    format!(
+        "{}|{}|{}",
+        field(company),
+        field(title),
+        field(location.unwrap_or(""))
+    )
+}
+
+/// Row shape `collapse_req_spread` needs — mirrors the TS `JobPosting` fields
+/// the algorithm reads (company, title, location, url).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CollapseRow {
+    pub company: String,
+    pub title: String,
+    pub location: Option<String>,
+    pub url: String,
+}
+
+fn is_date_only(s: &str) -> bool {
+    let b = s.as_bytes();
+    if b.len() != 8 || !b.iter().all(|c| c.is_ascii_digit()) {
+        return false;
+    }
+    if &s[0..2] != "19" && &s[0..2] != "20" {
+        return false;
+    }
+    let month: u32 = s[2..4].parse().unwrap_or(0);
+    let day: u32 = s[4..6].parse().unwrap_or(0);
+    (1..=12).contains(&month) && (1..=31).contains(&day)
+}
+
+fn contains_date_like(seg: &str) -> bool {
+    let b = seg.as_bytes();
+    b.windows(10).any(|w| {
+        w[4] == b'-'
+            && w[7] == b'-'
+            && w.iter().enumerate().all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
+    })
+}
+
+fn req_id_in_segment(segment: &str) -> Option<String> {
+    let seg = segment.to_lowercase();
+    if seg.is_empty() || contains_date_like(&seg) || is_date_only(&seg) {
+        return None;
+    }
+    let groups_ok = {
+        let parts: Vec<&str> = seg.split('-').collect();
+        parts.len() >= 2
+            && parts
+                .iter()
+                .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_hexdigit()))
+    };
+    if groups_ok && seg.replace('-', "").len() >= 8 && seg.chars().any(|c| c.is_ascii_digit()) {
+        return Some(seg);
+    }
+    for token in seg.split(['-', '.']) {
+        if token.len() >= 8
+            && token.chars().all(|c| c.is_ascii_hexdigit())
+            && token.chars().any(|c| c.is_ascii_digit())
+            && !is_date_only(token)
+        {
+            return Some(token.to_string());
+        }
+        let mut run = String::new();
+        for ch in token.chars().chain(std::iter::once(' ')) {
+            if ch.is_ascii_digit() {
+                run.push(ch);
+            } else {
+                if run.len() >= 8 && !is_date_only(&run) {
+                    return Some(run);
+                }
+                run.clear();
+            }
+        }
+    }
+    None
+}
+
+fn req_id_of(url: &str) -> Option<String> {
+    let path = match url::Url::parse(url.trim()) {
+        Ok(u) => u.path().to_string(),
+        Err(_) => url.split(['?', '#']).next().unwrap_or("").to_string(),
+    };
+    path.split('/').find_map(req_id_in_segment)
+}
+
+fn collapse_group_key(r: &CollapseRow) -> String {
+    let id = req_id_of(&r.url).unwrap_or_else(|| normalize_url(&r.url));
+    let key_part = if !id.is_empty() { id } else { r.title.to_lowercase() };
+    format!("{}|{}", r.company.to_lowercase(), key_part)
+}
+
+fn collapse_group_location(list: &[CollapseRow]) -> Option<String> {
+    let mut cities: Vec<String> = Vec::new();
+    let mut seen: Vec<String> = Vec::new();
+    for r in list {
+        let city = r.location.as_deref().unwrap_or("").trim();
+        if city.is_empty() {
+            continue;
+        }
+        let key = city.to_lowercase();
+        if seen.contains(&key) {
+            continue;
+        }
+        seen.push(key);
+        cities.push(city.to_string());
+    }
+    if cities.len() > 1 {
+        Some(format!(
+            "{} (+{} cities: {})",
+            cities[0],
+            cities.len() - 1,
+            cities[1..].join(", ")
+        ))
+    } else if let Some(c) = cities.into_iter().next() {
+        Some(c)
+    } else {
+        list[0].location.clone()
+    }
+}
+
+/// Group row indices by requisition key, preserving first-seen order.
+fn collapse_groups(rows: &[CollapseRow]) -> Vec<Vec<usize>> {
+    let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
+    for (idx, r) in rows.iter().enumerate() {
+        let req = collapse_group_key(r);
+        match groups.iter_mut().find(|(k, _)| *k == req) {
+            Some((_, list)) => list.push(idx),
+            None => groups.push((req, vec![idx])),
+        }
+    }
+    groups.into_iter().map(|(_, list)| list).collect()
+}
+
+/// Collapse same-requisition rows posted across cities into one row with a
+/// spread note. Mirror of `collapseReqSpread` in `@applyos/core/dedupe`
+/// (H3 dedupe unit, ADR-0011): group key is company + requisition id (whole
+/// hex/digit token in a URL segment), else the normalized URL, else the
+/// lowercased title. Returns (rows, collapsed_count) preserving first-seen order.
+pub fn collapse_req_spread(rows: Vec<CollapseRow>) -> (Vec<CollapseRow>, usize) {
+    let groups = collapse_groups(&rows);
+    let mut out: Vec<CollapseRow> = Vec::new();
+    let mut collapsed = 0usize;
+    for list in groups {
+        if list.len() == 1 {
+            out.push(rows[list[0]].clone());
+            continue;
+        }
+        let members: Vec<CollapseRow> = list.iter().map(|&i| rows[i].clone()).collect();
+        let mut first = members[0].clone();
+        first.location = collapse_group_location(&members);
+        collapsed += members.len() - 1;
+        out.push(first);
+    }
+    (out, collapsed)
+}
+
+/// One kept row from a collapse group: index into the caller's slice, the
+/// location it should carry (spread note applied), and how many duplicate
+/// rows it absorbed. Lets callers collapse richer row types (e.g.
+/// `ProviderRow`) by index without losing fields.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CollapsePlanEntry {
+    pub keep: usize,
+    pub location: Option<String>,
+    pub collapsed: usize,
+}
+
+pub fn collapse_plan(rows: &[CollapseRow]) -> Vec<CollapsePlanEntry> {
+    collapse_groups(rows)
+        .into_iter()
+        .map(|list| {
+            // TS leaves singleton rows untouched, whitespace included.
+            let location = if list.len() == 1 {
+                rows[list[0]].location.clone()
+            } else {
+                let members: Vec<CollapseRow> =
+                    list.iter().map(|&i| rows[i].clone()).collect();
+                collapse_group_location(&members)
+            };
+            CollapsePlanEntry {
+                keep: list[0],
+                location,
+                collapsed: list.len() - 1,
+            }
+        })
+        .collect()
+}
+
+const TECH_SKILL_LEXICON: &[(&str, &str)] = &[
+    ("rust", "Rust"),
+    ("python", "Python"),
+    ("golang", "Go"),
+    ("go", "Go"),
+    ("java", "Java"),
+    ("kotlin", "Kotlin"),
+    ("typescript", "TypeScript"),
+    ("javascript", "JavaScript"),
+    ("c++", "C++"),
+    ("c#", "C#"),
+    ("sql", "SQL"),
+    ("postgresql", "PostgreSQL"),
+    ("postgres", "PostgreSQL"),
+    ("mysql", "MySQL"),
+    ("sqlite", "SQLite"),
+    ("redis", "Redis"),
+    ("mongodb", "MongoDB"),
+    ("kafka", "Kafka"),
+    ("rabbitmq", "RabbitMQ"),
+    ("docker", "Docker"),
+    ("kubernetes", "Kubernetes"),
+    ("k8s", "Kubernetes"),
+    ("terraform", "Terraform"),
+    ("aws", "AWS"),
+    ("gcp", "GCP"),
+    ("azure", "Azure"),
+    ("linux", "Linux"),
+    ("git", "Git"),
+    ("react", "React"),
+    ("next.js", "Next.js"),
+    ("node.js", "Node.js"),
+    ("nodejs", "Node.js"),
+    ("django", "Django"),
+    ("fastapi", "FastAPI"),
+    ("spring", "Spring"),
+    ("graphql", "GraphQL"),
+    ("grpc", "gRPC"),
+    ("ci/cd", "CI/CD"),
+    ("prometheus", "Prometheus"),
+    ("grafana", "Grafana"),
+    ("pytorch", "PyTorch"),
+    ("tensorflow", "TensorFlow"),
+    ("spark", "Apache Spark"),
+    ("airflow", "Airflow"),
+];
+
+fn normalize_skill_key(raw: &str) -> String {
+    match raw.trim().to_lowercase().as_str() {
+        "golang" | "go" => "go".into(),
+        "postgres" | "postgresql" => "postgresql".into(),
+        "k8s" | "kubernetes" => "kubernetes".into(),
+        "node" | "nodejs" | "node.js" => "node.js".into(),
+        "next" | "nextjs" | "next.js" => "next.js".into(),
+        "ts" | "typescript" => "typescript".into(),
+        "js" | "javascript" => "javascript".into(),
+        "py" | "python" => "python".into(),
+        other => other.into(),
+    }
+}
+
+/// Evaluate all 9 gates (+ optional `stale_gate`) and stage-weighted score over a posting & candidate.
+pub fn evaluate_posting(
+    title: &str,
+    description: &str,
+    location: Option<&str>,
+    candidate: &Candidate,
+    model: &ScoringModel,
+) -> EvaluationResult {
+    evaluate_posting_with_options(title, description, location, None, None, candidate, model)
+}
+
+/// Extended posting evaluation accepting optional `posted_date` and `max_age_days` staleness window.
+pub fn evaluate_posting_with_options(
+    title: &str,
+    description: &str,
+    location: Option<&str>,
+    posted_date: Option<&str>,
+    max_age_days: Option<i64>,
+    candidate: &Candidate,
+    model: &ScoringModel,
+) -> EvaluationResult {
+    let mut gates = vec![
+        eligibility_for_candidate(description, candidate),
+        location_gate(location, candidate),
+        language_gate(description),
+        batch_gate(description, candidate),
+        stipend_gate(description, candidate),
+        compensation_gate(description, candidate),
+        bond_gate(description),
+        notice_gate(description, candidate),
+        timezone_gate(description, candidate),
+    ];
+    if posted_date.is_some() || max_age_days.is_some() {
+        let today = chrono::Local::now().date_naive();
+        gates.push(stale_gate(posted_date, max_age_days.unwrap_or(30), today));
+    }
+    let pass = gates.iter().all(|g| g.verdict != GateVerdict::FAIL);
+
+    let text = format!("{title} {description}").to_lowercase();
+    let cand_keys: std::collections::HashSet<String> =
+        candidate.skills.iter().map(|s| normalize_skill_key(s)).collect();
+
+    // Build JD-requested skill list from both candidate's declared skills mentioned in the JD
+    // and canonical tech lexicon entries present on word boundaries, avoiding penalizing broad profiles.
+    let mut jd_skills: Vec<(String, String)> = Vec::new();
+    let mut seen_keys = std::collections::HashSet::new();
+    for cand_skill in &candidate.skills {
+        let lower_skill = cand_skill.trim().to_lowercase();
+        let key = normalize_skill_key(cand_skill);
+        if !lower_skill.is_empty() && contains_word_ascii(&text, &lower_skill) && seen_keys.insert(key.clone()) {
+            jd_skills.push((key, cand_skill.clone()));
+        }
+    }
+    for &(token, display) in TECH_SKILL_LEXICON {
+        if contains_word_ascii(&text, token) {
+            let key = normalize_skill_key(token);
+            if seen_keys.insert(key.clone()) {
+                jd_skills.push((key, display.to_string()));
+            }
+        }
+    }
+
+    let mut hits = Vec::new();
+    let mut gaps = Vec::new();
+    for (key, display) in &jd_skills {
+        if cand_keys.contains(key) {
+            hits.push(display.clone());
+        } else {
+            gaps.push(display.clone());
+        }
+    }
+
+    let tech_raw = if jd_skills.is_empty() || candidate.skills.is_empty() {
+        0.5
+    } else {
+        hits.len() as f64 / jd_skills.len() as f64
+    };
+
+    let weights = model
+        .stage_weights
+        .get(&candidate.stage)
+        .cloned()
+        .unwrap_or(StageWeights { technical: 0.35, experience: 0.20, behavioral: 0.15, career: 0.30 });
+
+    // Score only evaluated dimensions (technical skill alignment + experience/role level)
+    // and renormalize weights instead of fabricating hardcoded scores for behavioral/career.
+    let exp_raw = match candidate.stage.as_str() {
+        "student" => if text.contains("intern") || text.contains("trainee") { 1.0 } else { 0.4 },
+        "fresher" => if text.contains("senior") || text.contains("staff") || text.contains("principal") { 0.25 } else { 0.8 },
+        "experienced" => if text.contains("senior") || text.contains("lead") || text.contains("engineer") { 0.85 } else { 0.6 },
+        _ => 0.75,
+    };
+
+    let (num, denom) = if candidate.skills.is_empty() && jd_skills.is_empty() {
+        (weights.experience * exp_raw, weights.experience)
+    } else {
+        (
+            weights.technical * tech_raw + weights.experience * exp_raw,
+            weights.technical + weights.experience,
+        )
+    };
+    let raw_pct = if denom > 0.0 { (num / denom) * 100.0 } else { 0.0 };
+    let score = raw_pct.clamp(0.0, 100.0).round();
+
+    EvaluationResult {
+        score,
+        verdict: model.band_for(score),
+        pass,
+        gates,
+        strengths: hits,
+        gaps,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    #[test]
+    fn loads_canonical_framework_scoring_json() {
+        let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let scoring_path = manifest_dir.join("..").join("..").join("..").join("framework").join("scoring.json");
+        let model = ScoringModel::from_file(&scoring_path).expect("must load framework/scoring.json");
+        assert_eq!(model.scoring_version, "1.0.0");
+        assert!((model.stage_weights["fresher"].technical - 0.35).abs() < 1e-9);
+        assert_eq!(model.bands[0].name, "Strong Fit");
+    }
+
+    #[test]
+    fn enforces_all_hard_and_soft_gates() {
+        let model = ScoringModel::default();
+        let cand = Candidate {
+            stage: "fresher".into(),
+            skills: vec!["Python".into(), "SQL".into()],
+            locations: vec!["Bengaluru".into()],
+            grad_year: Some(2026),
+            ctc_floor: Some(12.0),
+            ..Default::default()
+        };
+        // Same city under alternate spelling ("Bangalore") passes location gate; 2025-only batch vetoes.
+        let r = evaluate_posting(
+            "Backend Engineer",
+            "Only 2025 batch graduates may apply. Requires Python & SQL. Salary 10 LPA. Training bond of 2 years applies.",
+            Some("Bangalore, India"),
+            &cand,
+            &model,
+        );
+        assert!(!r.pass);
+        assert_eq!(r.gates.iter().find(|g| g.gate == "location").unwrap().verdict, GateVerdict::PASS);
+        assert_eq!(r.gates.iter().find(|g| g.gate == "batch").unwrap().verdict, GateVerdict::FAIL);
+        assert_eq!(r.gates.iter().find(|g| g.gate == "compensation").unwrap().verdict, GateVerdict::FLAG);
+        assert_eq!(r.gates.iter().find(|g| g.gate == "bond").unwrap().verdict, GateVerdict::FLAG);
+    }
+
+    #[test]
+    fn language_gate_vetoes_non_english_fluency_without_false_positive() {
+        assert_eq!(language_gate("Fluent in Hindi required for field visits").verdict, GateVerdict::FAIL);
+        assert_eq!(language_gate("Strong English communication skills").verdict, GateVerdict::PASS);
+    }
+
+    #[test]
+    fn utf8_and_money_parser_edge_cases_match_audit_rules() {
+        // Multi-byte chars (₹, —, İ) must never panic when slicing eligibility or bond snippets.
+        let tricky = "İstanbul role — ₹25,000 stipend. Service bond of 2 years with ₹50,000 indemnity. Must be a citizen of Utopia.";
+        assert_eq!(eligibility_gate(tricky).verdict, GateVerdict::FAIL);
+        assert_eq!(bond_gate(tricky).verdict, GateVerdict::FLAG);
+
+        // Headcount & hours never spoof stipends; ₹25k/month parses as 25000.
+        let student = Candidate { stage: "student".into(), stipend_floor: Some(20_000.0), ..Default::default() };
+        assert_eq!(stipend_gate("Hiring 3 interns, monthly stipend ₹25k/month", &student).verdict, GateVerdict::PASS);
+        assert_eq!(stipend_gate("40 hours per month part-time schedule", &student).verdict, GateVerdict::FLAG);
+
+        // Global location city matching ("Bengaluru, India" <-> "Bengaluru") & multi-currency checks.
+        let global_cand = Candidate {
+            stage: "experienced".into(),
+            skills: vec!["Rust".into()],
+            locations: vec!["San Francisco, US".into(), "London, UK".into()],
+            ctc_floor: Some(120_000.0),
+            ..Default::default()
+        };
+        assert_eq!(location_gate(Some("San Francisco"), &global_cand).verdict, GateVerdict::PASS);
+        assert_eq!(location_gate(Some("London"), &global_cand).verdict, GateVerdict::PASS);
+        assert_eq!(compensation_gate("Compensation: $95k/yr base", &global_cand).verdict, GateVerdict::FLAG);
+        assert_eq!(compensation_gate("Compensation: $140,000 per year", &global_cand).verdict, GateVerdict::PASS);
+
+        // Band aligns with rounded score cleanly.
+        let model = ScoringModel::default();
+        assert_eq!(model.band_for(60.0), Band::GoodFit);
+
+        // Broad candidate profiles are scored against JD-requested skills, not penalized for extra skills.
+        let broad = Candidate {
+            stage: "fresher".into(),
+            skills: vec![
+                "Go", "Python", "Rust", "SQL", "PostgreSQL", "Redis", "Docker", "Kubernetes", "AWS", "Linux", "Git", "Kafka",
+            ]
+            .into_iter()
+            .map(String::from)
+            .collect(),
+            locations: vec!["Bengaluru".into()],
+            ..Default::default()
+        };
+        let eval_jd = evaluate_posting(
+            "Backend Software Engineer",
+            "Looking for strong Go, PostgreSQL, and Redis fundamentals for backend APIs.",
+            Some("Bengaluru, India"),
+            &broad,
+            &model,
+        );
+        assert!(eval_jd.score >= 85.0, "expected Strong Fit score >= 85, got {}", eval_jd.score);
+        assert_eq!(eval_jd.verdict, Band::StrongFit);
+        assert!(eval_jd.gaps.is_empty());
+
+        // Fresher seniority guard vetoes roles requiring 5+ years experience.
+        let senior_jd = evaluate_posting_with_options(
+            "Senior Platform Engineer",
+            "Minimum 5+ years of experience with Go and Kubernetes required.",
+            Some("Bengaluru"),
+            Some("2025-01-01"),
+            Some(30),
+            &broad,
+            &model,
+        );
+        assert!(!senior_jd.pass);
+        assert_eq!(senior_jd.gates.iter().find(|g| g.gate == "eligibility").unwrap().verdict, GateVerdict::FAIL);
+        assert_eq!(senior_jd.gates.iter().find(|g| g.gate == "stale").unwrap().verdict, GateVerdict::FLAG);
+    }
+}

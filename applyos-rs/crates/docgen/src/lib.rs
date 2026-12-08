@@ -1,6 +1,6 @@
 //! Grounded profile loader, trace/gap extractor, LaTeX CV builder, and existing-TeX compiler.
 
-use anyhow::{bail, Result};
+use anyhow::Result;
 use applyos_core::{adapt_latex_source, detect_latex_engines, LatexEngineKind};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
@@ -66,13 +66,172 @@ pub struct CandidateProfile {
     pub education: Vec<EducationEntry>,
 }
 
+/// TS `String(value)` spellings for the schemaVersion/stage error messages.
+fn js_string(v: &serde_json::Value) -> String {
+    match v {
+        serde_json::Value::Null => "null".into(),
+        serde_json::Value::Bool(b) => b.to_string(),
+        serde_json::Value::Number(n) => n.to_string(),
+        serde_json::Value::String(s) => s.clone(),
+        _ => "[object Object]".into(),
+    }
+}
+
+/// Mirror of TS `validateProfile` (docgen/src/profile.ts): shape-only checks
+/// with field-named `profile invalid: …` errors, in the same order.
+pub fn validate_profile_value(value: &serde_json::Value) -> Result<Vec<String>> {
+    let invalid = |msg: String| anyhow::anyhow!("profile invalid: {msg}");
+    let Some(obj) = value.as_object() else {
+        return Err(invalid("must be an object".into()));
+    };
+    if let Some(v) = obj.get("schemaVersion") {
+        let ok = v.as_u64() == Some(1) && v.is_number();
+        if !ok {
+            return Err(invalid(format!("schemaVersion {} is unsupported (want 1)", js_string(v))));
+        }
+    }
+    for key in ["name", "email"] {
+        let ok = obj.get(key).and_then(|v| v.as_str()).is_some_and(|s| !s.trim().is_empty());
+        if !ok {
+            return Err(invalid(format!("{key} must be a non-empty string")));
+        }
+    }
+    for key in ["phone", "location", "summary", "documentType"] {
+        if let Some(v) = obj.get(key) {
+            if !v.is_string() {
+                return Err(invalid(format!("{key} must be a string")));
+            }
+        }
+    }
+    if let Some(v) = obj.get("stage") {
+        let stage = js_string(v);
+        if !["student", "fresher", "experienced", "remote-global"].contains(&stage.as_str()) {
+            return Err(invalid(format!(
+                "stage must be one of student|fresher|experienced|remote-global (got {stage})"
+            )));
+        }
+    }
+    for key in ["graduationYear", "gradYear", "stipendFloor", "ctcFloor"] {
+        if let Some(v) = obj.get(key) {
+            if !v.is_number() {
+                return Err(invalid(format!("{key} must be a number")));
+            }
+        }
+    }
+    let Some(skills) = obj.get("skills").and_then(|v| v.as_array()) else {
+        return Err(invalid("skills must be an array of strings".into()));
+    };
+    for (i, s) in skills.iter().enumerate() {
+        if !s.is_string() {
+            return Err(invalid(format!("skills[{i}] must be a string")));
+        }
+    }
+    let Some(experience) = obj.get("experience").and_then(|v| v.as_array()) else {
+        return Err(invalid("experience must be an array".into()));
+    };
+    let mut warnings = Vec::new();
+    for (i, raw) in experience.iter().enumerate() {
+        let Some(entry) = raw.as_object() else {
+            return Err(invalid(format!("experience[{i}] must be an object")));
+        };
+        for key in ["role", "company", "period"] {
+            if !entry.get(key).is_some_and(|v| v.is_string()) {
+                return Err(invalid(format!("experience[{i}].{key} must be a string")));
+            }
+        }
+        let Some(bullets) = entry.get("bullets").and_then(|v| v.as_array()) else {
+            return Err(invalid(format!("experience[{i}].bullets must be an array")));
+        };
+        for (j, b) in bullets.iter().enumerate() {
+            let Some(bullet) = b.as_object() else {
+                return Err(invalid(format!("experience[{i}].bullets[{j}] must be an object")));
+            };
+            if !bullet.get("text").is_some_and(|v| v.is_string()) {
+                return Err(invalid(format!("experience[{i}].bullets[{j}].text must be a string")));
+            }
+            if let Some(src) = bullet.get("source") {
+                if !src.is_string() {
+                    return Err(invalid(format!("experience[{i}].bullets[{j}].source must be a string")));
+                }
+            }
+            let has_source = bullet.get("source").and_then(|v| v.as_str()).is_some_and(|s| !s.is_empty());
+            if !has_source {
+                warnings.push(format!("experience[{i}].bullets[{j}] has no source (grounding gap)"));
+            }
+        }
+    }
+    let Some(education) = obj.get("education").and_then(|v| v.as_array()) else {
+        return Err(invalid("education must be an array".into()));
+    };
+    for (i, raw) in education.iter().enumerate() {
+        let Some(entry) = raw.as_object() else {
+            return Err(invalid(format!("education[{i}] must be an object")));
+        };
+        for key in ["degree", "school"] {
+            if !entry.get(key).is_some_and(|v| v.is_string()) {
+                return Err(invalid(format!("education[{i}].{key} must be a string")));
+            }
+        }
+        if let Some(y) = entry.get("year") {
+            if !y.is_string() {
+                return Err(invalid(format!("education[{i}].year must be a string")));
+            }
+        }
+    }
+    if let Some(links) = obj.get("links") {
+        let Some(links) = links.as_array() else {
+            return Err(invalid("links must be an array of strings".into()));
+        };
+        for (i, l) in links.iter().enumerate() {
+            if !l.is_string() {
+                return Err(invalid(format!("links[{i}] must be a string")));
+            }
+        }
+    }
+    if let Some(salary) = obj.get("salary") {
+        let Some(salary) = salary.as_object() else {
+            return Err(invalid("salary must be an object".into()));
+        };
+        for key in ["stipendFloor", "ctcFloor"] {
+            if let Some(v) = salary.get(key) {
+                if !v.is_number() {
+                    return Err(invalid(format!("salary.{key} must be a number")));
+                }
+            }
+        }
+    }
+    if let Some(source) = obj.get("source") {
+        let Some(source) = source.as_object() else {
+            return Err(invalid("source must be an object".into()));
+        };
+        let profile = source.get("profile").and_then(|v| v.as_str());
+        if profile.is_none_or(|s| s.trim().is_empty()) {
+            return Err(invalid("source.profile must name the markdown profile it was derived from".into()));
+        }
+        if let Some(g) = source.get("generated") {
+            if !g.is_string() {
+                return Err(invalid("source.generated must be a string".into()));
+            }
+        }
+        let profile_path = profile.expect("checked non-empty above");
+        if !Path::new(profile_path).exists() {
+            return Err(invalid(format!("source.profile \"{profile_path}\" does not exist")));
+        }
+    }
+    Ok(warnings)
+}
+
 impl CandidateProfile {
     pub fn from_file(path: &Path) -> Result<Self> {
         let raw = std::fs::read_to_string(path)?;
-        let p: Self = serde_json::from_str(&raw)?;
-        if p.name.trim().is_empty() || p.email.trim().is_empty() {
-            bail!("profile invalid: name and email must be non-empty strings");
+        let value: serde_json::Value = serde_json::from_str(&raw)
+            .map_err(|_| anyhow::anyhow!("profile invalid: {} is not valid JSON", path.display()))?;
+        let warnings = validate_profile_value(&value)?;
+        for w in &warnings {
+            eprintln!("warning: profile: {w}");
         }
+        let p: Self = serde_json::from_value(value)
+            .map_err(|e| anyhow::anyhow!("profile invalid: {e}"))?;
         Ok(p)
     }
 }

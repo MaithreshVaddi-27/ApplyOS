@@ -65,7 +65,7 @@ alongside a CV is one prompt injection away from exfiltration.
 - **A future feature leaks data.** The permission allowlist in `opencode.json` /
   `.claude/settings.json` is the control surface, and `tools/security_guards.py` fails any PR
   that widens it, adds a package lifecycle script, or weakens the gitignore rules. That guard was
-  itself hardened in `78813db` after three holes were found (nested `.gitignore` negations,
+  itself hardened in `add2c23` after three holes were found (nested `.gitignore` negations,
   blanket wildcard grants, and an unchecked `permissions.defaultMode`).
 - **The model exfiltrates via WebFetch/WebSearch.** The allowlist governs Bash only; the model's
   native web tools are outside its reach. This is stated honestly in `SECURITY.md:14` and is the

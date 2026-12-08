@@ -43,7 +43,7 @@ Any production `.ts`, `.py`, or `.rs` logic. This packet only adds fixtures + te
    scoring weights read from `framework/scoring.json` at runtime — do not copy
    numbers into the fixture by hand; assert equality with the file).
 2. Tracker fixture: 3 rows exercising a quoted comma and a multiline note
-   (the CSV trap this repo already fixed once — see git log `edcb59c`).
+   (the CSV trap this repo already fixed once — see git log `b32056c`).
 3. Provider fixture: capture the shape already used in
    `applyos/packages/provider/tests/remoteok.test.ts`; reuse its mock payload, do not fetch live.
 4. Python test asserts: weights in `tools/rank_state.py` equal `framework/scoring.json`;

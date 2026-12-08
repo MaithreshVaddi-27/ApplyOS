@@ -1,6 +1,6 @@
 # Getting Started
 
-> **Verified against `78813db` on 2026-11-13.**
+> **Verified against `add2c23` on 2026-11-13.**
 > `scripts/bootstrap.*` lands in Phase 1. Until then, use the manual steps below.
 
 ---

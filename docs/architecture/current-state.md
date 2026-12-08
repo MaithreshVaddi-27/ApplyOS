@@ -1,6 +1,6 @@
 # Current State
 
-> **Verified against:** commit `78813db` (2026-10-13), re-checked locally on 2026-11-13.
+> **Verified against:** commit `add2c23` (2026-10-13), re-checked locally on 2026-11-13.
 > **Command:** see [IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md) for the full ledger and
 > the exact verification commands.
 

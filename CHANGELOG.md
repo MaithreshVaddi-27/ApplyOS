@@ -141,7 +141,7 @@ methodology files tell you which of your customized files a release touched.
 ### Changed
 
 - **The last in-repo open question (Q3) is closed, and phase ledgers match the shipped code.**
-  `git log` shows `06-cover-letter-templates.md` was deliberately deleted in `7f5df9b` when cover
+  `git log` shows `06-cover-letter-templates.md` was deliberately deleted in `9eefe04` when cover
   letters were removed, so the numbering gap is intentional; the finding is recorded in
   OPEN_QUESTIONS, IMPLEMENTATION_STATUS, CHANGE_IMPACT_MATRIX and document-formats.md. The
   acceptance checkboxes in Phases 1–3, 10 and 11 are closed where the work is verified, and every
@@ -376,7 +376,7 @@ methodology files tell you which of your customized files a release touched.
   still said Layer 4 did not exist and quoted 168 engine tests, 492 Python tests and a 6/6
   typecheck; `docs/engineering/testing.md` quoted 648 engine tests and 12 provider CLIs;
   `docs/IMPLEMENTATION_STATUS.md` quoted 8/8 typechecks, 12 CLI suites and 34 skills. Every
-  figure was re-measured on the clean tree at `4e27d76`: 660 engine tests over 52 files, 666
+  figure was re-measured on the clean tree at `d064338`: 660 engine tests over 52 files, 666
   Python tests (1 skipped) over 52 files, 9/9 typechecks, 13 provider CLI suites with 525
   tests, and lint at 35 skills. The two claims that had turned false rather than stale are
   corrected as well: Phase 9 shipped the evaluation layer, and CI still has no coverage job —

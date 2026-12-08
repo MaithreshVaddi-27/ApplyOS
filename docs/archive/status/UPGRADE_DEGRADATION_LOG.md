@@ -8,7 +8,7 @@
 ## 1. Historical & Current-Baseline Changes Observed in Repo (Verified)
 
 ### `UDL-001` — Removal of Cover Letters & `06-cover-letter-templates.md` in Favor of 1-Page Resume + 2-Page CV
-- **Date:** Historical (pre-`1.8.0`, verified on `standalone` @ `78813db`)
+- **Date:** Historical (pre-`1.8.0`, verified on `standalone` @ `add2c23`)
 - **Affected Component:** `templates/cv-stock/`, `.claude/commands/apply.md`, `.claude/skills/job-application-assistant/`, `.claude/commands/setup.md`
 - **Previous Behavior:** Upstream `ai-job-search` generated both a 2-page CV (`lualatex`) and a 1-page cover letter (`xelatex`, `cover.cls`).
 - **New Behavior:** ApplyOS ships `main_example.tex` (2pp CV) and `resume_example.tex` (1pp Resume); cover letter generation removed (`cover_letter_file` stays empty legacy column in `job_search_tracker.csv`).
@@ -30,7 +30,7 @@
 - **Status:** Partially shipped (`ARCH-11` Open).
 
 ### `UDL-003` — Clean-Room `applyos/` Engine Coexisting Alongside 12 Portal CLIs
-- **Date:** 2026-10-07 – 2026-10-12 (`1.8.0`, verified on `standalone` @ `78813db`)
+- **Date:** 2026-10-07 – 2026-10-12 (`1.8.0`, verified on `standalone` @ `add2c23`)
 - **Affected Component:** `applyos/` monorepo (`apps/cli` + 5 packages) vs `.agents/skills/*-search/cli/`
 - **Previous Behavior:** Only the 12 standalone `.agents/skills/*-search/cli/` Bun scripts existed.
 - **New Behavior:** Added `applyos/` TypeScript workspace (`scrape`, `rank`, `apply --batch`) with 7 deterministic gates and clean-room adapters.
@@ -125,7 +125,7 @@
 - **Date:** 2026-12-08 (verified in [BRANCH_VERIFICATION_2026-12-08.md](../audit/BRANCH_VERIFICATION_2026-12-08.md))
 - **Affected Component:** Git refs `main`, `origin/main`, `origin/standalone`, `origin/rust-app`
 - **Previous Behavior:** UDL-101/105 referenced branch `feat/applyos-standalone-skills`; P0 audit treated a local `standalone` checkout as a live branch.
-- **New Behavior:** No such ref exists. `origin/standalone@46213a8` and local `main@5fde3bf` are strict ancestors of `origin/main@233e269`, which is a strict ancestor of `origin/rust-app@5003e7f` (+12 commits, additive only). `feat/applyos-standalone-skills` work landed via `237769d`.
+- **New Behavior:** No such ref exists. `origin/standalone@5190d53` and local `main@119163e` are strict ancestors of `origin/main@02666de`, which is a strict ancestor of `origin/rust-app@2abe9ee` (+12 commits, additive only). `feat/applyos-standalone-skills` work landed via `eddb635`.
 - **Impact (incl. Trade-offs / Degradation):** **Positive:** Nothing to merge — `rust-app` is a superset of `main`. **Negative:** `rust-app` has never run GitHub CI (push trigger is `main`-only), and `main` CI is red on one eval-baseline hash test; the Rust `rust-checks` job is therefore unproven until a PR lands.
 - **Platforms Affected:** macOS, Linux, Windows.
 - **Evidence:** `git rev-list --count`, `gh run list/view 47824283575`, [BRANCH_VERIFICATION_2026-12-08.md](../audit/BRANCH_VERIFICATION_2026-12-08.md).

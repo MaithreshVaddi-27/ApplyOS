@@ -227,7 +227,7 @@ Phase 9, documented, and reproducible — but the *evaluations* never hit the ne
 
 > Seven portal suites were spawning the real CLI through `Bun.spawn`, so CI made live portal
 > requests despite the workflow header and `CONTRIBUTING.md` both promising it does not.
-> — `CHANGELOG.md`, `78813db`
+> — `CHANGELOG.md`, `add2c23`
 
 Those blocks now skip unless `APPLYOS_LIVE_TESTS` is set.
 

@@ -9,7 +9,7 @@
 
 ## The engineering baseline
 
-Measured locally on 2026-12-03 at commit `4e27d76`, clean tree:
+Measured locally on 2026-12-03 at commit `d064338`, clean tree:
 
 | Gate | Command | Result |
 |---|---|---|
@@ -42,7 +42,7 @@ still missing is coverage measurement, not the evaluation harness
 ## Three rules that override convenience
 
 1. **Offline by default.** A test that touches the network must be gated behind
-   `APPLYOS_LIVE_TESTS` and must never run in CI. Seven suites violated this before `78813db`.
+   `APPLYOS_LIVE_TESTS` and must never run in CI. Seven suites violated this before `add2c23`.
 2. **Fixtures, not live data.** Real postings are recorded as fixtures. A test that depends on a
    board's current HTML shape will fail on a Tuesday and pass on a Friday.
 3. **A test must be able to distinguish the fix from the bug.** If a test passes both before and

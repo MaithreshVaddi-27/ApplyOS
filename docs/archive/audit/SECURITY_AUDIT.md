@@ -1,7 +1,7 @@
 # ApplyOS Security & Privacy Audit
 
 **Audit Date:** 2026-12-06  
-**Baseline:** [BASELINE.md](BASELINE.md) (`standalone` @ `78813db`)  
+**Baseline:** [BASELINE.md](BASELINE.md) (`standalone` @ `add2c23`)  
 **Threat Model Reference:** [SECURITY.md](../../../SECURITY.md) (untrusted web postings + emails processed by LLM agents with local file/tool access alongside personal candidate PII).
 
 ---

@@ -213,7 +213,7 @@ This is the SDK's most important rule, and it exists because of a real bug class
 | cannot find the posting | throw `not-found` | a row with an invented title |
 
 **The `careers-search` em-dash bug** — substituting `"—"` for an unstated location across all
-eight connectors — is the canonical example. It was found and fixed in `78813db`. A test now
+eight connectors — is the canonical example. It was found and fixed in `add2c23`. A test now
 pins it.
 
 ---

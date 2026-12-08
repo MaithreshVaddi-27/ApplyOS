@@ -10,7 +10,7 @@
 
 | Metric / Attribute | ApplyOS (`MaithreshVaddi-27/ApplyOS`) | `career-ops` (`career-ops-hq/career-ops`) | `ai-job-search` (`ai-job-search-dev/ai-job-search`) |
 |---|---|---|---|
-| **Inspected Revision** | `standalone` @ `78813db` (with `origin/main` @ `233e269` noted) | `main` (`v1.41.0`, `web-v0.19.0`, pushed `2026-12-06`) | `master` (`3de6040` / PR `#922`, `v2.2.0` era, pushed `2026-12-04`) |
+| **Inspected Revision** | `standalone` @ `add2c23` (with `origin/main` @ `02666de` noted) | `main` (`v1.41.0`, `web-v0.19.0`, pushed `2026-12-06`) | `master` (`3de6040` / PR `#922`, `v2.2.0` era, pushed `2026-12-04`) |
 | **GitHub Traction (API, 2026-12-06)** | 0 stars / 0 forks (active standalone fork) | 86,660 stars / 15,829 forks | 74,702 stars / 23,768 forks |
 | **Release Cadence** | Manual SemVer (`CHANGELOG.md` `1.8.0` + `[Unreleased]`) | Automated `release-please` (`v1.4.0`–`v1.41.0`, ~39 releases in 8 months) | Automated weekly Monday `commitizen` (`release.yml`, `v1.0.0`–`v2.2.0`) |
 | **License & Attribution** | **MIT** (`LICENSE`, `NOTICE` crediting `MadsLorentzen/ai-job-search` & `mikkelkrogsholm/skills`) | **MIT** (`LICENSE`, Santiago Fernández de Valderrama); `employers/` data **CC BY 4.0** | **MIT** (`LICENSE`, Mads Lorentzen) |
@@ -41,7 +41,7 @@
      - **Claude Code-only** (`CONTRIBUTING.md` rejects OpenCode/Codex/Antigravity adapters in-tree).
      - **Stock docs assume 2-page CV + 1-page cover letter** (`cover.cls`), lacking a dedicated 1-page technical resume template.
 
-3. **ApplyOS (`MaithreshVaddi-27/ApplyOS` @ `standalone` `78813db`):**
+3. **ApplyOS (`MaithreshVaddi-27/ApplyOS` @ `standalone` `add2c23`):**
    - **Verified strengths vs both competitors:**
      - **India + Global-Remote vertical focus** with **12 in-tree, zero-runtime-dep portal CLIs** (`naukri`, `internshala`, `unstop`, `cutshort`, `careers-search` with 8 ATS connectors, `linkedin`, `wellfound`, `wayup`, `remoteok`, `remotive`, `weworkremotely`, `freehire`) + stage-aware India compensation gates (`stipend` INR/mo, `ctc` LPA, `batch` graduation year, `bond` terms).
      - **Clean-room programmatic TS/Bun engine (`applyos/`)** with unified `scrape | rank | apply --batch`, deterministic 7-gate filtering, claim-traced `docgen`, and zero runtime npm dependencies.

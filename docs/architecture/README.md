@@ -2,7 +2,7 @@
 
 | Document | Purpose |
 |---|---|
-| [current-state.md](./current-state.md) | What exists today, verified against `78813db` |
+| [current-state.md](./current-state.md) | What exists today, verified against `add2c23` |
 | [target-architecture.md](./target-architecture.md) | What the system becomes, and why |
 | [system-design.md](./system-design.md) | Components, module boundaries, data flows |
 | [adr/](./adr/README.md) | Architecture Decision Records |

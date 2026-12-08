@@ -5,7 +5,7 @@
 > It remains the authoritative record of *why* each decision was made. Current state is in
 > [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) and the per-phase results in
 > [phases/](./phases/README.md).
-> **Evidence basis:** repository state at commit `78813db` (2026-10-13); execution verified through
+> **Evidence basis:** repository state at commit `add2c23` (2026-10-13); execution verified through
 > Phase 12 (2026-11-26).
 > **Companion documents:** [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) · [DECISION_LOG.md](./DECISION_LOG.md) · [OPEN_QUESTIONS.md](./OPEN_QUESTIONS.md) · [CHANGE_IMPACT_MATRIX.md](./CHANGE_IMPACT_MATRIX.md)
 
@@ -154,7 +154,7 @@ the **portal-skill contract** (see [design/provider-sdk.md](./design/provider-sd
 
 ## 3. Current state vs. target state
 
-| Dimension | Current (`78813db`) | Target |
+| Dimension | Current (`add2c23`) | Target |
 |---|---|---|
 | Workflow execution | Agent reads markdown specs | Same, plus an optional deterministic engine path for scrape/rank/apply |
 | Provider implementations | 12 provider CLIs **+** 6 engine adapters, 5 boards implemented twice | One implementation per board behind a shared SDK |
@@ -296,7 +296,7 @@ See [roadmap/master-roadmap.md](./roadmap/master-roadmap.md) for sequencing rati
 
 ## 9. Definition of done for this blueprint
 
-- [x] Reflects the actual repository, verified at `78813db`
+- [x] Reflects the actual repository, verified at `add2c23`
 - [x] Explains current and target architecture
 - [x] Contains an actionable plan for every one of the twelve phases
 - [x] Identifies dependencies and critical decisions

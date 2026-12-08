@@ -3,7 +3,7 @@
 > **Purpose:** answer "if I change X, what else must change?" without reading the whole repo.
 > **How to use:** find the row for the artefact you are changing, then follow the *Consumers*
 > and *Gates* columns before opening a file.
-> **Status of rows:** all rows were verified against `78813db` on 2026-11-13.
+> **Status of rows:** all rows were verified against `add2c23` on 2026-11-13.
 
 Legend for **Coupling**: `tight` (change breaks consumers silently) · `medium` (change breaks
 consumers loudly) · `loose` (safe to change in isolation).
@@ -34,7 +34,7 @@ consumers loudly) · `loose` (safe to change in isolation).
 | `.../07-interview-prep.md` | `/interview`, `/setup`, `/reset` | medium | `tests/test_setup_command.py`, `tests/test_reset_command.py` |
 | `.../03-writing-style.md` | `/apply`, `/outcome` | medium | (none — read-only for specs) |
 
-> **Note:** `06-*.md` does not exist in `job-application-assistant/`. It was deleted in `7f5df9b`
+> **Note:** `06-*.md` does not exist in `job-application-assistant/`. It was deleted in `9eefe04`
 > with the cover-letter workflow (Q3 resolved 2026-11-28). `/setup` Step 3 and `/reset` Step 3 both
 > enumerate the file list and neither references `06`. If a `06` file is ever introduced, both
 > commands must be updated in the same change.

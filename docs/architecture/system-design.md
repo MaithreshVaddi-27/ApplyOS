@@ -252,7 +252,7 @@ the registry maps them. Rows are always `JobPosting`. Documents are `main_<compa
 
 **Null versus empty.** `null` means "the source did not state it". `""` means "the source
 stated an empty value". A placeholder string like `"Unknown"` is **never** correct — the audit
-in `78813db` found exactly this bug in `careers-search` and fixed it across all eight
+in `add2c23` found exactly this bug in `careers-search` and fixed it across all eight
 connectors.
 
 **Errors.** Codes are stable identifiers (`INVALID_SALARY`, `MISSING_CREDENTIALS`,

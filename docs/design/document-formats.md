@@ -53,7 +53,7 @@ Nine files under `.claude/skills/job-application-assistant/`, plus `CLAUDE.md`. 
 | `SKILL.md` | tracked | Router for the skill |
 
 > **There is no `06-*.md`.** `06-cover-letter-templates.md` was deliberately deleted in commit
-> `7f5df9b` when cover letters were removed; no live spec references it and the gap is not
+> `9eefe04` when cover letters were removed; no live spec references it and the gap is not
 > renumbered because `/setup` and `/reset` name the remaining files explicitly. See
 > [../OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md).
 

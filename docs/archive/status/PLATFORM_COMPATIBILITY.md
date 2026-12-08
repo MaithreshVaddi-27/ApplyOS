@@ -1,7 +1,7 @@
 # ApplyOS Platform Compatibility Matrix
 
 **Audit Date:** 2026-12-06  
-**Baseline:** `standalone` @ `78813db` ([BASELINE.md](../audit/BASELINE.md))  
+**Baseline:** `standalone` @ `add2c23` ([BASELINE.md](../audit/BASELINE.md))  
 **Rating Definitions:**
 - **Verified:** Directly observed executing cleanly on the target OS in P0/P1 runs or dedicated CI matrix legs.
 - **Partial:** Core parts work or pass CI, while documented/observed gaps, unverified legs, or manual/AI-agent prerequisites prevent full standalone support.

@@ -144,7 +144,7 @@ is red on day one and stays red gets ignored.
 | `PROJECT_MAP.md:78` | "the three methodology skills" → the actual set, or "the methodology skills" |
 | `PROJECT_MAP.md:82` | Remove the `.zcode/` row, or create the directory. **Decision:** the evidence (`AGENTS.md` routes ZCode through the routing table; no `.zcode/` exists) says remove the row. Record it in Q4's resolution. |
 | `PROJECT_MAP.md:83` | ".github/ — Lint + security guards + 456 tests" → the command |
-| `docs/AUDIT_2026-10-09.md` | Add a header note: *"Superseded in part by `78813db`; see `docs/IMPLEMENTATION_STATUS.md` for the current ledger."* **Do not rewrite the audit** — it is a historical record |
+| `docs/AUDIT_2026-10-09.md` | Add a header note: *"Superseded in part by `add2c23`; see `docs/IMPLEMENTATION_STATUS.md` for the current ledger."* **Do not rewrite the audit** — it is a historical record |
 | `README.md` | Add `applyos/` to the install loop; add the bootstrap command |
 | `SETUP.md` | Same; document the `lualatex` minimal package set |
 | `CLAUDE.md` | Cross-link the blueprint; no workflow changes |
@@ -202,7 +202,7 @@ for d in .agents/skills/*/cli; do (cd "$d" && bun run test); done
 - [x] `PROJECT_MAP.md` contains no count that CI computes and no path that does not exist. —
       Enforced by `check_links.py`; counts refreshed in the post-blueprint sweep.
 - [x] `docs/AUDIT_2026-10-09.md` carries a supersession note and is otherwise unmodified. — Last
-      touched by `b750beb`, which added the note.
+      touched by `0258b2d`, which added the note.
 - [x] Every relative link in `docs/`, `.claude/`, and the root markdown files resolves.
 - [x] Every Mermaid block in the blueprint renders. — Checked by `check_links.py`.
 - [x] `CHANGELOG.md` has an `[Unreleased]` entry describing the phase.

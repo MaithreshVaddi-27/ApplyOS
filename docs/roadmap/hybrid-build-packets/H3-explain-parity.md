@@ -40,7 +40,7 @@ Example inputs added:      all-scored, unevaluated-removal, all-unevaluated, zer
 
 - `docs/audit/` + `docs/status/` archived to `docs/archive/{audit,status}/`
   (reversible; history preserved). All inbound links updated; `check_links` OK.
-- Packet index status note updated: PR #1 merged to `main` (`2cbfc95`).
+- Packet index status note updated: PR #1 merged to `main` (`329d9fb`).
 
 ## Verify evidence (2026-12-08)
 

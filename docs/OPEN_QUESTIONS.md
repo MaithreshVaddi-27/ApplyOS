@@ -90,7 +90,7 @@ files 1–5 and 7–9 and writes 1, 2, 4, 5, 7. `/reset` Step 3 restores 1, 2, 4
 spec references a `06`.
 
 **Resolution — reading (a), deliberately removed.** `git log --all --diff-filter=D -- '.claude/skills/job-application-assistant/06*'`
-returns exactly one commit: `7f5df9b Remove cover letters; English-only documents with a fixed
+returns exactly one commit: `9eefe04 Remove cover letters; English-only documents with a fixed
 professional font`. The deleted file was `06-cover-letter-templates.md`; the numbering gap is a
 scar left by that removal, not an unwritten file. `git grep` finds no surviving reference to its
 content outside the historical CHANGELOG and two docs that explicitly note the file is absent
@@ -322,7 +322,7 @@ Phase 11 records it as an operational requirement.
 |---|---|---|---|
 | Q1 | Phase 2 | **resolved 2026-11-13** | ADR-0007 accepted — the engine becomes the core |
 | Q2 | Phase 5 | **resolved 2026-11-26** | Phase 5: the engine reads the canonical table, scores four dimensions with a versioned judgment input, and the parity manifest is empty. ADR-0009 |
-| Q3 | — | **resolved 2026-11-28** | `06-cover-letter-templates.md` was deleted in `7f5df9b` (cover letters removed); the gap is intentional |
+| Q3 | — | **resolved 2026-11-28** | `06-cover-letter-templates.md` was deleted in `9eefe04` (cover letters removed); the gap is intentional |
 | Q4 | — | **resolved 2026-11-13** | Phase 1: the `.zcode/` row was removed |
 | Q5 | Phase 4 | **resolved 2026-11-24** | Phase 4: one SDK implementation per board, two thin surfaces, one unified registry |
 | Q6 | Phase 12 | **resolved 2026-11-26** | Publish nothing yet; SDK-only if external demand appears. Constraints recorded above |

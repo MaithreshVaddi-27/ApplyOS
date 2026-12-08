@@ -152,7 +152,7 @@ a block — blocking would prevent a legitimate private-repo workflow.
 
 ### R-10 — A nested `.gitignore` re-includes personal data · **likelihood: low (fixed) · impact: critical**
 
-**Evidence.** Fixed in `78813db`: *"A nested `.gitignore` outranks the root rules for its own
+**Evidence.** Fixed in `add2c23`: *"A nested `.gitignore` outranks the root rules for its own
 directory, so `output/.gitignore` containing `!main_*.*` re-included compiled CVs while the
 required root rule stayed present and the guard still reported OK."*
 
@@ -160,7 +160,7 @@ required root rule stayed present and the guard still reported OK."*
 
 ### R-11 — The permission allowlist is widened · **likelihood: low (fixed) · impact: high**
 
-**Evidence.** Fixed in `78813db`: blanket wildcards (`bun *`, `python *`) previously satisfied
+**Evidence.** Fixed in `add2c23`: blanket wildcards (`bun *`, `python *`) previously satisfied
 all twelve per-portal entries. `permissions.defaultMode` was unchecked, so `bypassPermissions`
 made the allowlist moot.
 

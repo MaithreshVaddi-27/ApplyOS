@@ -1,7 +1,7 @@
 # ApplyOS Master Technical Audit (P1)
 
 **Audit Date:** 2026-12-06  
-**Baseline:** [BASELINE.md](BASELINE.md) (`standalone` @ `78813db`)  
+**Baseline:** [BASELINE.md](BASELINE.md) (`standalone` @ `add2c23`)  
 **Repository:** `https://github.com/MaithreshVaddi-27/ApplyOS.git`  
 **Mode:** Read-only deep technical audit (zero code, dependency, config, or Git state changes).
 

@@ -1,7 +1,7 @@
 # ApplyOS Performance, Reliability & Resource Audit
 
 **Audit Date:** 2026-12-06  
-**Baseline:** [BASELINE.md](BASELINE.md) (`standalone` @ `78813db`)  
+**Baseline:** [BASELINE.md](BASELINE.md) (`standalone` @ `add2c23`)  
 **Scope:** LLM context budgets, Python state/lookup scaling, TypeScript HTTP fetch/retry/concurrency/fan-out, and memory/disk I/O patterns.
 
 ---

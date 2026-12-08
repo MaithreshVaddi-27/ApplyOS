@@ -1,7 +1,7 @@
 # ApplyOS Testing, CI/CD & Quality Audit
 
 **Audit Date:** 2026-12-06  
-**Baseline:** [BASELINE.md](BASELINE.md) (`standalone` @ `78813db`)  
+**Baseline:** [BASELINE.md](BASELINE.md) (`standalone` @ `add2c23`)  
 **Observed Suite Totals:**
 - Python unit suite (`python3 -m unittest discover -s tests -t .`): **492 tests** across 36 files (`491 pass, 1 skipped`, `7.74s`).
 - Portal CLIs (`bun run test` across `.agents/skills/*-search/cli`): **495 pass, 21 skip, 0 fail** across 47 files.

@@ -1,7 +1,7 @@
 # Branch Verification — 2026-12-08 (re-check of P0–P3)
 
-**HEAD verified:** `rust-app@5003e7f` (working tree clean before and after; no branch, dependency, or config changes made).
-**Method:** ancestry counts, per-branch tree inspection, local test runs on `rust-app`, a detached temp worktree of `origin/main`, GitHub Actions run history via `gh`, and live competitor repo metadata. The earlier P0–P4 audits in this directory were written against `standalone@78813db` (2026-10-13); several of their findings were against code that `origin/main` has since changed, so each claim below was re-checked rather than carried forward.
+**HEAD verified:** `rust-app@2abe9ee` (working tree clean before and after; no branch, dependency, or config changes made).
+**Method:** ancestry counts, per-branch tree inspection, local test runs on `rust-app`, a detached temp worktree of `origin/main`, GitHub Actions run history via `gh`, and live competitor repo metadata. The earlier P0–P4 audits in this directory were written against `standalone@add2c23` (2026-10-13); several of their findings were against code that `origin/main` has since changed, so each claim below was re-checked rather than carried forward.
 
 ## 1. Branch reality (the part that surprises everyone)
 
@@ -9,12 +9,12 @@ All refs are ancestors of the next — there is **no divergence to merge**:
 
 | Ref | Tip | Date | Relationship |
 |---|---|---|---|
-| `main` (local) | `5fde3bf` | 2026-10-06 | Ancestor of `origin/main`; 151 commits behind it, 0 ahead. Stale checkout only. |
-| `origin/standalone` | `46213a8` | 2026-10-07 | Ancestor of `origin/main` (+139) and of `rust-app`. Nothing unique. |
-| `origin/main` | `233e269` | 2026-12-03 | Ancestor of `rust-app` (+12). Default branch. |
-| `origin/rust-app` (= local `rust-app`) | `5003e7f` | 2026-12-07 | `origin/main` + 12 commits. 123 files, +15,606/−182 vs `main`. |
+| `main` (local) | `119163e` | 2026-10-06 | Ancestor of `origin/main`; 151 commits behind it, 0 ahead. Stale checkout only. |
+| `origin/standalone` | `5190d53` | 2026-10-07 | Ancestor of `origin/main` (+139) and of `rust-app`. Nothing unique. |
+| `origin/main` | `02666de` | 2026-12-03 | Ancestor of `rust-app` (+12). Default branch. |
+| `origin/rust-app` (= local `rust-app`) | `2abe9ee` | 2026-12-07 | `origin/main` + 12 commits. 123 files, +15,606/−182 vs `main`. |
 
-`78813db` (the P0 baseline commit) is an ancestor of `origin/main`, not a branch tip anywhere. The `feat/applyos-standalone-skills` branch named in `UPGRADE_DEGRADATION_LOG.md` UDL-101/105 no longer exists as a ref; its work landed on `rust-app` via `237769d`.
+`add2c23` (the P0 baseline commit) is an ancestor of `origin/main`, not a branch tip anywhere. The `feat/applyos-standalone-skills` branch named in `UPGRADE_DEGRADATION_LOG.md` UDL-101/105 no longer exists as a ref; its work landed on `rust-app` via `eddb635`.
 
 ## 2. What each branch actually contains
 
@@ -26,7 +26,7 @@ All refs are ancestors of the next — there is **no divergence to merge**:
 | Portal/search CLIs `.agents/skills/*-search` | 12 | 13 (adds `arbeitnow`) | 13 |
 | Providers in registry | — | 14 | 16 (adds `darwinbox`, `keka`) |
 | Rust workspace `applyos-rs/` | no | no | yes — 5 crates, 23 files, 7,313 LOC |
-| TS lifecycle cmds (`init`, `latex`, `skills`) | no | no | yes (`237769d`) |
+| TS lifecycle cmds (`init`, `latex`, `skills`) | no | no | yes (`eddb635`) |
 | Read-only subagents (`posting-fetcher/scorer`, `cv-reviewer`) | no | no | yes |
 | Audit docs (`docs/audit/`) | no | no | yes (P0–P4, this file) |
 | CI jobs | 9 | 14 | 14 + `rust-checks` |
@@ -35,7 +35,7 @@ All refs are ancestors of the next — there is **no divergence to merge**:
 
 ## 3. Verification evidence (run 2026-12-08, this machine)
 
-| Check | `origin/main@233e269` | `rust-app@5003e7f` |
+| Check | `origin/main@02666de` | `rust-app@2abe9ee` |
 |---|---|---|
 | Python suite | 671 tests OK (1 skip) — temp worktree | 673 tests OK (1 skip) |
 | `lint_skills.py` / `security_guards.py` / `check_links.py` | OK (35 skills) | OK (51 skills) |
@@ -69,7 +69,7 @@ Prior analysis dated 2026-12-06 remains materially valid; only traction moved:
 - **Contribution / PR target → `main`.** It is the default branch, the only one CI runs on, and placeholder-integrity only guards it. Any Rust/platform work must land here through a PR so `rust-checks` actually executes.
 - **Standalone-binary experiment (no Bun/Python on user machine) → `rust-app`'s `applyos-rs`.** The real Rust ROI is distribution: one 9.2 MB binary vs a Bun compile (~55–95 MB claimed in `PLATFORM_DECISIONS.md` ADR-006) and zero runtime installs. It is **not** speed: measured `doctor` startup is a wash vs TS, and the workload is network-bound. Risk: scoring/providers now exist in three implementations (Python specs, TS, Rust) — drift control (`framework/scoring.json` parity tests) is the gating concern, and Rust has fixture-level parity tests only.
 - **`origin/standalone` → archive/delete.** Pure ancestor; zero unique commits. Keeping it only invites basing work on a 352-file, pre-engine tree.
-- **Local `main@5fde3bf` → fast-forward to `origin/main`, then stop using it as a work branch.** It is 151 commits stale and confuses every audit (it caused the original P0 divergence confusion).
+- **Local `main@119163e` → fast-forward to `origin/main`, then stop using it as a work branch.** It is 151 commits stale and confuses every audit (it caused the original P0 divergence confusion).
 
 ## 7. Open decisions before P5 (recommendations in final report)
 

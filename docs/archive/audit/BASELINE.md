@@ -11,14 +11,14 @@
 ## 1. Repository Baseline
 
 ### Git & Branch State
-- **Checked-out branch:** `standalone` at `78813db` (`fix: close three security-guard holes, revive three dead gates, and stop the silent-wrong-data class`)
+- **Checked-out branch:** `standalone` at `add2c23` (`fix: close three security-guard holes, revive three dead gates, and stop the silent-wrong-data class`)
 - **Working tree:** Clean (no modified or untracked tracked-candidate files). Ignored files present are only macOS `.DS_Store` files across 12 directories; no `node_modules/`, `.venv/`, `.env`, `profile.json`, `salary_data.json`, `seen_jobs.json`, or `job_search_tracker.csv` exist on disk.
 - **Worktrees / Stashes / Tags / Submodules:** 1 active worktree (`standalone`), 0 stashes, 0 tags, 0 submodules (no `.gitmodules`).
 - **Branch divergence (observed via `git show-ref` and `git rev-list --left-right --count`):**
-  - `standalone` (`78813db`) vs `origin/standalone` (`46213a8`): `standalone` is **59 commits ahead**, 0 behind.
-  - `standalone` (`78813db`) vs local `main` (`5fde3bf`): `standalone` is **71 commits ahead**, 0 behind (`main` merge-base is `5fde3bf`).
-  - `standalone` (`78813db`) vs `origin/main` (`233e269`): `standalone` is **80 commits behind** `origin/main`, 0 ahead (`78813db` is a direct ancestor of `origin/main`).
-  - Local `main` (`5fde3bf`) vs `origin/main` (`233e269`): local `main` is **151 commits behind** `origin/main` (`origin/main` includes newer dedupe, tracker CSV, engineering doc, and `/setup` floor fixes across 384 changed files vs `standalone`).
+  - `standalone` (`add2c23`) vs `origin/standalone` (`5190d53`): `standalone` is **59 commits ahead**, 0 behind.
+  - `standalone` (`add2c23`) vs local `main` (`119163e`): `standalone` is **71 commits ahead**, 0 behind (`main` merge-base is `119163e`).
+  - `standalone` (`add2c23`) vs `origin/main` (`02666de`): `standalone` is **80 commits behind** `origin/main`, 0 ahead (`add2c23` is a direct ancestor of `origin/main`).
+  - Local `main` (`119163e`) vs `origin/main` (`02666de`): local `main` is **151 commits behind** `origin/main` (`origin/main` includes newer dedupe, tracker CSV, engineering doc, and `/setup` floor fixes across 384 changed files vs `standalone`).
 
 ### Uncommitted Work, Generated Files, Secrets & Destructive Surfaces
 - **Uncommitted work:** None.
@@ -124,7 +124,7 @@ All checks were run read-only against the current workspace without installing m
 ## 5. Risks and Blockers
 
 1. **Git branch drift / divergence risk (High):**
-   - `HEAD` is on `standalone` (`78813db`), which is **80 commits behind `origin/main` (`233e269`)**, **59 commits ahead of `origin/standalone` (`46213a8`)**, and **71 commits ahead of stale local `main` (`5fde3bf`)**.
+   - `HEAD` is on `standalone` (`add2c23`), which is **80 commits behind `origin/main` (`02666de`)**, **59 commits ahead of `origin/standalone` (`5190d53`)**, and **71 commits ahead of stale local `main` (`119163e`)**.
    - Any baseline work, rebase, or PR targeting `main` against stale local `main` instead of `origin/main` will conflict or miss 80–151 commits (including newer `tools/` scripts such as `check_specs.py`, `seen_schema.py`, `spec_parity.py`, and recent bug fixes on `origin/main`).
 2. **Uninstalled workspace & TypeScript toolchains (Medium):**
    - `applyos/` cannot pass `bun run test` (11 module-resolution failures) or `bun run --filter '*' typecheck` (`tsc` missing), and portal CLIs cannot pass `bun run typecheck`, until `bun install --frozen-lockfile` (in `applyos/`) and `bun install` (in `.agents/skills/*-search/cli`) are executed.
@@ -144,7 +144,7 @@ All checks were run read-only against the current workspace without installing m
 
 - **Do not run `/setup` or populate personal files on a public branch:** `/setup` writes candidate PII directly into tracked files (`CLAUDE.md`, `.claude/skills/job-application-assistant/01-*`–`09-*`, `.claude/skills/job-scraper/search-queries.md`). CI (`placeholder-integrity`) rejects PRs to `MaithreshVaddi-27/ApplyOS` that replace placeholder tokens.
 - **Sync awareness before branching or integrating:**
-  - Before starting implementation work, verify with the user whether the target base is `origin/main` (`233e269`) or `standalone` (`78813db`), and fetch/fast-forward branches safely rather than resetting `standalone` or `main`.
+  - Before starting implementation work, verify with the user whether the target base is `origin/main` (`02666de`) or `standalone` (`add2c23`), and fetch/fast-forward branches safely rather than resetting `standalone` or `main`.
   - Keep `docs/audit/BASELINE.md` isolated until instructed to commit or branch.
 - **Protected ignore & adapter invariants:**
   - Never weaken `.gitignore` personal-data rules (`input/**`, `output/**`, `workspace/**`, `profile.json`, `salary_data.json`, `.env*`, depth-independent `**/` twins) or add nested `.gitignore` negations.

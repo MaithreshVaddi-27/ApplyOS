@@ -15,7 +15,7 @@ The threat model is **written down**, the known gaps are **closed**, and the res
 ## Why now
 
 ApplyOS already has strong *configuration* security — `tools/security_guards.py` fails PRs that
-widen the allowlist, add lifecycle scripts, or weaken the gitignore rules, and `78813db` hardened
+widen the allowlist, add lifecycle scripts, or weaken the gitignore rules, and `add2c23` hardened
 it further after finding three holes. What it does not have is:
 
 1. A **written threat model** that enumerates the trust boundaries, the assets, and the

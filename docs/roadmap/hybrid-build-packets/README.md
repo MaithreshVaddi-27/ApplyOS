@@ -35,7 +35,7 @@ reading the whole repo. Do exactly one packet per session.
 
 | Packet | Wave | One-line goal | Prerequisite |
 |---|---|---|---|
-| [H1-01-parity-harness.md](./H1-01-parity-harness.md) | H1 | Shared fixtures run under bun test, Python, and cargo test | branch on `main` via PR (see status note) |
+| [H1-01-parity-harness.md](./H1-01-parity-harness.md) | H1 | Shared fixtures run under bun test, Python, and cargo test | — |
 | [H1-02-embed-and-fail-loud.md](./H1-02-embed-and-fail-loud.md) | H1 | Rust embeds `scoring.json` + `registry.yaml`; silent default fallback removed | H1-01 |
 | [H2-01-isolated-smoke.md](./H2-01-isolated-smoke.md) | H2 | Binary smoke from an isolated directory (no repo/Bun/Python) | H1-02 |
 | [H3-UNIT-TEMPLATE.md](./H3-UNIT-TEMPLATE.md) | H3 | Copy per unit: record TS behaviour → diff Rust → gate → approval | H2-01 |

@@ -403,6 +403,13 @@ pub struct SeedCompany {
 /// Parse the `companies:` section of `applyos/packages/provider/registry.yaml`.
 pub fn load_registry_companies(registry_path: &Path) -> Result<Vec<SeedCompany>> {
     let raw = std::fs::read_to_string(registry_path)?;
+    Ok(parse_registry_companies(&raw))
+}
+
+/// Parse seed companies from registry YAML text (the text half of
+/// `load_registry_companies`, split out so the CLI can fall back to its
+/// embedded registry copy when no checkout is present — ADR-0011 H1-02).
+pub fn parse_registry_companies(raw: &str) -> Vec<SeedCompany> {
     let mut in_companies = false;
     let mut out = Vec::new();
     let mut company = String::new();
@@ -456,7 +463,7 @@ pub fn load_registry_companies(registry_path: &Path) -> Result<Vec<SeedCompany>>
         }
     }
     flush(&mut out, &mut company, &mut board, &mut slug, &mut region);
-    Ok(out)
+    out
 }
 
 /// Single dispatch entrypoint across all 16 native providers (aggregators + slugged ATS).

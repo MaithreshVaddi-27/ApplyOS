@@ -116,6 +116,17 @@ function pathForOs(os: PlatformOS) {
   return os === "win32" ? win32 : posix;
 }
 
+/**
+ * Flavor picker: inputs that look like Windows paths (drive letter or
+ * backslashes — e.g. real temp dirs on a Windows host) get win32 semantics
+ * even when a POSIX platform is being simulated; everything else follows
+ * the target OS. Keeps simulated-path tests and real-host paths both sane.
+ */
+function pathFlavor(os: PlatformOS, samples: string[]) {
+  const windowsShaped = samples.some((s) => /^[a-zA-Z]:[\\/]/.test(s) || s.includes("\\"));
+  return windowsShaped ? win32 : pathForOs(os);
+}
+
 function isRepoRoot(dir: string): boolean {
   return (
     existsSync(join(dir, "AGENTS.md")) &&
@@ -152,7 +163,15 @@ function osGlobalDirs(
   home: string,
   env: Record<string, string | undefined>,
 ): { configDir: string; dataDir: string; cacheDir: string } {
-  const p = pathForOs(os);
+  const p = pathFlavor(os, [
+    home,
+    env.APPLYOS_HOME ?? "",
+    env.APPDATA ?? "",
+    env.LOCALAPPDATA ?? "",
+    env.XDG_CONFIG_HOME ?? "",
+    env.XDG_DATA_HOME ?? "",
+    env.XDG_CACHE_HOME ?? "",
+  ]);
   if (env.APPLYOS_HOME && env.APPLYOS_HOME.trim()) {
     const root = p.resolve(env.APPLYOS_HOME.trim());
     return { configDir: root, dataDir: root, cacheDir: p.join(root, "cache") };
@@ -187,10 +206,10 @@ function osGlobalDirs(
  */
 export function resolvePaths(options: PathResolveOptions = {}): ResolvedPaths {
   const os = normalizeOS(options.platform);
-  const p = pathForOs(os);
-  const join = p.join;
   const env = options.env ?? process.env;
   const home = options.home ?? (os === "win32" ? env.USERPROFILE || homedir() : env.HOME || homedir());
+  const p = pathFlavor(os, [options.cwd ?? process.cwd(), home]);
+  const join = p.join;
   const cwd = p.resolve(options.cwd ?? process.cwd());
   const repoRoot = findRepoRoot(options.moduleDir ?? cwd) ?? findRepoRoot(import.meta.dir);
 
@@ -290,10 +309,10 @@ export function resolveRuntimeTargets(options: {
   runtimes?: readonly SupportedRuntime[];
 }): RuntimeTarget[] {
   const os = normalizeOS(options.platform);
-  const p = pathForOs(os);
-  const join = p.join;
   const env = options.env ?? process.env;
   const home = options.home ?? (os === "win32" ? env.USERPROFILE || homedir() : env.HOME || homedir());
+  const p = pathFlavor(os, [options.cwd ?? process.cwd(), home, env.XDG_CONFIG_HOME ?? "", env.APPDATA ?? ""]);
+  const join = p.join;
   const projectBase = p.resolve(options.cwd ?? process.cwd());
   const runtimes = options.runtimes ?? ALL_RUNTIMES;
 

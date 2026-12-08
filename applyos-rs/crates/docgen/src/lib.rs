@@ -10,7 +10,7 @@ use std::process::Command;
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ProfileBullet {
     pub text: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
 }
 
@@ -27,36 +27,36 @@ pub struct ExperienceEntry {
 pub struct EducationEntry {
     pub degree: String,
     pub school: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub year: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct CandidateProfile {
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub schema_version: Option<u32>,
     pub name: String,
     pub email: String,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phone: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub location: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub summary: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stage: Option<String>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub grad_year: Option<u32>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub graduation_year: Option<u32>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stipend_floor: Option<f64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ctc_floor: Option<f64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notice_period_days: Option<u32>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timezone: Option<String>,
     #[serde(default)]
     pub skills: Vec<String>,
@@ -84,7 +84,9 @@ pub fn validate_profile_value(value: &serde_json::Value) -> Result<Vec<String>> 
     let Some(obj) = value.as_object() else {
         return Err(invalid("must be an object".into()));
     };
-    if let Some(v) = obj.get("schemaVersion") {
+    // Lenient read: JSON null counts as absent for optional fields (older
+    // Rust writers emitted nulls); writes omit them (skip_serializing_if).
+    if let Some(v) = obj.get("schemaVersion").filter(|v| !v.is_null()) {
         let ok = v.as_u64() == Some(1) && v.is_number();
         if !ok {
             return Err(invalid(format!("schemaVersion {} is unsupported (want 1)", js_string(v))));
@@ -97,13 +99,13 @@ pub fn validate_profile_value(value: &serde_json::Value) -> Result<Vec<String>> 
         }
     }
     for key in ["phone", "location", "summary", "documentType"] {
-        if let Some(v) = obj.get(key) {
+        if let Some(v) = obj.get(key).filter(|v| !v.is_null()) {
             if !v.is_string() {
                 return Err(invalid(format!("{key} must be a string")));
             }
         }
     }
-    if let Some(v) = obj.get("stage") {
+    if let Some(v) = obj.get("stage").filter(|v| !v.is_null()) {
         let stage = js_string(v);
         if !["student", "fresher", "experienced", "remote-global"].contains(&stage.as_str()) {
             return Err(invalid(format!(
@@ -112,7 +114,7 @@ pub fn validate_profile_value(value: &serde_json::Value) -> Result<Vec<String>> 
         }
     }
     for key in ["graduationYear", "gradYear", "stipendFloor", "ctcFloor"] {
-        if let Some(v) = obj.get(key) {
+        if let Some(v) = obj.get(key).filter(|v| !v.is_null()) {
             if !v.is_number() {
                 return Err(invalid(format!("{key} must be a number")));
             }
@@ -149,7 +151,7 @@ pub fn validate_profile_value(value: &serde_json::Value) -> Result<Vec<String>> 
             if !bullet.get("text").is_some_and(|v| v.is_string()) {
                 return Err(invalid(format!("experience[{i}].bullets[{j}].text must be a string")));
             }
-            if let Some(src) = bullet.get("source") {
+            if let Some(src) = bullet.get("source").filter(|v| !v.is_null()) {
                 if !src.is_string() {
                     return Err(invalid(format!("experience[{i}].bullets[{j}].source must be a string")));
                 }
@@ -172,13 +174,13 @@ pub fn validate_profile_value(value: &serde_json::Value) -> Result<Vec<String>> 
                 return Err(invalid(format!("education[{i}].{key} must be a string")));
             }
         }
-        if let Some(y) = entry.get("year") {
+        if let Some(y) = entry.get("year").filter(|v| !v.is_null()) {
             if !y.is_string() {
                 return Err(invalid(format!("education[{i}].year must be a string")));
             }
         }
     }
-    if let Some(links) = obj.get("links") {
+    if let Some(links) = obj.get("links").filter(|v| !v.is_null()) {
         let Some(links) = links.as_array() else {
             return Err(invalid("links must be an array of strings".into()));
         };
@@ -188,19 +190,19 @@ pub fn validate_profile_value(value: &serde_json::Value) -> Result<Vec<String>> 
             }
         }
     }
-    if let Some(salary) = obj.get("salary") {
+    if let Some(salary) = obj.get("salary").filter(|v| !v.is_null()) {
         let Some(salary) = salary.as_object() else {
             return Err(invalid("salary must be an object".into()));
         };
         for key in ["stipendFloor", "ctcFloor"] {
-            if let Some(v) = salary.get(key) {
+            if let Some(v) = salary.get(key).filter(|v| !v.is_null()) {
                 if !v.is_number() {
                     return Err(invalid(format!("salary.{key} must be a number")));
                 }
             }
         }
     }
-    if let Some(source) = obj.get("source") {
+    if let Some(source) = obj.get("source").filter(|v| !v.is_null()) {
         let Some(source) = source.as_object() else {
             return Err(invalid("source must be an object".into()));
         };
@@ -208,7 +210,7 @@ pub fn validate_profile_value(value: &serde_json::Value) -> Result<Vec<String>> 
         if profile.is_none_or(|s| s.trim().is_empty()) {
             return Err(invalid("source.profile must name the markdown profile it was derived from".into()));
         }
-        if let Some(g) = source.get("generated") {
+        if let Some(g) = source.get("generated").filter(|v| !v.is_null()) {
             if !g.is_string() {
                 return Err(invalid("source.generated must be a string".into()));
             }

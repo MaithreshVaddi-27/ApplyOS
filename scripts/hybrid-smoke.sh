@@ -2,7 +2,8 @@
 # Hybrid packet H2-01: isolated-cwd smoke for the Rust applyos-rs binary.
 #
 # Proves the standalone binary completes init -> doctor -> setup ->
-# apply --batch -> rank -> report from an empty directory with no repo
+# apply --batch -> rank -> tracker -> contract -> invalid-profile ->
+# report from an empty directory with no repo
 # checkout around it. The binary embeds framework/scoring.json and the
 # provider registry (H1-02), so no Bun/Python/repo files are needed at
 # runtime; lualatex/pdftotext absence degrades to warnings, never failures.
@@ -63,6 +64,24 @@ step "rank"
 # does not insert postings (no postings-import command exists), so an empty
 # result with exit 0 is the correct isolated-smoke expectation today.
 "$BIN" rank --project --format json >rank.out 2>&1 || { cat rank.out; fail "rank"; }
+
+step "tracker"
+"$BIN" tracker set --project Acme "Backend Intern" --status applied --notes smoke >tracker.out 2>&1 || { cat tracker.out; fail "tracker set"; }
+"$BIN" tracker list --project --format json >tracker-list.out 2>&1 || { cat tracker-list.out; fail "tracker list"; }
+grep -q "Acme" tracker-list.out || { cat tracker-list.out; fail "tracker list missing Acme"; }
+
+step "contract"
+"$BIN" contract --format json >contract.out 2>&1 || { cat contract.out; fail "contract"; }
+grep -q '"providerResult"' contract.out || { cat contract.out; fail "contract missing providerResult shape"; }
+
+step "invalid-profile-fails-loud"
+cat > bad-profile.json <<'EOF'
+{"schemaVersion":1,"name":"Smoke Test","email":"smoke@example.com","stage":" senior ","skills":[],"experience":[],"education":[]}
+EOF
+if "$BIN" setup --project --from-profile bad-profile.json --format json >bad.out 2>&1; then
+  fail "invalid profile was accepted"
+fi
+grep -q "stage must be one of" bad.out || { cat bad.out; fail "invalid profile error not field-named"; }
 
 step "report"
 "$BIN" report --project --out report.html >report.out 2>&1 || { cat report.out; fail "report"; }

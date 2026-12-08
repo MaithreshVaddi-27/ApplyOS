@@ -49,6 +49,17 @@ Example inputs added:      tests/fixtures/parity/profile_cases.json (14 cases, s
   (`profile invalid: stage must be one of …`); unsourced bullet exits 0 with
   a grounding-gap warning on stderr.
 
+## Follow-up (same day)
+
+- `load_profile_or_default` now fails loudly for an explicitly named missing
+  profile (`profile not found: …`, like TS) instead of silently defaulting;
+  `rank`/`upskill` propagate validation errors instead of swallowing them.
+- Round-trip bug found by the extended smoke: Rust `setup` serialized absent
+  optionals as JSON `null`, which validation rejects. Writes now omit nulls
+  (`skip_serializing_if`), reads treat null as absent for optional fields.
+- `scripts/hybrid-smoke.sh` extended with tracker round-trip, contract-shape,
+  and invalid-profile steps (SMOKE PASS).
+
 ## Stop condition
 
 Done for this unit. Next H3 unit requires a fresh packet + approval (template:

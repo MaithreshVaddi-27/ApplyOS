@@ -1,0 +1,4 @@
+# Single-owner repository: every path is owned by the maintainer.
+# GitHub auto-requests review from @MaithreshVaddi-27 on pull requests
+# and surfaces ownership in the UI. See .mailmap for identity history.
+* @MaithreshVaddi-27

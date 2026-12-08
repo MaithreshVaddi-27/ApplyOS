@@ -1,0 +1,8 @@
+{
+  "note": "Packet H1-01 pointer fixture. The payload itself lives with the provider tests (captured from the CLI implementation, see applyos/packages/provider/tests/remoteok.test.ts header); duplicating 30 KB here would create a second copy to drift. Parity tests assert these counts and that both files parse as JSON arrays.",
+  "feed_fixture": "applyos/packages/provider/tests/fixtures/remoteok-feed.json",
+  "expected_fixture": "applyos/packages/provider/tests/fixtures/remoteok-expected.json",
+  "feed_entries": 5,
+  "expected_entries": 4,
+  "meta_entries_in_feed": 1
+}

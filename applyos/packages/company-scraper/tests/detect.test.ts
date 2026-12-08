@@ -23,6 +23,18 @@ describe("detectBoard", () => {
       board: "workday",
       slug: "jiostar/JioStar/102",
     });
+    expect(detectBoard("https://jobs.ashbyhq.com/linear/1234-5678")).toMatchObject({
+      board: "ashby",
+      slug: "linear",
+    });
+    expect(detectBoard("https://acme.darwinbox.in/ms/candidate/careers/a?job_id=1")).toMatchObject({
+      board: "darwinbox",
+      slug: "acme",
+    });
+    expect(detectBoard("https://razorpay.keka.com/careers/jobdetails/123")).toMatchObject({
+      board: "keka",
+      slug: "razorpay",
+    });
   });
 
   test("rejects lookalike/spoofed hostnames and non-HTTP schemes", () => {
@@ -31,6 +43,8 @@ describe("detectBoard", () => {
     expect(detectBoard("https://attacker.wd3.myworkdayjobs.com.evil.com/site/job/1").board).toBe("unknown");
     expect(detectBoard("https://lever.co.attacker.com/cred/abc").board).toBe("unknown");
     expect(detectBoard("https://smartrecruiters.com.evil.com/Freshworks/1").board).toBe("unknown");
+    expect(detectBoard("https://darwinbox.in.evil.com/jobs").board).toBe("unknown");
+    expect(detectBoard("https://evil-keka.com/careers").board).toBe("unknown");
     expect(detectBoard("file:///etc/greenhouse.io/jobs/1").board).toBe("unknown");
   });
 });

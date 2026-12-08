@@ -4,8 +4,8 @@ description: >
   Assists with job applications: evaluating job postings, tailoring CVs,
   and preparing for interviews. Triggers on keywords like: job posting, job application, CV,
   resume, interview prep, job fit, career, application, apply
-allowed-tools: Read, Glob, Grep, WebFetch, WebSearch, Bash, Edit, Write, AskUserQuestion
-framework_version: 1.4.3
+allowed-tools: Read, Glob, Grep, WebFetch, WebSearch, Edit, Write, AskUserQuestion, Bash(lualatex *), Bash(xelatex *), Bash(pdflatex *), Bash(python tools/verify_pdf.py *), Bash(python3 tools/verify_pdf.py *), Bash(pdftotext *), Bash(pdfinfo *)
+framework_version: 1.4.4
 ---
 
 # Job Application Assistant

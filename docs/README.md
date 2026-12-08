@@ -9,6 +9,7 @@ start at the top, and treat the historical section as an archive.
 - **[PROJECT_BLUEPRINT.md](./PROJECT_BLUEPRINT.md)** — the architecture, decisions, and twelve-phase roadmap (all phases implemented).
 - **[IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md)** — verified `IMPLEMENTED` / `PARTIAL` / `PROPOSED` status across all twelve phases.
 - **[phases/](./phases/README.md)** — the detailed plan and result for each phase.
+- **[architecture/HYBRID_UPDATE_PROPOSAL_2026-12-08.md](./architecture/HYBRID_UPDATE_PROPOSAL_2026-12-08.md)** + **[roadmap/hybrid-build-packets/](./roadmap/hybrid-build-packets/README.md)** — approved hybrid (ADR-0011) architecture and the small-model build packets that execute it, one gate-checked packet at a time.
 
 ## Reference by topic
 

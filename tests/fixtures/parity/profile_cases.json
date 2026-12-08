@@ -1,0 +1,45 @@
+{
+  "notes": "Hybrid packet H3 profile parity. Cases copied from applyos/packages/docgen/tests/profile.test.ts. invalid[] entries are shallow patches over valid (same spread semantics as the TS test). Asserted in TS (docgen parity_profile.test.ts) and Rust (docgen parity_profile.rs).",
+  "valid": {
+    "schemaVersion": 1,
+    "name": "Test Candidate",
+    "email": "t@example.com",
+    "skills": ["python", "react"],
+    "experience": [
+      {
+        "role": "Engineer",
+        "company": "Acme",
+        "period": "2025",
+        "bullets": [{"text": "Built APIs", "source": "01-candidate-profile.md#achievements"}]
+      }
+    ],
+    "education": [{"degree": "B.Tech", "school": "U"}],
+    "documentType": "cv",
+    "salary": {"stipendFloor": 20000, "ctcFloor": 6}
+  },
+  "invalid": [
+    {"name": "name-empty", "patch": {"name": ""}, "needle": "name must be a non-empty string"},
+    {"name": "email-number", "patch": {"email": 42}, "needle": "email must be a non-empty string"},
+    {"name": "skills-item-number", "patch": {"skills": ["python", 7]}, "needle": "skills[1] must be a string"},
+    {"name": "skills-not-array", "patch": {"skills": "python"}, "needle": "skills must be an array of strings"},
+    {"name": "experience-period-number", "patch": {"experience": [{"role": "R", "company": "C", "period": 2025, "bullets": []}]}, "needle": "experience[0].period must be a string"},
+    {"name": "bullet-text-number", "patch": {"experience": [{"role": "Engineer", "company": "Acme", "period": "2025", "bullets": [{"text": 5}]}]}, "needle": "experience[0].bullets[0].text must be a string"},
+    {"name": "education-school-number", "patch": {"education": [{"degree": "B.Tech", "school": 7}]}, "needle": "education[0].school must be a string"},
+    {"name": "links-item-number", "patch": {"links": ["x", 3]}, "needle": "links[1] must be a string"},
+    {"name": "salary-ctc-string", "patch": {"salary": {"ctcFloor": "6"}}, "needle": "salary.ctcFloor must be a number"},
+    {"name": "stage-invalid", "patch": {"stage": " senior "}, "needle": "stage must be one of"},
+    {"name": "schema-version-99", "patch": {"schemaVersion": 99}, "needle": "schemaVersion 99 is unsupported"},
+    {"name": "source-missing-file", "patch": {"source": {"profile": "no-such-profile.md"}}, "needle": "source.profile \"no-such-profile.md\" does not exist"}
+  ],
+  "warning_patch": {
+    "experience": [
+      {
+        "role": "Engineer",
+        "company": "Acme",
+        "period": "2025",
+        "bullets": [{"text": "Built APIs"}]
+      }
+    ]
+  },
+  "warning_needle": "experience[0].bullets[0] has no source"
+}

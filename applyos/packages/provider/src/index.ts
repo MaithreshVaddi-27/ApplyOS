@@ -32,6 +32,8 @@ export * from "./amazon.js";
 export * from "./ashby.js";
 export * from "./salesforce.js";
 export * from "./eightfold.js";
+export * from "./darwinbox.js";
+export * from "./keka.js";
 export * from "./registry.js";
 
 // `contract.js` is deliberately NOT re-exported here. It imports

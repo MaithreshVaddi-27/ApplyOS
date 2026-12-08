@@ -1,0 +1,16 @@
+[
+  {
+    "ref": "https://example.com/jobs/smoke-1",
+    "title": "Smoke Engineer",
+    "company": "SmokeCo",
+    "location": "Remote",
+    "description": "Build Rust CLI tools with SQLite storage. Python a plus."
+  },
+  {
+    "ref": "https://example.com/jobs/smoke-2",
+    "title": "QA Intern (Smoke)",
+    "company": "Example Corp",
+    "location": "Bengaluru",
+    "description": "Manual QA of command-line tools. Reporting bugs clearly."
+  }
+]

@@ -1,0 +1,13 @@
+Bundled Engineering & Code-Quality Skills for ApplyOS
+===================================================
+
+The skills in `applyos/skills/` (`tdd`, `security-review`, `systematic-debugging`,
+`karpathy-guidelines`) are curated, cleanly adapted open-source methodology skills
+(MIT License) installed alongside ApplyOS career workflows when running
+`applyos init` or `applyos install-skills`.
+
+Provenance & Attribution:
+- `tdd` — Test-Driven Development cycle inspired by Obra Superpowers (MIT License).
+- `systematic-debugging` — Root-cause tracing methodology inspired by Obra Superpowers (MIT License).
+- `security-review` — Trust-boundary & secure coding discipline adapted for ApplyOS (MIT License).
+- `karpathy-guidelines` — Surgical minimal-diff coding principles adapted from Andrej Karpathy's LLM coding guidelines (MIT License).

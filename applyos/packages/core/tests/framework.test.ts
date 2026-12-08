@@ -12,7 +12,7 @@ import {
   SCORING, stageWeights, bandFor, gateDefinition, gateRunsFor, GATES, BANDS, DIMENSIONS,
   isKnownCode, normaliseCode, isRetryable, errorSpec,
   SEEN_STORE_VERSION, migrate, normaliseLegacyLocation, readSeenStore, writeSeenStore,
-  LOCATION_VERDICTS, LANGUAGE_VERDICTS,
+  LOCATION_VERDICTS, LANGUAGE_VERDICTS, contractDocument,
 } from "../src/index";
 
 // --- scoring -------------------------------------------------------------
@@ -182,6 +182,15 @@ test("the verdict vocabularies are exported for parity with the writer", () => {
   // tuples, so the four persisted words have one meaning across both readers.
   expect([...LOCATION_VERDICTS]).toEqual(["PASS", "FAIL", "FLAG"]);
   expect([...LANGUAGE_VERDICTS]).toEqual(["PASS", "FAIL"]);
+});
+
+test("framework/contract.json is the contractDocument snapshot the Rust binary embeds", () => {
+  // Regenerate after changing contract.ts:
+  //   bun -e 'import {contractDocument} from "./applyos/packages/core/src/contract.ts"; console.log(JSON.stringify(contractDocument(), null, 2))' > framework/contract.json
+  const snapshot = JSON.parse(
+    readFileSync(new URL("../../../../framework/contract.json", import.meta.url), "utf8"),
+  );
+  expect(contractDocument()).toEqual(snapshot);
 });
 
 test("a store write is atomic and leaves no temp file", () => {

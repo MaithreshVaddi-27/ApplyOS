@@ -1,0 +1,1228 @@
+mod mcp;
+mod skills;
+
+use anyhow::Result;
+use applyos_core::{
+    atomic_write, collapse_plan, compute_dedupe_key, CollapseRow, contains_word_ascii,
+    detect_board_host, detect_latex_engines,
+    evaluate_posting, evaluate_posting_with_options, resolve_paths, resolve_runtime_targets,
+    ApplyosStore, Candidate, EvaluationResult, InstallScope, LatexEngineKind, ScoringModel,
+    StoredPosting, TrackerEntry,
+};
+use applyos_docgen::{
+    build_application_pack, build_interview_prep, compile_with_existing_latex, verify_pdf_ats,
+    ApplicationPack, AtsCheckResult, CandidateProfile,
+};
+use applyos_providers::{
+    boards::{fetch_board_for_slug, fetch_posting_detail, parse_registry_companies, scrape_boards_concurrent},
+    build_http_client, run_external_portal_plugin,
+};
+use clap::{Parser, Subcommand, ValueEnum};
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Parser)]
+#[command(name = "applyos-rs", version, about = "ApplyOS native Rust CLI & interactive TUI")]
+struct Cli {
+    /// Output format (`json` or `table`).
+    #[arg(long, global = true, default_value = "table")]
+    format: String,
+
+    /// Use global user directories (AppSupport / XDG / AppData).
+    #[arg(long, global = true)]
+    global: bool,
+
+    /// Use isolated `.applyos/` project workspace.
+    #[arg(long, global = true)]
+    project: bool,
+
+    #[command(subcommand)]
+    command: Commands,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum LatexChoice {
+    Lualatex,
+    Xelatex,
+    Pdflatex,
+}
+
+impl From<LatexChoice> for LatexEngineKind {
+    fn from(value: LatexChoice) -> Self {
+        match value {
+            LatexChoice::Lualatex => Self::LuaLaTeX,
+            LatexChoice::Xelatex => Self::XeLaTeX,
+            LatexChoice::Pdflatex => Self::PdfLaTeX,
+        }
+    }
+}
+
+#[derive(Debug, Subcommand)]
+enum TrackerSubcommand {
+    List {
+        #[arg(long)]
+        status: Option<String>,
+    },
+    Import {
+        #[arg(long)]
+        csv_path: Option<PathBuf>,
+    },
+    Export {
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    Set {
+        company: String,
+        role: String,
+        #[arg(long)]
+        status: String,
+        #[arg(long, default_value = "")]
+        notes: String,
+        #[arg(long)]
+        date: Option<String>,
+        #[arg(long, default_value = "")]
+        url: String,
+    },
+}
+
+#[derive(Debug, Subcommand)]
+enum Commands {
+    /// Initialize global or per-project ApplyOS SQLite DB & directories (importing CSV/JSON if present).
+    Init {
+        #[arg(long)]
+        with_skills: bool,
+    },
+    /// Standalone setup writing `profile.json` (or importing via `--from-profile`).
+    Setup {
+        #[arg(long)]
+        from_profile: Option<PathBuf>,
+        #[arg(long, required_unless_present = "from_profile")]
+        name: Option<String>,
+        #[arg(long, required_unless_present = "from_profile")]
+        email: Option<String>,
+        #[arg(long)]
+        location: Option<String>,
+        #[arg(long)]
+        stage: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        skills: Vec<String>,
+        #[arg(long)]
+        grad_year: Option<u32>,
+        #[arg(long)]
+        ctc_floor: Option<f64>,
+        #[arg(long)]
+        stipend_floor: Option<f64>,
+        #[arg(long)]
+        notice_period: Option<u32>,
+        #[arg(long)]
+        timezone: Option<String>,
+    },
+    /// Fetch postings concurrently across native ATS/boards or an external `--format json` plugin into SQLite.
+    Scrape {
+        #[arg(long, value_delimiter = ',', default_value = "remoteok,remotive,arbeitnow")]
+        boards: Vec<String>,
+        #[arg(long)]
+        slug: Option<String>,
+        #[arg(long, default_value = "")]
+        query: String,
+        /// Target market region filter (`all`, `global`, `us`, `eu`, `india`).
+        #[arg(long, default_value = "global")]
+        market: String,
+        /// Optional ISO country filter for multi-country boards (e.g. `USA`, `DEU`, `GBR`, `IND`).
+        #[arg(long)]
+        country: Option<String>,
+        #[arg(long)]
+        plugin_cli: Option<PathBuf>,
+    },
+    /// Score stored postings in SQLite using `framework/scoring.json` + 9 gates.
+    Rank {
+        #[arg(long, default_value = "*")]
+        query: String,
+        #[arg(long)]
+        profile: Option<PathBuf>,
+        #[arg(long)]
+        stage: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        skills: Vec<String>,
+        #[arg(long, value_delimiter = ',')]
+        locations: Vec<String>,
+        #[arg(long)]
+        grad_year: Option<u32>,
+        #[arg(long)]
+        stipend_floor: Option<f64>,
+        #[arg(long)]
+        ctc_floor: Option<f64>,
+        #[arg(long)]
+        notice_period: Option<u32>,
+        #[arg(long)]
+        timezone: Option<String>,
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+        /// Staleness threshold in days (flag postings older than N days).
+        #[arg(long, default_value_t = 30)]
+        max_age: i64,
+    },
+    /// Build tailored `.md` + `.tex` packs (single posting or `--batch file.json`) and compile via installed LaTeX.
+    Apply {
+        ref_url: Option<String>,
+        #[arg(long)]
+        batch: Option<PathBuf>,
+        #[arg(long)]
+        title: Option<String>,
+        #[arg(long)]
+        company: Option<String>,
+        #[arg(long, default_value = "")]
+        description: String,
+        #[arg(long)]
+        location: Option<String>,
+        #[arg(long)]
+        profile: Option<PathBuf>,
+        #[arg(long)]
+        template: Option<PathBuf>,
+        #[arg(long)]
+        compile: bool,
+        #[arg(long)]
+        latex_engine: Option<LatexChoice>,
+        #[arg(long)]
+        out_dir: Option<PathBuf>,
+        /// Fetch full live posting details over HTTPS when cached/pasted description is empty.
+        #[arg(long)]
+        fetch: bool,
+        #[arg(long)]
+        stipend_floor: Option<f64>,
+        #[arg(long)]
+        ctc_floor: Option<f64>,
+        #[arg(long)]
+        notice_period: Option<u32>,
+        #[arg(long)]
+        timezone: Option<String>,
+        /// Build CV pack even when a hard-stop gate fails.
+        #[arg(long)]
+        force: bool,
+    },
+    /// Fetch and display full details for one official posting URL (caching into SQLite).
+    Detail {
+        url: String,
+    },
+    /// Analyze missing high-demand skills across archived SQLite postings against profile skills.
+    Upskill {
+        #[arg(long)]
+        profile: Option<PathBuf>,
+        #[arg(long, default_value_t = 12)]
+        limit: usize,
+    },
+    /// Generate a grounded STAR + technical interview prep guide for a target role/company.
+    Interview {
+        #[arg(long)]
+        company: String,
+        #[arg(long)]
+        role: String,
+        #[arg(long)]
+        url: Option<String>,
+        #[arg(long, default_value = "")]
+        description: String,
+        #[arg(long)]
+        profile: Option<PathBuf>,
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long)]
+        fetch: bool,
+    },
+    /// Manage application tracker entries in SQLite (`list`, `set`, `import`, `export`).
+    Tracker {
+        #[command(subcommand)]
+        sub: TrackerSubcommand,
+    },
+    /// Query archived postings via embedded SQLite FTS5.
+    Search {
+        query: String,
+        #[arg(long, default_value_t = 20)]
+        limit: usize,
+    },
+    /// Launch interactive `ratatui` TUI (or `--snapshot` for non-TTY summary).
+    Ui {
+        #[arg(long)]
+        snapshot: bool,
+    },
+    /// Inspect installed LaTeX engines across MacTeX / TeX Live / TinyTeX / MiKTeX.
+    LatexDetect {
+        #[arg(long)]
+        engine: Option<LatexChoice>,
+    },
+    /// Install ApplyOS workflow/engineering skills & read-only agents globally or per-project.
+    InstallSkills {
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Remove ApplyOS-installed skills/agents while preserving user-owned ones.
+    UninstallSkills,
+    /// Generate an offline CSP-hardened HTML pipeline report.
+    Report {
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+    /// Print the shared ApplyOS machine-readable contract schema.
+    Contract,
+    /// Show resolved paths, DB status, and runtime skill/agent directories.
+    Doctor,
+    /// Run a native Model Context Protocol (MCP) JSON-RPC 2.0 server over stdio.
+    Mcp,
+}
+
+#[derive(Debug, Deserialize)]
+struct BatchInputEntry {
+    #[serde(rename = "ref")]
+    ref_url: String,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    company: Option<String>,
+    #[serde(default)]
+    location: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+pub(crate) struct SkillGapItem {
+    skill: String,
+    demand_count: usize,
+    sample_roles: Vec<String>,
+}
+
+const TRACKED_SKILL_TOKENS: &[&str] = &[
+    "rust", "typescript", "javascript", "python", "go", "java", "c++", "sql", "sqlite",
+    "postgresql", "redis", "kafka", "docker", "kubernetes", "aws", "gcp", "azure", "react",
+    "next.js", "node.js", "graphql", "linux", "terraform", "pytorch", "microservices",
+];
+
+fn text_has_skill_token(haystack_lower: &str, token: &str) -> bool {
+    if token.contains('+') || token.contains('#') || token.contains('.') {
+        haystack_lower.contains(token)
+    } else {
+        contains_word_ascii(haystack_lower, token)
+    }
+}
+
+pub(crate) fn compute_skill_gaps(
+    postings: &[StoredPosting],
+    profile_skills: &[String],
+    limit: usize,
+) -> Vec<SkillGapItem> {
+    let owned: Vec<String> = profile_skills.iter().map(|s| s.trim().to_lowercase()).collect();
+    let mut freq: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for p in postings {
+        let hay = format!("{} {}", p.title, p.description).to_lowercase();
+        for &tok in TRACKED_SKILL_TOKENS {
+            if owned.iter().any(|s| s == tok) {
+                continue;
+            }
+            if text_has_skill_token(&hay, tok) {
+                let entry = freq.entry(tok).or_default();
+                let label = format!("{} @ {}", p.title, p.company);
+                if entry.len() < 3 && !entry.contains(&label) {
+                    entry.push(label);
+                } else if !entry.contains(&label) {
+                    entry.push(String::new());
+                }
+            }
+        }
+    }
+    let mut ranked: Vec<SkillGapItem> = freq
+        .into_iter()
+        .map(|(skill, mut hits)| {
+            let count = hits.len();
+            hits.retain(|h| !h.is_empty());
+            SkillGapItem {
+                skill: skill.to_string(),
+                demand_count: count,
+                sample_roles: hits,
+            }
+        })
+        .collect();
+    ranked.sort_by(|a, b| b.demand_count.cmp(&a.demand_count).then_with(|| a.skill.cmp(&b.skill)));
+    ranked.truncate(limit);
+    ranked
+}
+
+pub(crate) fn load_profile_or_default(profile: Option<PathBuf>, profile_dir: &Path) -> Result<CandidateProfile> {
+    let explicit = profile.is_some();
+    let prof_path = profile.unwrap_or_else(|| profile_dir.join("profile.json"));
+    if prof_path.exists() {
+        CandidateProfile::from_file(&prof_path)
+    } else if explicit {
+        // Mirror TS loadProfileFile: an explicitly named missing profile is
+        // an error, never a silent default (only the implicit default path
+        // may fall back when no profile has been set up yet).
+        anyhow::bail!("profile not found: {}", prof_path.display())
+    } else {
+        Ok(CandidateProfile {
+            name: "Candidate".into(),
+            email: "you@example.com".into(),
+            ..Default::default()
+        })
+    }
+}
+
+struct PackArtifactPaths<'a> {
+    ref_url: &'a str,
+    company: &'a str,
+    title: &'a str,
+    md_path: &'a Path,
+    tex_path: &'a Path,
+    pitch_path: &'a Path,
+    manifest_path: &'a Path,
+}
+
+/// Build a single machine-readable JSON record for an `apply` run.
+fn build_apply_json_entry(
+    eval: &EvaluationResult,
+    pack: &ApplicationPack,
+    artifacts: &PackArtifactPaths<'_>,
+    compiled: Option<&(LatexEngineKind, PathBuf)>,
+    ats: Option<&AtsCheckResult>,
+) -> serde_json::Value {
+    serde_json::json!({
+        "ref": artifacts.ref_url,
+        "company": artifacts.company,
+        "title": artifacts.title,
+        "evaluation": eval,
+        "templateKind": pack.template_kind,
+        "gaps": pack.gaps,
+        "traces": pack.traces,
+        "markdownPath": artifacts.md_path,
+        "texPath": artifacts.tex_path,
+        "pitchPath": artifacts.pitch_path,
+        "manifestPath": artifacts.manifest_path,
+        "compiled": compiled.map(|(k, p)| serde_json::json!({
+            "engine": format!("{k:?}"),
+            "pdfPath": p,
+        })),
+        "ats": ats,
+    })
+}
+
+fn scope_from_flags(global: bool, project: bool) -> InstallScope {
+    if global {
+        InstallScope::Global
+    } else if project {
+        InstallScope::Project
+    } else {
+        InstallScope::Auto
+    }
+}
+
+/// Provider registry embedded at compile time (ADR-0011 H1-02), so the
+/// standalone binary seeds company boards without a repo checkout.
+const EMBEDDED_REGISTRY: &str =
+    include_str!("../../../../applyos/packages/provider/registry.yaml");
+
+pub(crate) fn find_scoring_model(cwd: &std::path::Path) -> ScoringModel {
+    match ScoringModel::load_from_cwd(cwd) {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("error: {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
+fn find_registry_yaml_text(cwd: &std::path::Path) -> String {
+    for p in [
+        cwd.join("applyos").join("packages").join("provider").join("registry.yaml"),
+        cwd.join("..").join("applyos").join("packages").join("provider").join("registry.yaml"),
+    ] {
+        if let Ok(text) = std::fs::read_to_string(&p) {
+            return text;
+        }
+    }
+    EMBEDDED_REGISTRY.to_string()
+}
+
+/// Canonical contract snapshot embedded at compile time (ADR-0011 H3):
+/// generated from TS `contractDocument()` into `framework/contract.json`
+/// and parity-guarded by `framework.test.ts` on the TS side.
+const EMBEDDED_CONTRACT: &str = include_str!("../../../../framework/contract.json");
+
+fn contract_json() -> serde_json::Value {
+    let mut doc: serde_json::Value = serde_json::from_str(EMBEDDED_CONTRACT)
+        .expect("framework/contract.json must be valid JSON");
+    // Keep the Rust CLI's historical top-level aliases working alongside the
+    // canonical TS document (`tracker.columns` / `tracker.statuses`).
+    let columns = doc["tracker"]["columns"].clone();
+    let statuses = doc["tracker"]["statuses"].clone();
+    if let Some(obj) = doc.as_object_mut() {
+        obj.insert("runtime".into(), serde_json::json!("rust"));
+        obj.insert("trackerColumns".into(), columns);
+        obj.insert("trackerStatuses".into(), statuses);
+    }
+    doc
+}
+
+fn today_iso() -> String {
+    chrono::Utc::now().format("%Y-%m-%d").to_string()
+}
+
+fn safe_slug(company: &str, role: &str, ref_url: &str) -> String {
+    let raw: String = format!("{company}-{role}")
+        .to_lowercase()
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    let prefix: String = raw.trim_matches('-').chars().take(52).collect();
+    let base = if prefix.is_empty() { "posting".to_string() } else { prefix };
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in ref_url.as_bytes() {
+        hash ^= u64::from(*b);
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{base}-{:06x}", hash & 0x00ff_ffff)
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let cli = Cli::parse();
+    let cwd = std::env::current_dir()?;
+    let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
+    let paths = resolve_paths(scope_from_flags(cli.global, cli.project), &cwd, &home);
+
+    match cli.command {
+        Commands::Init { with_skills } => {
+            for d in [&paths.workspace_dir, &paths.input_dir, &paths.output_dir, &paths.profile_dir] {
+                std::fs::create_dir_all(d)?;
+            }
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let imported_seen = store.import_seen_json(&paths.seen_json_path).unwrap_or(0);
+            let imported_csv = store.import_tracker_csv(&paths.tracker_csv_path).unwrap_or(0);
+            if with_skills {
+                let _ = skills::install_skills_for_scope(paths.is_global, &cwd, &home, false)?;
+            }
+            println!(
+                "Initialized native Rust ApplyOS ({}): {} (imported seen={imported_seen}, tracker={imported_csv})",
+                if paths.is_global { "global" } else { "project" },
+                paths.db_path.display()
+            );
+        }
+        Commands::Setup {
+            from_profile,
+            name,
+            email,
+            location,
+            stage,
+            skills: skill_list,
+            grad_year,
+            ctc_floor,
+            stipend_floor,
+            notice_period,
+            timezone,
+        } => {
+            std::fs::create_dir_all(&paths.profile_dir)?;
+            let mut profile = if let Some(src_path) = from_profile {
+                CandidateProfile::from_file(&src_path)?
+            } else {
+                CandidateProfile {
+                    schema_version: Some(1),
+                    name: name.clone().unwrap_or_default(),
+                    email: email.clone().unwrap_or_default(),
+                    ..Default::default()
+                }
+            };
+            if let Some(n) = name {
+                profile.name = n;
+            }
+            if let Some(e) = email {
+                profile.email = e;
+            }
+            if let Some(loc) = location {
+                profile.location = Some(loc);
+            }
+            if let Some(st) = stage {
+                profile.stage = Some(st);
+            } else if profile.stage.is_none() {
+                profile.stage = Some("fresher".into());
+            }
+            if !skill_list.is_empty() {
+                profile.skills = skill_list;
+            }
+            if let Some(gy) = grad_year {
+                profile.grad_year = Some(gy);
+            }
+            if let Some(cf) = ctc_floor {
+                profile.ctc_floor = Some(cf);
+            }
+            if let Some(sf) = stipend_floor {
+                profile.stipend_floor = Some(sf);
+            }
+            if let Some(np) = notice_period {
+                profile.notice_period_days = Some(np);
+            }
+            if let Some(tz) = timezone {
+                profile.timezone = Some(tz);
+            }
+            if profile.schema_version.is_none() {
+                profile.schema_version = Some(1);
+            }
+            let dest = paths.profile_dir.join("profile.json");
+            let json = serde_json::to_string_pretty(&profile)?;
+            atomic_write(&dest, json.as_bytes())?;
+            println!("Saved profile: {}", dest.display());
+        }
+        Commands::Scrape { boards, slug, query, market, country, plugin_cli } => {
+            if let Some(ref c) = country {
+                std::env::set_var("APPLYOS_COUNTRY", c);
+            }
+            let mut store = ApplyosStore::open(&paths.db_path)?;
+            let (rows, warnings) = if let Some(cli_path) = plugin_cli {
+                let board_label = boards.first().cloned().unwrap_or_else(|| "plugin".into());
+                (run_external_portal_plugin(&cli_path, &board_label, &query, 25).await?, Vec::new())
+            } else {
+                let client = build_http_client()?;
+                if let Some(s) = slug {
+                    let b = boards.first().map(String::as_str).unwrap_or("greenhouse");
+                    let rows = fetch_board_for_slug(&client, b, &s, &s, &query).await?;
+                    (rows, Vec::new())
+                } else {
+                    let mut seeds = parse_registry_companies(&find_registry_yaml_text(&cwd));
+                    let m_low = market.trim().to_lowercase();
+                    if m_low != "all" {
+                        seeds.retain(|s| s.region == m_low || s.region == "global");
+                    }
+                    scrape_boards_concurrent(&client, &boards, &query, &seeds).await
+                }
+            };
+
+            // Collapse same-requisition multi-city rows before storing,
+            // mirroring `collapseReqSpread` in the TS scrape flow.
+            let plan_source: Vec<CollapseRow> = rows
+                .iter()
+                .map(|r| CollapseRow {
+                    company: r.company.clone(),
+                    title: r.title.clone(),
+                    location: r.location.clone(),
+                    url: r.url.clone(),
+                })
+                .collect();
+            let rows: Vec<_> = collapse_plan(&plan_source)
+                .iter()
+                .map(|e| {
+                    let mut row = rows[e.keep].clone();
+                    row.location = e.location.clone();
+                    row
+                })
+                .collect();
+
+            let batch_rows: Vec<StoredPosting> = rows
+                .iter()
+                .map(|r| {
+                    let key = compute_dedupe_key(&r.company, &r.title, r.location.as_deref(), &r.url);
+                    StoredPosting {
+                        id: r.id.clone(),
+                        dedupe_key: key,
+                        title: r.title.clone(),
+                        company: r.company.clone(),
+                        location: r.location.clone(),
+                        posted_date: r.date.clone(),
+                        url: r.url.clone(),
+                        portal: r.portal.clone(),
+                        description: r.description.clone().unwrap_or_default(),
+                        rank_score: None,
+                        verdict: None,
+                    }
+                })
+                .collect();
+            store.upsert_postings_batch(&batch_rows)?;
+            if cli.format == "json" {
+                println!("{}", serde_json::to_string_pretty(&serde_json::json!({ "rows": rows, "warnings": warnings }))?);
+            } else {
+                println!("Scraped & stored {} posting(s) into {} ({} warning(s))", rows.len(), paths.db_path.display(), warnings.len());
+                for w in warnings {
+                    eprintln!("warn: {w}");
+                }
+            }
+        }
+        Commands::Rank {
+            query,
+            profile,
+            stage,
+            skills: skill_list,
+            locations,
+            grad_year,
+            stipend_floor,
+            ctc_floor,
+            notice_period,
+            timezone,
+            limit,
+            max_age,
+        } => {
+            let mut store = ApplyosStore::open(&paths.db_path)?;
+            let model = find_scoring_model(&cwd);
+            let prof = load_profile_or_default(profile, &paths.profile_dir)?;
+            let cand = Candidate {
+                stage: stage.or(prof.stage).unwrap_or_else(|| "fresher".into()),
+                skills: if skill_list.is_empty() { prof.skills } else { skill_list },
+                locations: if locations.is_empty() { prof.location.into_iter().collect() } else { locations },
+                grad_year: grad_year.or(prof.grad_year).or(prof.graduation_year),
+                stipend_floor: stipend_floor.or(prof.stipend_floor),
+                ctc_floor: ctc_floor.or(prof.ctc_floor),
+                notice_period_days: notice_period.or(prof.notice_period_days),
+                timezone: timezone.or(prof.timezone),
+            };
+            let rows = if query.trim() == "*" || query.trim().is_empty() {
+                store.list_postings(limit).unwrap_or_default()
+            } else {
+                store.search_fts(query.trim(), limit).unwrap_or_default()
+            };
+            let mut scored = Vec::with_capacity(rows.len());
+            let mut updated_rows = Vec::with_capacity(rows.len());
+            for mut p in rows {
+                let eval = evaluate_posting_with_options(
+                    &p.title,
+                    &p.description,
+                    p.location.as_deref(),
+                    p.posted_date.as_deref(),
+                    Some(max_age),
+                    &cand,
+                    &model,
+                );
+                p.rank_score = Some(eval.score);
+                p.verdict = Some(eval.verdict.as_str().to_string());
+                updated_rows.push(p.clone());
+                scored.push((p, eval));
+            }
+            store.upsert_postings_batch(&updated_rows)?;
+            if cli.format == "json" {
+                println!("{}", serde_json::to_string_pretty(&scored)?);
+            } else {
+                for (p, ev) in scored {
+                    println!("[{:.0} · {} · pass={}] {} — {}", ev.score, ev.verdict.as_str(), ev.pass, p.title, p.company);
+                }
+            }
+        }
+        Commands::Apply {
+            ref_url,
+            batch,
+            title,
+            company,
+            description,
+            location,
+            profile,
+            template,
+            compile,
+            latex_engine,
+            out_dir,
+            fetch,
+            stipend_floor,
+            ctc_floor,
+            notice_period,
+            timezone,
+            force,
+        } => {
+            let prof = load_profile_or_default(profile, &paths.profile_dir)?;
+            let custom_tpl = template.as_ref().and_then(|p| std::fs::read_to_string(p).ok());
+            let discovery = detect_latex_engines(latex_engine.map(Into::into));
+            let model = find_scoring_model(&cwd);
+            let target_dir = out_dir.unwrap_or_else(|| paths.output_dir.clone());
+            std::fs::create_dir_all(&target_dir)?;
+
+            let is_batch = batch.is_some();
+            let entries: Vec<BatchInputEntry> = if let Some(batch_file) = batch {
+                let raw = std::fs::read_to_string(&batch_file)?;
+                let items: Vec<BatchInputEntry> = serde_json::from_str(&raw)?;
+                if items.is_empty() {
+                    anyhow::bail!("batch file {} is empty", batch_file.display());
+                }
+                items
+            } else {
+                let u = match ref_url {
+                    Some(u) => u,
+                    None if title.is_some() || company.is_some() || !description.trim().is_empty() => {
+                        format!(
+                            "pasted://{}",
+                            safe_slug(
+                                company.as_deref().unwrap_or("company"),
+                                title.as_deref().unwrap_or("role"),
+                                &description,
+                            )
+                        )
+                    }
+                    None => anyhow::bail!("supply <ref_url>, --batch <file.json>, or --title/--description"),
+                };
+                vec![BatchInputEntry {
+                    ref_url: u,
+                    description,
+                    title: title.clone(),
+                    company: company.clone(),
+                    location: location.clone(),
+                }]
+            };
+
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let client = if fetch { Some(build_http_client()?) } else { None };
+            let mut json_packs = Vec::with_capacity(entries.len());
+            for mut item in entries {
+                let detected = detect_board_host(&item.ref_url);
+                if item.description.trim().is_empty() {
+                    if let Ok(Some(cached)) = store.find_posting_by_url(&item.ref_url) {
+                        if !cached.description.is_empty() {
+                            item.description = cached.description;
+                        }
+                        if item.title.is_none() {
+                            item.title = Some(cached.title);
+                        }
+                        if item.company.is_none() {
+                            item.company = Some(cached.company);
+                        }
+                        if item.location.is_none() {
+                            item.location = cached.location;
+                        }
+                    } else if let Some(ref c) = client {
+                        if let Ok(det) = fetch_posting_detail(c, &item.ref_url).await {
+                            item.description = det.description.clone();
+                            if item.title.is_none() {
+                                item.title = Some(det.row.title.clone());
+                            }
+                            if item.company.is_none() {
+                                item.company = Some(det.row.company.clone());
+                            }
+                            if item.location.is_none() {
+                                item.location = det.row.location.clone();
+                            }
+                            let key = compute_dedupe_key(&det.row.company, &det.row.title, det.row.location.as_deref(), &det.row.url);
+                            let _ = store.upsert_posting(&StoredPosting {
+                                id: det.row.id,
+                                dedupe_key: key,
+                                title: det.row.title,
+                                company: det.row.company,
+                                location: det.row.location,
+                                posted_date: det.row.date,
+                                url: det.row.url,
+                                portal: det.row.portal,
+                                description: det.description,
+                                rank_score: None,
+                                verdict: None,
+                            });
+                        }
+                    }
+                }
+                let role_title = item.title.or_else(|| title.clone()).unwrap_or_else(|| format!("{:?} Role", detected.board));
+                let comp = item.company.or_else(|| company.clone()).or(detected.slug).unwrap_or_else(|| "Unknown".into());
+                let item_loc = item.location.or_else(|| location.clone());
+                let cand = Candidate {
+                    stage: prof.stage.clone().unwrap_or_else(|| "fresher".into()),
+                    skills: prof.skills.clone(),
+                    locations: prof.location.clone().into_iter().collect(),
+                    grad_year: prof.grad_year.or(prof.graduation_year),
+                    stipend_floor: stipend_floor.or(prof.stipend_floor),
+                    ctc_floor: ctc_floor.or(prof.ctc_floor),
+                    notice_period_days: notice_period.or(prof.notice_period_days),
+                    timezone: timezone.clone().or_else(|| prof.timezone.clone()),
+                };
+                let eval = evaluate_posting(&role_title, &item.description, item_loc.as_deref(), &cand, &model);
+                if !eval.pass && !force {
+                    let veto_notes: Vec<String> = eval
+                        .gates
+                        .iter()
+                        .filter(|g| g.verdict == applyos_core::GateVerdict::FAIL)
+                        .map(|g| format!("{}: {}", g.gate, g.note))
+                        .collect();
+                    if cli.format == "json" {
+                        json_packs.push(serde_json::json!({
+                            "ref": item.ref_url,
+                            "company": comp,
+                            "title": role_title,
+                            "vetoed": true,
+                            "reasons": veto_notes,
+                            "evaluation": eval,
+                        }));
+                    } else {
+                        println!("Vetoed (skipped, pass --force to override): {role_title} @ {comp} -> {}", veto_notes.join("; "));
+                    }
+                    continue;
+                }
+                let pack = build_application_pack(&prof, &comp, &role_title, &item.description, custom_tpl.as_deref(), discovery.moderncv_available);
+                let slug = safe_slug(&comp, &role_title, &item.ref_url);
+                let md_path = target_dir.join(format!("{slug}-resume.md"));
+                let tex_path = target_dir.join(format!("{slug}-cv.tex"));
+                let pitch_path = target_dir.join(format!("{slug}-pitch.txt"));
+                let manifest_path = target_dir.join(format!("{slug}-manifest.json"));
+                atomic_write(&md_path, pack.resume_markdown.as_bytes())?;
+                atomic_write(&tex_path, pack.tex.as_bytes())?;
+                let pitch_body = format!("Pitch:\n{}\n\nFollow-up:\n{}\n", pack.pitch, pack.follow_up);
+                atomic_write(&pitch_path, pitch_body.as_bytes())?;
+
+                let compiled = if compile {
+                    compile_with_existing_latex(&tex_path, &target_dir, latex_engine.map(Into::into))?
+                } else {
+                    None
+                };
+                let ats_status = compiled.as_ref().map(|(_, pdf)| verify_pdf_ats(pdf, &prof.name));
+
+                let artifacts = PackArtifactPaths {
+                    ref_url: &item.ref_url,
+                    company: &comp,
+                    title: &role_title,
+                    md_path: &md_path,
+                    tex_path: &tex_path,
+                    pitch_path: &pitch_path,
+                    manifest_path: &manifest_path,
+                };
+                let manifest_json = build_apply_json_entry(
+                    &eval,
+                    &pack,
+                    &artifacts,
+                    compiled.as_ref(),
+                    ats_status.as_ref(),
+                );
+                let manifest_str = serde_json::to_string_pretty(&manifest_json)?;
+                atomic_write(&manifest_path, manifest_str.as_bytes())?;
+
+                store.upsert_tracker(&TrackerEntry {
+                    date: today_iso(),
+                    company: comp.clone(),
+                    role: role_title.clone(),
+                    status: "drafted".into(),
+                    fit_rating: format!("{:.0}", eval.score),
+                    cv_file: compiled
+                        .as_ref()
+                        .map(|(_, p)| p.display().to_string())
+                        .unwrap_or_else(|| tex_path.display().to_string()),
+                    notes: format!("gaps: {}", pack.gaps.join(", ")),
+                    url: item.ref_url.clone(),
+                    ..Default::default()
+                })?;
+
+                if cli.format == "json" {
+                    json_packs.push(manifest_json);
+                } else {
+                    println!(
+                        "Pack built [{}]: {} @ {} [{:.0} · {}] -> {} (pdf: {:?}, ats: {:?})",
+                        pack.template_kind,
+                        role_title,
+                        comp,
+                        eval.score,
+                        eval.verdict.as_str(),
+                        tex_path.display(),
+                        compiled.map(|(k, p)| format!("{k:?}:{}", p.display())),
+                        ats_status.map(|a| a.extracted_chars)
+                    );
+                }
+            }
+            if cli.format == "json" {
+                let payload = if is_batch {
+                    serde_json::json!({ "count": json_packs.len(), "packs": json_packs })
+                } else {
+                    json_packs.into_iter().next().unwrap_or_else(|| serde_json::json!({}))
+                };
+                println!("{}", serde_json::to_string_pretty(&payload)?);
+            }
+        }
+        Commands::Detail { url } => {
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let client = build_http_client()?;
+            let det = fetch_posting_detail(&client, &url).await?;
+            let key = compute_dedupe_key(&det.row.company, &det.row.title, det.row.location.as_deref(), &det.row.url);
+            store.upsert_posting(&StoredPosting {
+                id: det.row.id.clone(),
+                dedupe_key: key,
+                title: det.row.title.clone(),
+                company: det.row.company.clone(),
+                location: det.row.location.clone(),
+                posted_date: det.row.date.clone(),
+                url: det.row.url.clone(),
+                portal: det.row.portal.clone(),
+                description: det.description.clone(),
+                rank_score: None,
+                verdict: None,
+            })?;
+            if cli.format == "json" {
+                println!("{}", serde_json::to_string_pretty(&det)?);
+            } else {
+                println!("{} — {} ({})\n\n{}", det.row.title, det.row.company, det.row.url, det.description);
+            }
+        }
+        Commands::Upskill { profile, limit } => {
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let prof_skills = load_profile_or_default(profile, &paths.profile_dir)
+                .map(|p| p.skills)?;
+            let postings = store.list_postings(250)?;
+            let gaps = compute_skill_gaps(&postings, &prof_skills, limit);
+            if cli.format == "json" {
+                println!("{}", serde_json::to_string_pretty(&serde_json::json!({
+                    "postingsAnalyzed": postings.len(),
+                    "profileSkills": prof_skills,
+                    "topGaps": gaps,
+                }))?);
+            } else if gaps.is_empty() {
+                println!("No skill gaps found across {} stored posting(s).", postings.len());
+            } else {
+                println!("Top skill gaps across {} posting(s):", postings.len());
+                for g in gaps {
+                    println!("  {:<14} ({} posting(s)) -> {}", g.skill, g.demand_count, g.sample_roles.join(" | "));
+                }
+            }
+        }
+        Commands::Interview { company, role, url, description, profile, out, fetch } => {
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let prof = load_profile_or_default(profile, &paths.profile_dir)?;
+            let mut desc = description;
+            if desc.trim().is_empty() {
+                if let Some(ref u) = url {
+                    if let Ok(Some(cached)) = store.find_posting_by_url(u) {
+                        desc = cached.description;
+                    } else if fetch {
+                        let client = build_http_client()?;
+                        if let Ok(det) = fetch_posting_detail(&client, u).await {
+                            desc = det.description;
+                        }
+                    }
+                }
+            }
+            let prep = build_interview_prep(&prof, &company, &role, &desc);
+            let slug = safe_slug(&company, &role, url.as_deref().unwrap_or(&role));
+            std::fs::create_dir_all(&paths.output_dir)?;
+            let dest = out.unwrap_or_else(|| paths.output_dir.join(format!("{slug}-interview-prep.md")));
+            atomic_write(&dest, prep.markdown.as_bytes())?;
+            if cli.format == "json" {
+                println!("{}", serde_json::to_string_pretty(&serde_json::json!({
+                    "prepPath": dest,
+                    "prep": prep,
+                }))?);
+            } else {
+                println!("Wrote interview prep -> {}\n\n{}", dest.display(), prep.markdown);
+            }
+        }
+        Commands::Tracker { sub } => {
+            let store = ApplyosStore::open(&paths.db_path)?;
+            match sub {
+                TrackerSubcommand::Import { csv_path } => {
+                    let src = csv_path.unwrap_or_else(|| paths.tracker_csv_path.clone());
+                    let n = store.import_tracker_csv(&src)?;
+                    println!("Imported {n} tracker row(s) from {}", src.display());
+                }
+                TrackerSubcommand::Export { out } => {
+                    let dest = out.unwrap_or_else(|| paths.tracker_csv_path.clone());
+                    let n = store.export_tracker_csv(&dest)?;
+                    if cli.format == "json" {
+                        println!("{}", serde_json::to_string_pretty(&serde_json::json!({ "exported": n, "path": dest }))?);
+                    } else {
+                        println!("Exported {n} tracker row(s) safely to {}", dest.display());
+                    }
+                }
+                TrackerSubcommand::Set { company, role, status, notes, date, url } => {
+                    let chosen_date = date.unwrap_or_else(today_iso);
+                    store.upsert_tracker(&TrackerEntry {
+                        date: chosen_date,
+                        company: company.clone(),
+                        role: role.clone(),
+                        status: status.clone(),
+                        notes,
+                        url,
+                        ..Default::default()
+                    })?;
+                    println!("Updated tracker: {company} / {role} -> {status}");
+                }
+                TrackerSubcommand::List { status } => {
+                    let rows = store.list_tracker(status.as_deref())?;
+                    if cli.format == "json" {
+                        println!("{}", serde_json::to_string_pretty(&rows)?);
+                    } else {
+                        for r in rows {
+                            println!("{} | {} | {} | {}", r.date, r.company, r.role, r.status);
+                        }
+                    }
+                }
+            }
+        }
+        Commands::Search { query, limit } => {
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let rows = store.search_fts(&query, limit)?;
+            if cli.format == "json" {
+                println!("{}", serde_json::to_string_pretty(&rows)?);
+            } else {
+                for r in rows {
+                    println!("{} — {} ({})", r.title, r.company, r.url);
+                }
+            }
+        }
+        Commands::Ui { snapshot } => {
+            let store = ApplyosStore::open(&paths.db_path)?;
+            if snapshot {
+                let tracker = store.list_tracker(None)?;
+                let postings = store.list_postings(50).unwrap_or_default();
+                let state = applyos_tui::TuiState::new(
+                    if paths.is_global { "global".into() } else { "project".into() },
+                    tracker,
+                    postings,
+                );
+                println!("{}", state.sanity_summary()?);
+            } else {
+                let label = if paths.is_global { "global".into() } else { "project".into() };
+                applyos_tui::run_interactive_tui(label, &store)?;
+            }
+        }
+        Commands::LatexDetect { engine } => {
+            let discovery = detect_latex_engines(engine.map(Into::into));
+            if let Some(sel) = discovery.selected {
+                println!(
+                    "Selected: {} ({:?}) — {}",
+                    sel.command.display(),
+                    sel.distribution,
+                    sel.version
+                );
+            } else {
+                println!("No LaTeX engine found; .tex and Markdown outputs remain available.");
+            }
+        }
+        Commands::InstallSkills { dry_run } => {
+            let (count, ops) = skills::install_skills_for_scope(paths.is_global, &cwd, &home, dry_run)?;
+            println!(
+                "Bundled skills: {count}, operations: {ops} ({})",
+                if dry_run { "dry-run" } else if paths.is_global { "global" } else { "project" }
+            );
+        }
+        Commands::UninstallSkills => {
+            let removed = skills::uninstall_skills_for_scope(paths.is_global, &cwd, &home);
+            println!("Removed {removed} ApplyOS skill/agent entry(s).");
+        }
+        Commands::Report { out } => {
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let rows = store.list_tracker(None)?;
+            let stored_count = store.count_postings().unwrap_or(0);
+            let html = skills::render_html_report(
+                if paths.is_global { "global" } else { "project" },
+                &rows,
+                stored_count,
+            );
+            let dest = out.unwrap_or_else(|| paths.output_dir.join("report.html"));
+            atomic_write(&dest, html.as_bytes())?;
+            println!("Wrote report: {}", dest.display());
+        }
+        Commands::Contract => {
+            println!("{}", serde_json::to_string_pretty(&contract_json())?);
+        }
+        Commands::Doctor => {
+            let runtimes = resolve_runtime_targets(paths.is_global, &cwd, &home);
+            let latex = detect_latex_engines(None);
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let summary = serde_json::json!({
+                "scope": if paths.is_global { "global" } else { "project" },
+                "dbPath": paths.db_path,
+                "storedPostings": store.count_postings().unwrap_or(0),
+                "latex": latex.selected.map(|l| format!("{:?}", l.kind)),
+                "moderncvAvailable": latex.moderncv_available,
+                "pdftotextAvailable": latex.pdftotext_available,
+                "today": today_iso(),
+                "runtimeTargets": runtimes.iter().map(|t| t.skills_dir.clone()).collect::<Vec<_>>(),
+            });
+            println!("{}", serde_json::to_string_pretty(&summary)?);
+        }
+        Commands::Mcp => {
+            mcp::run_mcp_stdio(&paths, &cwd)?;
+        }
+    }
+
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolves_scope_and_contract_schema() {
+        assert_eq!(scope_from_flags(true, false), InstallScope::Global);
+        assert_eq!(scope_from_flags(false, true), InstallScope::Project);
+        assert_eq!(scope_from_flags(false, false), InstallScope::Auto);
+        let c = contract_json();
+        assert_eq!(c["trackerColumns"].as_array().unwrap().len(), 14);
+        assert_eq!(c["trackerStatuses"].as_array().unwrap().len(), 9);
+        // Full TS contract document (shapes/stages), not just tracker lists.
+        assert_eq!(c["runtime"].as_str(), Some("rust"));
+        assert_eq!(c["candidateStages"].as_array().unwrap().len(), 4);
+        assert_eq!(c["shapes"]["providerResult"]["fields"].as_array().unwrap().len(), 6);
+        assert_eq!(c["shapes"]["jobPosting"]["fields"].as_array().unwrap().len(), 8);
+        assert_eq!(c["tracker"]["columns"].as_array().unwrap().len(), 14);
+    }
+
+    #[test]
+    fn apply_json_entry_includes_ats_and_traces() {
+        let prof = CandidateProfile {
+            name: "Asha Rao".into(),
+            email: "asha@example.com".into(),
+            skills: vec!["Rust".into(), "SQLite".into()],
+            ..Default::default()
+        };
+        let model = ScoringModel::default();
+        let cand = Candidate {
+            stage: "fresher".into(),
+            skills: prof.skills.clone(),
+            locations: vec!["Bengaluru".into()],
+            ..Default::default()
+        };
+        let eval = evaluate_posting("Software Engineer", "Build Rust SQLite systems", Some("Bengaluru"), &cand, &model);
+        let pack = build_application_pack(&prof, "Acme", "Software Engineer", "Rust SQLite backend", None, false);
+        let ats = AtsCheckResult { checked: true, ok: true, extracted_chars: 180, reason: "ok".into() };
+        let artifacts = PackArtifactPaths {
+            ref_url: "https://boards.greenhouse.io/acme/jobs/1",
+            company: "Acme",
+            title: "Software Engineer",
+            md_path: Path::new("/tmp/acme-resume.md"),
+            tex_path: Path::new("/tmp/acme-cv.tex"),
+            pitch_path: Path::new("/tmp/acme-pitch.txt"),
+            manifest_path: Path::new("/tmp/acme-manifest.json"),
+        };
+        let val = build_apply_json_entry(
+            &eval,
+            &pack,
+            &artifacts,
+            Some(&(LatexEngineKind::XeLaTeX, PathBuf::from("/tmp/acme-cv.pdf"))),
+            Some(&ats),
+        );
+        assert_eq!(val["company"], "Acme");
+        assert_eq!(val["compiled"]["engine"], "XeLaTeX");
+        assert_eq!(val["ats"]["extracted_chars"], 180);
+        assert_eq!(val["manifestPath"], "/tmp/acme-manifest.json");
+    }
+
+    #[test]
+    fn compute_skill_gaps_ranks_missing_skills_above_zero() {
+        let postings = vec![
+            StoredPosting {
+                id: "1".into(),
+                dedupe_key: "k1".into(),
+                title: "Systems Engineer".into(),
+                company: "Acme".into(),
+                location: None,
+                posted_date: None,
+                url: "https://acme.example/1".into(),
+                portal: "greenhouse".into(),
+                description: "Needs Rust, Docker, and Kubernetes experience".into(),
+                rank_score: None,
+                verdict: None,
+            },
+            StoredPosting {
+                id: "2".into(),
+                dedupe_key: "k2".into(),
+                title: "Platform Dev".into(),
+                company: "Beta".into(),
+                location: None,
+                posted_date: None,
+                url: "https://beta.example/2".into(),
+                portal: "lever".into(),
+                description: "Kubernetes, Mongo, and Good JavaScript tuning (no Go here)".into(),
+                rank_score: None,
+                verdict: None,
+            },
+        ];
+        // "java" should not match "JavaScript", and "go" should match standalone word "Go" only cleanly.
+        let gaps = compute_skill_gaps(&postings, &["Rust".into(), "Go".into()], 10);
+        assert_eq!(gaps[0].skill, "kubernetes");
+        assert_eq!(gaps[0].demand_count, 2);
+        assert!(!gaps.iter().any(|g| g.skill == "rust" || g.skill == "java" || g.skill == "go"));
+        assert_ne!(
+            safe_slug("Acme", "SDE", "https://acme.example/1"),
+            safe_slug("Acme", "SDE", "https://acme.example/2")
+        );
+    }
+}

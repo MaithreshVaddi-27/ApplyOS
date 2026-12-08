@@ -10,6 +10,7 @@
 # Usage:
 #   ./scripts/bootstrap.sh              # check, install, verify
 #   ./scripts/bootstrap.sh --skip-tests # check and install only
+#   ./scripts/bootstrap.sh --global     # also link `applyos` CLI and install global skills/agents
 #
 # Exit 0 when every REQUIRED tool is present and the installs succeeded.
 # A missing optional tool is a warning, not a failure — but the script says
@@ -21,11 +22,13 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$REPO_ROOT" || exit 1
 
 SKIP_TESTS=0
+INSTALL_GLOBAL=0
 for arg in "$@"; do
   case "$arg" in
     --skip-tests) SKIP_TESTS=1 ;;
+    --global) INSTALL_GLOBAL=1 ;;
     -h|--help)
-      sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *) printf 'unknown argument: %s\n' "$arg" >&2; exit 1 ;;
@@ -97,16 +100,22 @@ else
   fail "bun — not found. Install Bun (https://bun.sh) — the engine and every portal CLI need it"
 fi
 
-if command -v lualatex >/dev/null 2>&1; then
-  ok "lualatex — $(lualatex --version 2>&1 | head -n 1)"
-else
-  fail "lualatex — not found. /apply cannot compile documents. See SETUP.md#latex"
+LATEX_FOUND=""
+for tex_engine in lualatex xelatex pdflatex; do
+  if command -v "$tex_engine" >/dev/null 2>&1; then
+    LATEX_FOUND="$tex_engine"
+    ok "$tex_engine — $("$tex_engine" --version 2>&1 | head -n 1)"
+    break
+  fi
+done
+if [ -z "$LATEX_FOUND" ]; then
+  warn "no LaTeX engine found (checked lualatex, xelatex, pdflatex) — /apply will still emit .tex + Markdown"
 fi
 
 if command -v kpsewhich >/dev/null 2>&1 && kpsewhich moderncv.cls >/dev/null 2>&1; then
   ok "moderncv.cls"
 else
-  fail "moderncv.cls — not found. Install texlive-latex-extra, texlive-fonts-extra and texlive-fonts-recommended"
+  warn "moderncv.cls not found — ApplyOS will use the standalone article LaTeX template fallback"
 fi
 
 if command -v pdftotext >/dev/null 2>&1; then
@@ -139,6 +148,35 @@ if [ -n "$BUN_BIN" ]; then
     fi
   done
   ok "$CLI_COUNT portal CLI(s) installed"
+
+  if [ "$INSTALL_GLOBAL" -eq 1 ]; then
+    step "Installing ApplyOS CLI, skills, and agents globally"
+    if (cd applyos/apps/cli && "$BUN_BIN" link >/dev/null 2>&1); then
+      ok "linked global applyos binary"
+    else
+      warn "bun link failed — run with: cd applyos/apps/cli && bun link"
+    fi
+    if "$BUN_BIN" run applyos/apps/cli/src/cli.ts install-skills --global >/dev/null 2>&1; then
+      ok "installed bundled skills and read-only agents globally"
+    else
+      warn "global skill install failed — run: bun run applyos/apps/cli/src/cli.ts install-skills --global"
+    fi
+  fi
+fi
+
+if command -v cargo >/dev/null 2>&1 && [ -f "applyos-rs/Cargo.toml" ]; then
+  ok "rust $(cargo --version 2>/dev/null | awk '{print $2}')"
+  if [ "$INSTALL_GLOBAL" -eq 1 ]; then
+    step "Installing native Rust ApplyOS CLI globally"
+    if (cd applyos-rs && cargo install --locked --path crates/cli >/dev/null 2>&1); then
+      ok "installed applyos-rs binary"
+      mkdir -p "$HOME/.local/bin" 2>/dev/null || true
+      ln -sf "$HOME/.cargo/bin/applyos-rs" "$HOME/.local/bin/applyos-rs" 2>/dev/null || true
+      ln -sf "$HOME/.cargo/bin/applyos-rs" "$HOME/.local/bin/applyos" 2>/dev/null || true
+    else
+      warn "cargo install applyos-rs failed — run: cd applyos-rs && cargo install --path crates/cli"
+    fi
+  fi
 fi
 
 # ------------------------------------------------------------ verification
@@ -164,6 +202,14 @@ if [ "$SKIP_TESTS" -eq 0 ]; then
       ok "engine typecheck"
     else
       fail "engine typecheck — run: cd applyos && bun run --filter \"*\" typecheck"
+    fi
+  fi
+
+  if command -v cargo >/dev/null 2>&1 && [ -f "applyos-rs/Cargo.toml" ]; then
+    if (cd applyos-rs && cargo test --locked --workspace >/dev/null 2>&1); then
+      ok "rust test suite"
+    else
+      fail "rust test suite — run: cd applyos-rs && cargo test --workspace"
     fi
   fi
 
@@ -199,5 +245,5 @@ printf 'Everything required is present.\n'
 if [ "$WARNINGS" -gt 0 ]; then
   printf '%d warning(s) above — they are advisory.\n' "$WARNINGS"
 fi
-printf '\nNext: run "applyos doctor", then "/setup" inside your AI coding agent.\n'
+printf '\nNext: run "bun run applyos/apps/cli/src/cli.ts doctor", then "init --global" (or "init --project") / "setup".\n'
 exit 0

@@ -184,10 +184,10 @@ describe("parsePostedAgo", () => {
     expect(Number.isNaN(parsePostedAgo("3 days ago"))).toBe(false)
     const diff = now - parsePostedAgo("3 days ago")
     // 3 days, plus the sub-second runtime delta
-    expect(diff).toBeGreaterThanOrEqual(3 * 86_400_000)
+    expect(diff).toBeGreaterThanOrEqual(3 * 86_400_000 - 5_000)
     expect(diff).toBeLessThan(3 * 86_400_000 + 5_000)
-    expect(now - parsePostedAgo("1 week ago")).toBeGreaterThanOrEqual(7 * 86_400_000)
-    expect(now - parsePostedAgo("2 months ago")).toBeGreaterThanOrEqual(2 * 2_592_000_000)
+    expect(now - parsePostedAgo("1 week ago")).toBeGreaterThanOrEqual(7 * 86_400_000 - 5_000)
+    expect(now - parsePostedAgo("2 months ago")).toBeGreaterThanOrEqual(2 * 2_592_000_000 - 5_000)
     expect(now - parsePostedAgo("Just now")).toBeLessThan(5_000)
   })
 

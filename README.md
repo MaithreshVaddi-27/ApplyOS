@@ -52,7 +52,7 @@ This is the executable surface of the repository. Every path below exists as tra
 
 | Application | Purpose |
 |---|---|
-| [`apps/cli`](applyos/apps/cli) | The `applyos` binary: `scrape`, `rank`, `apply` (with `--batch`), `tracker`, `snapshot`, `profile validate`, `eval`, `doctor`, `contract`, `--version`. Its surface is stable and additive-only; it never branches on which agent calls it. |
+| [`apps/cli`](applyos/apps/cli) | The `applyos` binary: `init`, `setup`, `scrape`, `rank`, `apply` (with `--batch`), `tracker list|set|migrate`, `snapshot`, `profile validate`, `eval`, `doctor`, `latex detect|compile`, `install-skills`, `uninstall-skills`, `report`, `contract`, `--version`. Its surface is stable and additive-only; it never branches on which agent calls it. |
 | [`apps/tui`](applyos/apps/tui) | `applyos-tui`, a read-only terminal view. `pipeline` groups applications by status from the tracker snapshot; `shortlist` and `detail` read `/rank`'s own output (`workspace/seen_jobs.json`) and show score, band and gaps, with `detail` addressed by posting URL. A caller can inject its own `scoreSource` instead. A workspace with nothing ranked says so and points at `applyos rank` rather than showing an empty table. No framework, no write path. |
 
 ### Engine packages (`applyos/packages/`)
@@ -213,7 +213,7 @@ If a portal blocks automated access, paste the full job description instead (`/a
 ### Engine commands
 
 - **Native Rust CLI (`applyos-rs`):** exposes `init`, `setup` (`--from-profile`, `--ctc-floor`, `--stipend-floor`), `scrape` (`--market all|global|us|eu|india`, `--country <ISO>`), `rank` (`--max-age <days>`), `apply` (`<ref_url>`, `--batch`, or pasted `--title`/`--company`/`--description` + `--compile`), `detail`, `upskill`, `interview`, `tracker`, `search`, `ui` (`--snapshot`), `latex-detect`, `install-skills`, `uninstall-skills`, `report`, `contract`, `doctor`, and `mcp` (JSON-RPC 2.0 stdio server declared in [`.agents/mcp.json`](.agents/mcp.json)).
-- **Bun CLI (`applyos`):** exposes `scrape`, `rank`, `apply` (including `--batch`), `tracker list|set|migrate`, `snapshot`, `profile validate`, `eval`, `doctor`, and `contract`. Run `--help` on either binary for full flags.
+- **Bun CLI (`applyos`):** exposes `init`, `setup`, `scrape`, `rank`, `apply` (including `--batch`), `tracker list|set|migrate`, `snapshot`, `profile validate`, `eval`, `doctor`, `latex detect|compile`, `install-skills`, `uninstall-skills`, `report`, and `contract`. Run `--help` on either binary for full flags.
 
 ## Search coverage
 

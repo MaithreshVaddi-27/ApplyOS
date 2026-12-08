@@ -208,7 +208,7 @@ export function resolvePaths(options: PathResolveOptions = {}): ResolvedPaths {
   const os = normalizeOS(options.platform);
   const env = options.env ?? process.env;
   const home = options.home ?? (os === "win32" ? env.USERPROFILE || homedir() : env.HOME || homedir());
-  const p = pathFlavor(os, [options.cwd ?? process.cwd(), home]);
+  const p = pathFlavor(os, [options.cwd ?? "", home]);
   const join = p.join;
   const cwd = p.resolve(options.cwd ?? process.cwd());
   const repoRoot = findRepoRoot(options.moduleDir ?? cwd) ?? findRepoRoot(import.meta.dir);
@@ -311,7 +311,7 @@ export function resolveRuntimeTargets(options: {
   const os = normalizeOS(options.platform);
   const env = options.env ?? process.env;
   const home = options.home ?? (os === "win32" ? env.USERPROFILE || homedir() : env.HOME || homedir());
-  const p = pathFlavor(os, [options.cwd ?? process.cwd(), home, env.XDG_CONFIG_HOME ?? "", env.APPDATA ?? ""]);
+  const p = pathFlavor(os, [options.cwd ?? "", home, env.XDG_CONFIG_HOME ?? "", env.APPDATA ?? ""]);
   const join = p.join;
   const projectBase = p.resolve(options.cwd ?? process.cwd());
   const runtimes = options.runtimes ?? ALL_RUNTIMES;

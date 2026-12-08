@@ -19,13 +19,13 @@ step() { echo "== $1"; }
 fail() { echo "SMOKE FAIL: $1"; echo "work dir kept at: ${TMP:-<none>}"; exit 1; }
 
 step "locate-binary"
-if [ ! -x "$BIN" ]; then
-  if command -v cargo >/dev/null 2>&1; then
-    echo "binary missing at $BIN; building release (one-time)..."
-    cargo build --release --manifest-path "$REPO_ROOT/applyos-rs/Cargo.toml" || fail "build-release"
-  else
-    fail "binary not found at $BIN and cargo not available (set APPLYOS_RS_BIN)"
-  fi
+if command -v cargo >/dev/null 2>&1; then
+  # Always incremental-build when cargo is present: a stale release binary
+  # from before the last source change must never pass this smoke silently
+  # (manual-probe finding, 2026-12-08). No-op builds cost only seconds.
+  cargo build --release --manifest-path "$REPO_ROOT/applyos-rs/Cargo.toml" || fail "build-release"
+elif [ ! -x "$BIN" ]; then
+  fail "binary not found at $BIN and cargo not available (set APPLYOS_RS_BIN)"
 fi
 [ -x "$BIN" ] || fail "binary not executable: $BIN"
 

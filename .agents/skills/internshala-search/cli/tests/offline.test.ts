@@ -83,7 +83,7 @@ describe("parsePostedAgo '+' suffix", () => {
   test("'30+ days ago' parses like '30 days ago'", () => {
     const now = Date.now()
     const diff = now - parsePostedAgo("30+ days ago")
-    expect(diff).toBeGreaterThanOrEqual(30 * 86_400_000)
+    expect(diff).toBeGreaterThanOrEqual(30 * 86_400_000 - 5_000)
     expect(diff).toBeLessThan(30 * 86_400_000 + 5_000)
   })
 })

@@ -42,7 +42,7 @@ This is the executable surface of the repository. Every path below exists as tra
 
 | Crate | Purpose |
 |---|---|
-| [`crates/cli`](applyos-rs/crates/cli) | The `applyos-rs` binary: `init`, `setup` (`--from-profile`, `--ctc-floor`, `--stipend-floor`), `scrape` (`--market`, `--country`), `rank` (`--max-age`), `apply` (`--compile` on URL, `--batch`, or pasted `--title`/`--description`), `detail`, `upskill`, `interview`, `tracker`, `search`, `ui`, `install-skills`, `report`, `doctor`, `contract`, and `mcp`. |
+| [`crates/cli`](applyos-rs/crates/cli) | The `applyos-rs` binary: `init`, `setup` (`--from-profile`, `--ctc-floor`, `--stipend-floor`), `scrape` (`--market`, `--country`), `rank` (`--max-age`), `apply` (`--compile` on URL, `--batch`, or pasted `--title`/`--description`), `detail`, `upskill`, `interview`, `tracker`, `search`, `ui`, `latex-detect`, `install-skills`, `uninstall-skills`, `report`, `doctor`, `contract`, and `mcp`. |
 | [`crates/core`](applyos-rs/crates/core) | Cross-platform paths, LaTeX discovery (`LuaLaTeX`/`XeLaTeX`/`pdfLaTeX`), SQLite + FTS5 persistence, SSRF URL hardening, multi-currency/city 9-gate & seniority scoring over `framework/scoring.json`, and 6-runtime target resolution. |
 | [`crates/providers`](applyos-rs/crates/providers) | 16 native async providers (Greenhouse, Lever US/EU, Ashby, SmartRecruiters, Workday, Amazon, Salesforce, Darwinbox, Keka, Eightfold, RemoteOK, Remotive, Arbeitnow, WeWorkRemotely, Unstop, freehire) + HTML fetcher & external plugin runner. |
 | [`crates/docgen`](applyos-rs/crates/docgen) | Grounded `ClaimTrace` selector, stop-word-filtered keyword gap extractor, `moderncv` + standalone LaTeX/Markdown synthesis, interview prep generator, and `pdftotext` ATS verification. |
@@ -59,7 +59,7 @@ This is the executable surface of the repository. Every path below exists as tra
 
 | Package | Purpose |
 |---|---|
-| [`provider`](applyos/packages/provider) | The single provider implementation per board, backed by one `registry.yaml` with 14 entries — six aggregators and eight ATS providers. Both portal CLIs and engine commands are thin surfaces over it. |
+| [`provider`](applyos/packages/provider) | The single provider implementation per board, backed by one `registry.yaml` with 16 entries — six aggregators and ten ATS providers. Both portal CLIs and engine commands are thin surfaces over it. |
 | [`core`](applyos/packages/core) | Shared contracts and utilities: `JobPosting` types, polite fetch, robots gate, deduplication, fair-slice interleave, snapshot, byte-preserving tracker writer, and output formatters. |
 | [`company-scraper`](applyos/packages/company-scraper) | Employer career-site adapters (Greenhouse, Lever, SmartRecruiters, Workday, Amazon) with seven seeded companies, including a live-verified Workday tenant. |
 | [`portals`](applyos/packages/portals) | Six thin aggregator adapters (RemoteOK, Remotive, We Work Remotely, Unstop, freehire, Arbeitnow) over the provider SDK. |

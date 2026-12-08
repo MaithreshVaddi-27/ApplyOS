@@ -2,6 +2,15 @@
 
 **Wave:** H2 · **Prerequisite:** H1-02 done. **Timebox:** one session.
 
+> **Status: DONE 2026-12-08.** `scripts/hybrid-smoke.sh` PASS twice
+> (idempotent): init → doctor (`"today"` present) → setup (profile written) →
+> `apply --batch tests/fixtures/parity/smoke_postings.json` (packs returned) →
+> rank exit 0 (empty store — no postings-import command exists; recorded in
+> the script) → `report.html` written, all inside a temp dir with
+> `PATH=/usr/bin:/bin` (no Bun/Python) and nothing created in the repo.
+> `APPLYOS_HOME` is honored only for `--global` scope
+> (`platform.rs:120`); the script pins `--project` + `APPLYOS_SCOPE=project`.
+
 ## Goal (one sentence)
 
 One script proves the Rust binary completes `init → doctor → rank(fixture) → report`

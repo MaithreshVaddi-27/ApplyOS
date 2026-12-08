@@ -256,6 +256,51 @@ fn embedded_scoring_loads_from_empty_cwd() {
 }
 
 #[test]
+fn score_cases_match_ts() {
+    // H3 score-parity: same cases as applyos/packages/matching/tests/parity_score.test.ts.
+    // Expected scores recorded from TS scorePosting (canonical, ADR-0011).
+    let fixture = read_json("tests/fixtures/parity/score_cases.json");
+    let model = applyos_core::ScoringModel::from_file(
+        &repo_root().join("framework/scoring.json"),
+    )
+    .expect("framework/scoring.json loads");
+    for case in fixture["cases"].as_array().expect("cases array") {
+        let name = case["name"].as_str().unwrap_or("?");
+        let cand_json = &case["candidate"];
+        let cand = applyos_core::Candidate {
+            stage: cand_json["stage"].as_str().unwrap_or("").to_string(),
+            skills: cand_json["skills"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|v| v.as_str()).map(str::to_string).collect())
+                .unwrap_or_default(),
+            locations: cand_json["locations"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|v| v.as_str()).map(str::to_string).collect())
+                .unwrap_or_default(),
+            grad_year: cand_json["gradYear"].as_u64().map(|n| n as u32),
+            ..Default::default()
+        };
+        let r = applyos_core::evaluate_posting(
+            case["title"].as_str().unwrap_or(""),
+            case["description"].as_str().unwrap_or(""),
+            case["location"].as_str(),
+            &cand,
+            &model,
+        );
+        assert_eq!(
+            r.score,
+            case["expected_score"].as_f64().expect("expected_score"),
+            "case {name}"
+        );
+        assert_eq!(
+            applyos_core::explained_score(&r.explanation),
+            r.score,
+            "case {name}: explanation must sum to score"
+        );
+    }
+}
+
+#[test]
 fn tracker_fixture_parses_quoted_comma_and_multiline() {
     let raw = std::fs::read_to_string(repo_root().join("tests/fixtures/parity/tracker_rows.csv"))
         .expect("tracker fixture readable");

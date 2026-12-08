@@ -44,6 +44,7 @@ reading the whole repo. Do exactly one packet per session.
 | [H3-contract-parity.md](./H3-contract-parity.md) | H3 | **DONE 2026-12-08** — Rust `contract` embeds full TS contract document (`framework/contract.json`), drift-guarded both sides | H3 gates |
 | [H3-profile-parity.md](./H3-profile-parity.md) | H3 | **DONE 2026-12-08** — Rust profile loading mirrors TS `validateProfile` (field-named errors, grounding warnings) | H3 contract |
 | [H3-explain-parity.md](./H3-explain-parity.md) | H3 | **DONE 2026-12-08** — Rust `explain_dimensions` mirrors TS explanation semantics; `docs/audit`+`docs/status` archived | H3 profile |
+| [H3-score-parity.md](./H3-score-parity.md) | H3 | **DONE 2026-12-08** — Rust score math mirrors TS `scorePosting` (candidate denominator, titleMatch, TS weights fallback); score derived from explanation | H3 explain |
 
 Status note (2026-12-08): PR #1 (`rust-app` → `main`) merged (`2cbfc95`) with all
 checks green, including the 3-OS `rust-checks` runs (macOS/Ubuntu/Windows).

@@ -252,6 +252,9 @@ pub fn keyword_gaps(title: &str, description: &str, skills: &[String]) -> (Vec<S
         "product", "company", "fast", "high", "scale", "scalable", "good", "great", "plus",
         "bonus", "knowledge", "understanding", "fundamentals", "apis", "api", "batch", "only",
         "graduates", "fresher", "intern", "internship", "remote", "hybrid", "india", "global",
+        // Compensation/legal boilerplate is never a skill gap (manual-probe repro).
+        "salary", "compensation", "stipend", "bond", "monthly", "month", "months",
+        "apply", "applies", "indemnity", "notice", "period",
     ]
     .into_iter()
     .collect();
@@ -829,6 +832,10 @@ mod tests {
         let (covered, missing) = keyword_gaps("Rust Python Engineer", "Need Python and Kubernetes experience", &prof.skills);
         assert!(covered.contains(&"python".to_string()));
         assert!(missing.iter().any(|m| m == "kubernetes" || m == "rust"));
+        let (_, comp_missing) = keyword_gaps("Intern", "Monthly stipend. Service bond of 2 years applies with indemnity.", &prof.skills);
+        for w in ["salary", "stipend", "bond", "monthly", "applies", "indemnity"] {
+            assert!(!comp_missing.iter().any(|m| m == w), "boilerplate {w} reported as gap");
+        }
         let selected = select_grounded_bullets(&prof, &["python".into()], 3);
         let tex = render_standalone_cv(&prof, &selected);
         assert!(tex.contains("40\\%"));

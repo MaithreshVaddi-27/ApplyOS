@@ -46,6 +46,8 @@ linkedin_Profile.pdf
 # fetching service; the .env holding it must never be committed.
 .env
 .env.*
+# The template is documentation, not a secret — it must be committable.
+!.env.example
 
 # Personal photos and signatures
 *.jpg

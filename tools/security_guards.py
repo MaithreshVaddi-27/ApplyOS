@@ -167,6 +167,8 @@ ALLOWED_IGNORE_NEGATIONS = {
     "!output/**/.gitkeep",
     "!applyos/bun.lock",
     "!docs/ApplyOS-setup-guide.pdf",
+    # Documentation template, not a secret: must be committable despite .env.*
+    "!.env.example",
 }
 
 # Hook commands the template legitimately ships, as "<Event>:<command>" strings.

@@ -111,6 +111,20 @@ class VerifyPdfTests(unittest.TestCase):
         verify_pdf(self.pdf, expected_pages=2, check_ats=True)
 
     @patch("tools.verify_pdf._extract_pypdf")
+    def test_ats_check_passes_with_email_but_no_phone(self, mock_pypdf):
+        # Phone is optional in profiles; missing phone warns but must not
+        # fail ATS verification when email contact info is present.
+        text = (
+            "Jane Doe\n"
+            "jane.doe@example.com | Bangalore, India\n"
+            "Professional Experience\n"
+            "Education\n"
+            "Technical Skills\n"
+        )
+        mock_pypdf.return_value = (text, 1)
+        verify_pdf(self.pdf, check_ats=True)
+
+    @patch("tools.verify_pdf._extract_pypdf")
     def test_ats_check_fails_on_missing_contact_info(self, mock_pypdf):
         no_contact_text = (
             "Jane Doe\n"

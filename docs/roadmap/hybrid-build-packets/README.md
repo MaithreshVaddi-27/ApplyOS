@@ -44,8 +44,9 @@ reading the whole repo. Do exactly one packet per session.
 | [H3-contract-parity.md](./H3-contract-parity.md) | H3 | **DONE 2026-12-08** — Rust `contract` embeds full TS contract document (`framework/contract.json`), drift-guarded both sides | H3 gates |
 | [H3-profile-parity.md](./H3-profile-parity.md) | H3 | **DONE 2026-12-08** — Rust profile loading mirrors TS `validateProfile` (field-named errors, grounding warnings) | H3 contract |
 
-Status note (2026-12-08): `rust-app` has not yet landed on `main`, so GitHub
-`rust-checks` has never run. Landing via PR is a maintainer/human step, not a packet.
+Status note (2026-12-08): PR #1 (`rust-app` → `main`) is open with all checks
+green, including the first 3-OS `rust-checks` runs (macOS/Ubuntu/Windows).
+Landing via PR remains a maintainer/human step, not a packet.
 
 ## Report template (copy into your final message / PR description)
 

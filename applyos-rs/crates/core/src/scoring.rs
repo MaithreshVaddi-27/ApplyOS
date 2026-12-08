@@ -1088,6 +1088,56 @@ fn normalize_skill_key(raw: &str) -> String {
     }
 }
 
+/// TS `words()` + `titleMatch` (score.ts): title words longer than 2 chars,
+/// skill hits via word set OR substring, capped at 1 over min(skills, 3).
+fn title_match(title: &str, skills: &[String]) -> f64 {
+    if skills.is_empty() {
+        return 0.5;
+    }
+    let title_lower = title.to_lowercase();
+    let word_set: std::collections::HashSet<String> = title_lower
+        .chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || matches!(c, '+' | '#' | '.' | ' ') {
+                c
+            } else {
+                ' '
+            }
+        })
+        .collect::<String>()
+        .split_whitespace()
+        .filter(|w| w.chars().count() > 2)
+        .map(str::to_string)
+        .collect();
+    let hits = skills
+        .iter()
+        .filter(|s| {
+            let l = s.to_lowercase();
+            word_set.contains(&l) || title_lower.contains(&l)
+        })
+        .count();
+    (hits as f64 / (skills.len().min(3) as f64)).min(1.0)
+}
+
+/// TS `quoteSkill`: the posting's own spelling of `skill`, char-safe.
+fn quote_skill(text: &str, skill: &str) -> String {
+    let lower = text.to_lowercase();
+    let needle = skill.to_lowercase();
+    let Some(pos) = lower.find(&needle) else {
+        return String::new();
+    };
+    let prefix_chars = lower[..pos].chars().count();
+    let byte_start = text
+        .char_indices()
+        .nth(prefix_chars)
+        .map(|(idx, _)| idx)
+        .unwrap_or(0);
+    text[byte_start..]
+        .chars()
+        .take(skill.chars().count())
+        .collect()
+}
+
 /// Evaluate all 9 gates (+ optional `stale_gate`) and stage-weighted score over a posting & candidate.
 pub fn evaluate_posting(
     title: &str,
@@ -1160,46 +1210,40 @@ pub fn evaluate_posting_with_options(
         }
     }
 
-    let tech_raw = if jd_skills.is_empty() || candidate.skills.is_empty() {
-        0.5
+    // H3 score-parity (2026-12-08): TS scorePosting is canonical (ADR-0011).
+    // Technical = candidate skills present in the posting text (TS
+    // substring includes, over-match included) over the CANDIDATE count;
+    // experience = TS titleMatch. The old Rust JD-denominator + stage
+    // keyword heuristics are gone; score is derived from the explanation
+    // below so the two can never diverge.
+    let cand_hit_skills: Vec<&String> = candidate
+        .skills
+        .iter()
+        .filter(|s| {
+            let l = s.trim().to_lowercase();
+            !l.is_empty() && text.contains(&l)
+        })
+        .collect();
+    let tech_raw = if candidate.skills.is_empty() {
+        0.0
     } else {
-        hits.len() as f64 / jd_skills.len() as f64
+        cand_hit_skills.len() as f64 / candidate.skills.len() as f64
     };
+    let exp_raw = title_match(title, &candidate.skills);
 
+    // TS weightsFor fallback chain: stage -> experienced -> remote-global -> {}.
     let weights = model
         .stage_weights
         .get(&candidate.stage)
+        .or_else(|| model.stage_weights.get("experienced"))
+        .or_else(|| model.stage_weights.get("remote-global"))
         .cloned()
-        .unwrap_or(StageWeights { technical: 0.35, experience: 0.20, behavioral: 0.15, career: 0.30 });
+        .unwrap_or(StageWeights { technical: 0.0, experience: 0.0, behavioral: 0.0, career: 0.0 });
 
-    // Score only evaluated dimensions (technical skill alignment + experience/role level)
-    // and renormalize weights instead of fabricating hardcoded scores for behavioral/career.
-    let exp_raw = match candidate.stage.as_str() {
-        "student" => if text.contains("intern") || text.contains("trainee") { 1.0 } else { 0.4 },
-        "fresher" => if text.contains("senior") || text.contains("staff") || text.contains("principal") { 0.25 } else { 0.8 },
-        "experienced" => if text.contains("senior") || text.contains("lead") || text.contains("engineer") { 0.85 } else { 0.6 },
-        _ => 0.75,
-    };
-
-    let (num, denom) = if candidate.skills.is_empty() && jd_skills.is_empty() {
-        (weights.experience * exp_raw, weights.experience)
-    } else {
-        (
-            weights.technical * tech_raw + weights.experience * exp_raw,
-            weights.technical + weights.experience,
-        )
-    };
-    let raw_pct = if denom > 0.0 { (num / denom) * 100.0 } else { 0.0 };
-    let score = raw_pct.clamp(0.0, 100.0).round();
-
-    // H3 explain-parity: mirror TS scorePosting's no-judgment shape. The
-    // technical evidence is a posting-quoted skill (hit first, else the
-    // first JD skill present in the text) so the explanation's renormalised
-    // sum still uses the technical dimension exactly as `score` above does.
-    let technical_evidence = hits
+    // TS quoteSkill: the posting's own spelling of the first hit skill.
+    let technical_evidence = cand_hit_skills
         .first()
-        .cloned()
-        .or_else(|| jd_skills.first().map(|(_, display)| display.clone()))
+        .map(|s| quote_skill(&format!("{title} {description}"), s))
         .unwrap_or_default();
     let title_lower = title.to_lowercase();
     let experience_evidence = if candidate.skills.iter().any(|s| title_lower.contains(&s.to_lowercase())) {
@@ -1213,6 +1257,7 @@ pub fn evaluate_posting_with_options(
         DimensionInput { name: "behavioral".into(), canonical_weight: weights.behavioral, raw: 0.0, evidence: String::new() },
         DimensionInput { name: "career".into(), canonical_weight: weights.career, raw: 0.0, evidence: String::new() },
     ]);
+    let score = explained_score(&explanation);
 
     EvaluationResult {
         score,
@@ -1320,8 +1365,10 @@ mod tests {
             &broad,
             &model,
         );
-        assert!(eval_jd.score >= 85.0, "expected Strong Fit score >= 85, got {}", eval_jd.score);
-        assert_eq!(eval_jd.verdict, Band::StrongFit);
+        // H3 score-parity: TS canonical semantics (substring hits 4/12 incl.
+        // "sql" inside "PostgreSQL", experience not evaluated) give 33.
+        assert_eq!(eval_jd.score, 33.0, "expected TS-parity score 33, got {}", eval_jd.score);
+        assert_eq!(eval_jd.verdict, Band::WeakFit);
         assert!(eval_jd.gaps.is_empty());
 
         // Fresher seniority guard vetoes roles requiring 5+ years experience.

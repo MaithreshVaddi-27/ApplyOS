@@ -13,11 +13,11 @@ pub use platform::{
 };
 pub use scoring::{
     batch_gate, bond_gate, collapse_plan, collapse_req_spread, compensation_gate,
-    compute_dedupe_key, contains_word_ascii,
-    eligibility_for_candidate, eligibility_gate, evaluate_posting, evaluate_posting_with_options,
+    compute_dedupe_key, contains_word_ascii, eligibility_for_candidate, eligibility_gate,
+    evaluate_posting, evaluate_posting_with_options, explain_dimensions, explained_score,
     language_gate, location_gate, normalize_url, notice_gate, stale_gate, stipend_gate,
-    timezone_gate, Band, Candidate, CollapsePlanEntry, CollapseRow, EvaluationResult,
-    GateResult, GateVerdict, ScoringModel,
+    timezone_gate, Band, Candidate, CollapsePlanEntry, CollapseRow, DimensionInput,
+    EvaluationResult, ExplainedDimension, GateResult, GateVerdict, ScoringModel,
 };
 pub use security::{detect_board_host, validate_public_url, BoardKind, DetectedBoard};
 pub use store::{

@@ -313,7 +313,7 @@ The twelve-phase baseline in [docs/PROJECT_BLUEPRINT.md](docs/PROJECT_BLUEPRINT.
 - [docs/architecture/MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md](docs/architecture/MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md) — multi-agent peer design (`Claude Code`, `OpenCode`, `Factory Droid`, `FreeBuff`, `Codex CLI`, `Antigravity`), `applyos mcp` server, policy compiler, and target consolidated repository layout.
 - [docs/roadmap/hybrid-build-packets/](docs/roadmap/hybrid-build-packets/README.md) — the Rust front-door programme (ADR-0011): H1–H3 parity packets are done and merged, so the standalone binary shares fixtures, gates, contract, profile validation, and score explanations with the TypeScript core. Historical audits are archived under [docs/archive/](docs/archive/audit/MASTER_AUDIT.md).
 
-**Next up:** aligning the Rust score *math* itself with the TypeScript canonical implementation (today the Rust score and its explanation can differ where a posting offers no quoted evidence — recorded in the H3 explain packet), and a Windows PowerShell twin of the smoke script.
+**Next up:** a Windows PowerShell twin of the smoke script. (Score parity landed 2026-12-08: the Rust binary's scores now match the TypeScript canonical implementation exactly on shared fixtures, and each score is derived from its own explanation.)
 
 ## Contributing
 

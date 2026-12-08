@@ -1,0 +1,44 @@
+{
+  "cases": [
+    {
+      "name": "p1 title echoes one skill, JD names two",
+      "candidate": { "stage": "fresher", "skills": ["Python", "Go", "Rust"], "locations": ["Bengaluru"], "gradYear": 2026 },
+      "title": "Python Engineer",
+      "description": "Build Python APIs with PostgreSQL. Salary 18 LPA.",
+      "location": "Bengaluru",
+      "expected_score": 33
+    },
+    {
+      "name": "p2 title echoes no skill: experience not evaluated, technical renormalised",
+      "candidate": { "stage": "fresher", "skills": ["Python", "Go", "Rust"], "locations": ["Bengaluru"], "gradYear": 2026 },
+      "title": "Platform Engineer",
+      "description": "We need Go and Rust experience for backend systems.",
+      "location": "Remote",
+      "expected_score": 67
+    },
+    {
+      "name": "p3 empty description: title evidence only",
+      "candidate": { "stage": "fresher", "skills": ["Python", "Go", "Rust"], "locations": ["Bengaluru"], "gradYear": 2026 },
+      "title": "Go Developer",
+      "description": "",
+      "location": "Bengaluru",
+      "expected_score": 33
+    },
+    {
+      "name": "p4 no candidate skill anywhere: every dimension not evaluated, score zero",
+      "candidate": { "stage": "fresher", "skills": ["Python", "Go", "Rust"], "locations": ["Bengaluru"], "gradYear": 2026 },
+      "title": "Intern",
+      "description": "Monthly stipend ₹25k/month. Service bond of 2 years with ₹50,000 indemnity applies.",
+      "location": "Bengaluru",
+      "expected_score": 0
+    },
+    {
+      "name": "broad profile: substring skill hits (sql inside postgresql) count, TS semantics",
+      "candidate": { "stage": "fresher", "skills": ["Go", "Python", "Rust", "SQL", "PostgreSQL", "Redis", "Docker", "Kubernetes", "AWS", "Linux", "Git", "Kafka"], "locations": ["Bengaluru"] },
+      "title": "Backend Software Engineer",
+      "description": "Looking for strong Go, PostgreSQL, and Redis fundamentals for backend APIs.",
+      "location": "Bengaluru",
+      "expected_score": 33
+    }
+  ]
+}

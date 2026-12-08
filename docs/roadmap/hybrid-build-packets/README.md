@@ -41,6 +41,7 @@ reading the whole repo. Do exactly one packet per session.
 | [H3-UNIT-TEMPLATE.md](./H3-UNIT-TEMPLATE.md) | H3 | Copy per unit: record TS behaviour → diff Rust → gate → approval | H2-01 |
 | [H3-dedupe-collapse.md](./H3-dedupe-collapse.md) | H3 | **DONE 2026-12-08** — `collapseReqSpread` ported to Rust, parity green | H2-01 |
 | [H3-gate-parity.md](./H3-gate-parity.md) | H3 | **DONE 2026-12-08** — 35 shared gate cases TS+Rust; batch proximity + CTC scaling fixed in Rust | H3 dedupe |
+| [H3-contract-parity.md](./H3-contract-parity.md) | H3 | **DONE 2026-12-08** — Rust `contract` embeds full TS contract document (`framework/contract.json`), drift-guarded both sides | H3 gates |
 
 Status note (2026-12-08): `rust-app` has not yet landed on `main`, so GitHub
 `rust-checks` has never run. Landing via PR is a maintainer/human step, not a packet.

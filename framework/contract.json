@@ -1,0 +1,385 @@
+{
+  "contractVersion": 1,
+  "source": "applyos/packages/core/src/contract.ts",
+  "note": "These are the field names each boundary uses. The shapes differ on purpose: the provider result says `date`, the engine row says `postedDate`, the seen entry says `posted_date`. Pick the shape the boundary you are on actually uses.",
+  "shapes": {
+    "providerEnvelope": {
+      "name": "providerEnvelope",
+      "where": "a provider CLI's stdout (ADR-0006)",
+      "fields": [
+        {
+          "name": "meta.count",
+          "type": "number",
+          "required": true,
+          "note": "Equals results.length. Always."
+        },
+        {
+          "name": "meta.page",
+          "type": "number",
+          "required": true,
+          "note": "The page actually returned."
+        },
+        {
+          "name": "results",
+          "type": "providerResult[]",
+          "required": true,
+          "note": "Possibly empty. An empty array is a legitimate 'no matches'."
+        }
+      ]
+    },
+    "providerResult": {
+      "name": "providerResult",
+      "where": "the `results[]` array of a provider CLI's stdout (ADR-0006)",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "note": "Stable within the board; round-trips through `detail`."
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "note": "As the source states it."
+        },
+        {
+          "name": "company",
+          "type": "string",
+          "required": true,
+          "note": "As the source states it."
+        },
+        {
+          "name": "location",
+          "type": "string | null",
+          "required": true,
+          "note": "null when the source states none. Never \"\", never a placeholder."
+        },
+        {
+          "name": "date",
+          "type": "string | null",
+          "required": true,
+          "note": "ISO YYYY-MM-DD, or null when the source states none."
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "required": true,
+          "note": "The posting's canonical URL."
+        }
+      ]
+    },
+    "jobPosting": {
+      "name": "jobPosting",
+      "where": "the engine's internal row type (packages/core/src/types.ts)",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "required": true,
+          "note": ""
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "required": true,
+          "note": ""
+        },
+        {
+          "name": "company",
+          "type": "string",
+          "required": true,
+          "note": ""
+        },
+        {
+          "name": "location",
+          "type": "string | null",
+          "required": true,
+          "note": "null means the source did not state it."
+        },
+        {
+          "name": "postedDate",
+          "type": "string | null",
+          "required": true,
+          "note": "ISO YYYY-MM-DD, or null. Note the camelCase: the provider result calls this `date`."
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "required": true,
+          "note": ""
+        },
+        {
+          "name": "portal",
+          "type": "string",
+          "required": true,
+          "note": "Which adapter produced the row, e.g. \"naukri\"."
+        },
+        {
+          "name": "source",
+          "type": "\"adapter\" | \"fallback\"",
+          "required": true,
+          "note": "A live adapter call, or a search-index fallback."
+        }
+      ]
+    },
+    "sourceNote": {
+      "name": "sourceNote",
+      "where": "the engine's search metadata",
+      "fields": [
+        {
+          "name": "portal",
+          "type": "string",
+          "required": true,
+          "note": ""
+        },
+        {
+          "name": "ok",
+          "type": "boolean",
+          "required": true,
+          "note": ""
+        },
+        {
+          "name": "truncated",
+          "type": "boolean",
+          "required": false,
+          "note": "True when the source hit its page cap and may hold more rows."
+        },
+        {
+          "name": "error",
+          "type": "string",
+          "required": false,
+          "note": "Present when ok is false. A dead source is a note, never an exception."
+        }
+      ]
+    },
+    "seenEntry": {
+      "name": "seenEntry",
+      "where": "workspace/seen_jobs.json, under `seen` (written by tools/rank_state.py)",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "required": false,
+          "note": ""
+        },
+        {
+          "name": "company",
+          "type": "string",
+          "required": false,
+          "note": ""
+        },
+        {
+          "name": "location",
+          "type": "string | null",
+          "required": false,
+          "note": "The posting's place. Not a verdict."
+        },
+        {
+          "name": "url",
+          "type": "string",
+          "required": false,
+          "note": ""
+        },
+        {
+          "name": "portal",
+          "type": "string",
+          "required": false,
+          "note": ""
+        },
+        {
+          "name": "posted_date",
+          "type": "string | null",
+          "required": false,
+          "note": "ISO YYYY-MM-DD, or null. snake_case here, unlike the provider result's `date`."
+        },
+        {
+          "name": "status",
+          "type": "string",
+          "required": false,
+          "note": "new | ranked | skipped | expired. /scrape writes new; /rank stores ranked or expired. `scored` is the scoring agent's input status and is never stored."
+        },
+        {
+          "name": "scores",
+          "type": "object",
+          "required": false,
+          "note": "The four spec dimensions: technical, experience, behavioral, career."
+        },
+        {
+          "name": "rank_score",
+          "type": "number",
+          "required": false,
+          "note": "The overall score."
+        },
+        {
+          "name": "rank_verdict",
+          "type": "string",
+          "required": false,
+          "note": "Strong Fit | Good Fit | Moderate Fit | Weak Fit | Poor Fit"
+        },
+        {
+          "name": "rank_date",
+          "type": "string",
+          "required": false,
+          "note": "ISO date of the last scoring."
+        },
+        {
+          "name": "rank_history",
+          "type": "object[]",
+          "required": false,
+          "note": "The last five scores, for movement."
+        },
+        {
+          "name": "location_verdict",
+          "type": "string",
+          "required": false,
+          "note": "PASS | FAIL | FLAG"
+        },
+        {
+          "name": "language_gate",
+          "type": "string",
+          "required": false,
+          "note": "PASS | FAIL. Absence is never a correction — a missing value does not clear a stored FAIL."
+        },
+        {
+          "name": "language_note",
+          "type": "string",
+          "required": false,
+          "note": "The quoted evidence."
+        },
+        {
+          "name": "deadline",
+          "type": "string | null",
+          "required": false,
+          "note": "ISO date. Absence is never a correction."
+        },
+        {
+          "name": "strengths",
+          "type": "string[]",
+          "required": false,
+          "note": "At most three, stored verbatim."
+        },
+        {
+          "name": "gaps",
+          "type": "string[]",
+          "required": false,
+          "note": "At most three, stored verbatim."
+        },
+        {
+          "name": "explanation",
+          "type": "object",
+          "required": false,
+          "note": "Per-dimension scores with quoted evidence, the gates that ran, and the model version. Written by tools/rank_state.py on every ranked entry. Shape: framework/seen_store.schema.json."
+        }
+      ]
+    },
+    "seenExplanation": {
+      "name": "seenExplanation",
+      "where": "workspace/seen_jobs.json, under `seen.<key>.explanation`",
+      "fields": [
+        {
+          "name": "modelVersion",
+          "type": "string",
+          "required": true,
+          "note": "framework/scoring.json's scoringVersion. A score without it is not interpretable."
+        },
+        {
+          "name": "stage",
+          "type": "string",
+          "required": false,
+          "note": "The stage row whose weights produced the score."
+        },
+        {
+          "name": "judgmentVersion",
+          "type": "string",
+          "required": false,
+          "note": "The rubric version the agent used, when one was supplied."
+        },
+        {
+          "name": "dimensions",
+          "type": "object[]",
+          "required": true,
+          "note": "One row per scored dimension: name, weight, raw (0..1), contribution, evidence, status."
+        },
+        {
+          "name": "dimensions[].evidence",
+          "type": "string | null",
+          "required": true,
+          "note": "A quote from the posting, or null. Never an invented explanation."
+        },
+        {
+          "name": "dimensions[].status",
+          "type": "scored | unattributed | not evaluated",
+          "required": true,
+          "note": "unattributed = a score with no quote; not evaluated = no score, weight removed from the sum."
+        },
+        {
+          "name": "gates",
+          "type": "object[]",
+          "required": true,
+          "note": "gate, verdict (PASS|FAIL|FLAG) and the quoted note. A FAIL here is the rejection reason."
+        },
+        {
+          "name": "notes",
+          "type": "string[]",
+          "required": false,
+          "note": "Advisories that inform but never veto, e.g. posting age."
+        }
+      ]
+    }
+  },
+  "seenStoreSchema": {
+    "file": "framework/seen_store.schema.json",
+    "validatedBy": [
+      "applyos/packages/core/src/schema.ts",
+      "tools/seen_schema.py"
+    ],
+    "command": "python3 tools/rank_state.py validate",
+    "note": "One schema, read by both runtimes. Unknown fields are allowed and ignored: the store is additive, hand-editable and merge-prone."
+  },
+  "tracker": {
+    "file": "workspace/job_search_tracker.csv",
+    "columns": [
+      "date",
+      "company",
+      "sector",
+      "role",
+      "role_type",
+      "channel",
+      "status",
+      "contact_person",
+      "fit_rating",
+      "notes",
+      "cv_file",
+      "cover_letter_file",
+      "source",
+      "deadline"
+    ],
+    "statuses": [
+      "drafted",
+      "applied",
+      "interview",
+      "offer",
+      "hired",
+      "rejected",
+      "no_response",
+      "offer_declined",
+      "withdrawn"
+    ],
+    "note": "`cover_letter_file` is legacy: it stays in the header and stays empty. Legacy status spellings with a space (`no response`, `offer declined`) are accepted on read and never written."
+  },
+  "candidateStages": [
+    "student",
+    "fresher",
+    "experienced",
+    "remote-global"
+  ],
+  "scoringSource": {
+    "canonical": "framework/scoring.json",
+    "dimensions": ".claude/skills/job-application-assistant/04-job-evaluation.md",
+    "stageWeights": ".claude/commands/rank.md (the stage table in Step 1)",
+    "bands": ".claude/commands/rank.md (Step 3, the verdict bands)",
+    "gates": ".claude/skills/job-application-assistant/04-job-evaluation.md",
+    "parityCommand": "python tools/spec_parity.py"
+  }
+}

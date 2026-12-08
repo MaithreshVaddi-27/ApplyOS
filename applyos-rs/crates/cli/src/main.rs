@@ -434,19 +434,24 @@ fn find_registry_yaml_text(cwd: &std::path::Path) -> String {
     EMBEDDED_REGISTRY.to_string()
 }
 
+/// Canonical contract snapshot embedded at compile time (ADR-0011 H3):
+/// generated from TS `contractDocument()` into `framework/contract.json`
+/// and parity-guarded by `framework.test.ts` on the TS side.
+const EMBEDDED_CONTRACT: &str = include_str!("../../../../framework/contract.json");
+
 fn contract_json() -> serde_json::Value {
-    serde_json::json!({
-        "contractVersion": 1,
-        "runtime": "rust",
-        "trackerColumns": [
-            "date", "company", "sector", "role", "role_type", "channel", "status",
-            "contact_person", "fit_rating", "notes", "cv_file", "cover_letter_file", "source", "deadline"
-        ],
-        "trackerStatuses": [
-            "drafted", "applied", "interview", "offer", "hired", "rejected",
-            "no_response", "offer_declined", "withdrawn"
-        ]
-    })
+    let mut doc: serde_json::Value = serde_json::from_str(EMBEDDED_CONTRACT)
+        .expect("framework/contract.json must be valid JSON");
+    // Keep the Rust CLI's historical top-level aliases working alongside the
+    // canonical TS document (`tracker.columns` / `tracker.statuses`).
+    let columns = doc["tracker"]["columns"].clone();
+    let statuses = doc["tracker"]["statuses"].clone();
+    if let Some(obj) = doc.as_object_mut() {
+        obj.insert("runtime".into(), serde_json::json!("rust"));
+        obj.insert("trackerColumns".into(), columns);
+        obj.insert("trackerStatuses".into(), statuses);
+    }
+    doc
 }
 
 fn today_iso() -> String {
@@ -1127,6 +1132,12 @@ mod tests {
         let c = contract_json();
         assert_eq!(c["trackerColumns"].as_array().unwrap().len(), 14);
         assert_eq!(c["trackerStatuses"].as_array().unwrap().len(), 9);
+        // Full TS contract document (shapes/stages), not just tracker lists.
+        assert_eq!(c["runtime"].as_str(), Some("rust"));
+        assert_eq!(c["candidateStages"].as_array().unwrap().len(), 4);
+        assert_eq!(c["shapes"]["providerResult"]["fields"].as_array().unwrap().len(), 6);
+        assert_eq!(c["shapes"]["jobPosting"]["fields"].as_array().unwrap().len(), 8);
+        assert_eq!(c["tracker"]["columns"].as_array().unwrap().len(), 14);
     }
 
     #[test]

@@ -614,20 +614,65 @@ pub fn timezone_gate(description: &str, candidate: &Candidate) -> GateResult {
     pass("timezone")
 }
 
-/// Canonical URL deduplication key mirroring `@applyos/core/dedupe`.
-pub fn compute_dedupe_key(company: &str, title: &str, location: Option<&str>, url: &str) -> String {
-    let trimmed = url.trim();
-    if !trimmed.is_empty() {
-        let base = trimmed.split(['?', '#']).next().unwrap_or(trimmed).trim_end_matches('/').to_lowercase();
-        if !base.is_empty() {
-            return base;
+/// Tracking parameters dropped by `normalizeUrl` in
+/// `applyos/packages/core/src/dedupe.ts`. All other parameters are kept so
+/// distinct postings stay distinct.
+const TRACKING_PARAMS: [&str; 7] = [
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_term",
+    "utm_content",
+    "ref",
+    "source",
+];
+
+/// Mirror of `normalizeUrl` in `@applyos/core/dedupe`: trim, drop the fragment
+/// and tracking parameters (keep the rest, case preserved), strip one trailing
+/// `/`. Unparseable input falls back to lowercase with the fragment cut.
+pub fn normalize_url(url: &str) -> String {
+    let u = url.trim();
+    if u.is_empty() {
+        return String::new();
+    }
+    match url::Url::parse(u) {
+        Ok(mut parsed) => {
+            parsed.set_fragment(None);
+            let kept: Vec<(String, String)> = parsed
+                .query_pairs()
+                .filter(|(k, _)| !TRACKING_PARAMS.contains(&k.as_ref()))
+                .map(|(k, v)| (k.into_owned(), v.into_owned()))
+                .collect();
+            parsed.query_pairs_mut().clear();
+            // `clear()` leaves a trailing `?` in the serialization; reset the
+            // query so an all-tracking-params URL serializes clean.
+            parsed.set_query(None);
+            for (k, v) in &kept {
+                parsed.query_pairs_mut().append_pair(k, v);
+            }
+            let s = parsed.to_string();
+            s.strip_suffix('/').map(|x| x.to_string()).unwrap_or(s)
+        }
+        Err(_) => {
+            let lower = u.to_lowercase();
+            let cut = lower.split('#').next().unwrap_or(&lower);
+            cut.strip_suffix('/').unwrap_or(cut).to_string()
         }
     }
+}
+
+/// Canonical URL deduplication key mirroring `@applyos/core/dedupe`.
+pub fn compute_dedupe_key(company: &str, title: &str, location: Option<&str>, url: &str) -> String {
+    let normalized = normalize_url(url);
+    if !normalized.is_empty() {
+        return normalized;
+    }
+    let field = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase();
     format!(
         "{}|{}|{}",
-        company.trim().to_lowercase(),
-        title.trim().to_lowercase(),
-        location.unwrap_or("").trim().to_lowercase()
+        field(company),
+        field(title),
+        field(location.unwrap_or(""))
     )
 }
 

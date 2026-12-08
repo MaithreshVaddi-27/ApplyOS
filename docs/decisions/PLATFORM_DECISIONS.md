@@ -3,11 +3,18 @@
 **Date:** 2026-12-06  
 **Status:** Proposed ADRs + Open Questions for User Approval (No implementation started)
 
+> **Amendment 2026-12-08 (approved):** the hybrid front-door approach is adopted —
+> [ADR-0011](../architecture/adr/0011-hybrid-rust-front-door.md) amends ADR-001/003/006 below:
+> TS/Python stays canonical, Rust is the distribution shell earning units through parity
+> gates. Execution packets: [hybrid-build-packets](../roadmap/hybrid-build-packets/README.md).
+> Where this file and ADR-0011 disagree, ADR-0011 wins.
+
 ---
 
 ## 1. Architectural Decision Records (ADRs)
 
 ### ADR-001: Standalone Core Stack — Extend `applyos/` (TypeScript + Bun) Instead of Rewriting in Python/Go/Rust
+> **Amended by ADR-0011 (2026-12-08):** TS remains canonical; Rust `applyos-rs` is the distribution front door. The "instead of rewriting in Rust" position now means "no big-bang rewrite" — gated per-unit ports are approved.
 - **Decision:** Use the existing clean-room `applyos/` Bun/TypeScript monorepo (`apps/cli` + `@applyos/*`) as the canonical standalone core binary, adding `@applyos/platform` (PAL) and completing `setup`/`track`/`report`/`upskill`/`doctor`/`init`/`update`/`uninstall`.
 - **Alternatives Considered:**
   1. Rewrite everything in Python 3.12 (`PyInstaller` / `uv`): duplicates 55 already-tested TS files in `applyos/` and 12 Bun portal CLIs.
@@ -19,6 +26,7 @@
 - **Rationale:** Requiring both Bun *and* Python *and* LaTeX for core standalone CLI commands creates fragile multi-runtime failure modes on Windows. Python remains supported for repo CI guards and Excel salary conversion (`openpyxl`).
 
 ### ADR-003: Canonical Storage & Optional Derived SQLite (`bun:sqlite`)
+> **Amended by ADR-0011 (2026-12-08):** the derived SQLite index is implemented in the Rust shell (`rusqlite`, bundled) rather than `bun:sqlite`; canonical files unchanged.
 - **Decision:** Keep human-readable, git-diffable files (`seen_jobs.json`, `job_search_tracker.csv`, `status-log.tsv`, `profile.json`/`yaml`) as the **canonical source of truth**, protected by atomic writes + advisory locking (`PLATFORM_ABSTRACTION.md` §1.2). Defer `bun:sqlite` strictly as an optional derived read/analytics cache if tracker/seen-job scale (`>10k` rows) demands it.
 - **Rationale:** Matches the simplicity principle and avoids schema-migration lock-in while remaining 100% portable across macOS, Linux, and Windows (`bun:sqlite` is built into Bun without native `node-gyp` builds).
 
@@ -31,6 +39,7 @@
 - **Trade-offs:** Keeps distribution lean and avoids browser management headaches across Windows/macOS/Linux, while accepting that headless PDF compilation still requires either `lualatex` or `typst` (or gracefully emits `.tex`/Markdown when neither is installed).
 
 ### ADR-006: Distribution & Packaging (`bun build --compile` Binaries + Package Managers)
+> **Amended by ADR-0011 (2026-12-08):** primary standalone binary is the Rust build (measured 9.2 MB) once packet H2 isolated-smoke passes; Bun compile measured 84 MB and currently fails standalone (framework assets unembedded). `bun install -g` / `git clone` remains the developer path.
 - **Decision:** Distribute prebuilt standalone executables via GitHub Releases (`applyos-{darwin-arm64,darwin-x64,linux-x64,linux-arm64,windows-x64.exe}`) with SHA256 checksums, plus Homebrew formula (macOS/Linux), Scoop/Winget manifest (Windows), and `bun install -g` / `git clone` for developers.
 - **Trade-offs:** Larger per-binary download (~55–95 MB) and unsigned binaries trigger macOS Gatekeeper / Windows SmartScreen warnings unless signed in future releases, vs immediate standalone execution with zero dependency setup.
 

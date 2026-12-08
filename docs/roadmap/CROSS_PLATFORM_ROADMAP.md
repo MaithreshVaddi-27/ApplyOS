@@ -20,6 +20,24 @@
 
 ---
 
+## 1b. Approved Hybrid Waves (2026-12-08, ADR-0011)
+
+Supersedes the sequencing below where they conflict. Execute via
+[hybrid-build-packets](./hybrid-build-packets/README.md) — one packet per
+small-model session, gate-checked before the next packet starts.
+
+| Wave | Outcome | Packet(s) | Gate |
+|---|---|---|---|
+| H1 | Parity measurable: fixtures run under bun test + Python + cargo test; Rust embeds scoring/registry and fails loudly when missing | `H1-01`, `H1-02` | All three suites green on shared fixtures |
+| H2 | Distribution proven: isolated-cwd binary smoke (no repo/Bun/Python) | `H2-01` | Smoke PASS on macOS/Linux/Windows CI |
+| H3 | Units ported one at a time in `rust-anything analyze` order (contract → dedupe → profile → score → stable portals → Greenhouse/Lever → Workday last) | `H3-UNIT-TEMPLATE` (copy per unit) | Per-unit `record/diff/gate` + maintainer approval |
+| H4 | Contract: retire duplicated TS parsers (only after H1–H3 green in 3-OS CI for 2 releases) | new packet at that time | Rollback path (TS) still shipped until this wave |
+
+Prerequisite before H1 counts as Verified: land `rust-app` on `main` via PR so
+`rust-checks` actually runs (push trigger is `main`-only today).
+
+---
+
 ## 2. Prioritized Implementation Roadmap
 
 Prioritized by **Impact**, **Complexity**, **Risk**, and **Dependencies** (linking P1 audit IDs):

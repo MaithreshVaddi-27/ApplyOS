@@ -1,0 +1,132 @@
+//! Hybrid packet H1-01: shared parity fixtures (see tests/fixtures/parity/).
+//! The same fixture files are asserted by the TS suite
+//! (applyos/packages/core/tests/parity_fixtures.test.ts) and the Python suite
+//! (tests/test_parity_fixtures.py).
+
+use std::path::{Path, PathBuf};
+
+fn repo_root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..")
+}
+
+fn read_json(rel: &str) -> serde_json::Value {
+    let path = repo_root().join(rel);
+    let raw = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+    serde_json::from_str(&raw).unwrap_or_else(|e| panic!("invalid JSON in {}: {e}", path.display()))
+}
+
+/// Minimal RFC-4180 parser for the fixture: quoted fields, doubled quotes,
+/// embedded commas and newlines.
+fn parse_csv(text: &str) -> Vec<Vec<String>> {
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    let mut row: Vec<String> = Vec::new();
+    let mut field = String::new();
+    let mut chars = text.chars().peekable();
+    let mut in_quotes = false;
+    while let Some(c) = chars.next() {
+        if in_quotes {
+            if c == '"' {
+                if chars.peek() == Some(&'"') {
+                    chars.next();
+                    field.push('"');
+                } else {
+                    in_quotes = false;
+                }
+            } else {
+                field.push(c);
+            }
+        } else {
+            match c {
+                '"' if field.is_empty() => in_quotes = true,
+                ',' => {
+                    row.push(std::mem::take(&mut field));
+                }
+                '\n' => {
+                    row.push(std::mem::take(&mut field));
+                    rows.push(std::mem::take(&mut row));
+                }
+                '\r' => {}
+                _ => field.push(c),
+            }
+        }
+    }
+    if in_quotes {
+        panic!("unterminated quoted field in tracker fixture");
+    }
+    if !field.is_empty() || !row.is_empty() {
+        row.push(field);
+        rows.push(row);
+    }
+    rows
+}
+
+#[test]
+fn dedupe_key_cases_match_ts() {
+    let cases = read_json("tests/fixtures/parity/dedupe_cases.json");
+    for case in cases["key_cases"].as_array().expect("key_cases array") {
+        let get = |k: &str| case[k].as_str().unwrap_or("");
+        let got = applyos_core::compute_dedupe_key(
+            get("company"),
+            get("title"),
+            Some(get("location")),
+            get("url"),
+        );
+        assert_eq!(got, get("expected"), "case {}", get("name"));
+    }
+}
+
+#[test]
+fn scoring_weights_match_framework_and_fixture() {
+    let model = applyos_core::ScoringModel::from_file(
+        &repo_root().join("framework/scoring.json"),
+    )
+    .expect("framework/scoring.json loads");
+    let fixture = read_json("tests/fixtures/parity/scoring_weights.json");
+    for (stage, weights) in fixture["stageWeights"].as_object().expect("stageWeights object") {
+        let got = model
+            .stage_weights
+            .get(stage)
+            .unwrap_or_else(|| panic!("stage {stage} missing from ScoringModel"));
+        let num = |k: &str| weights[k].as_f64().expect("weight number");
+        assert_eq!(got.technical, num("technical"), "{stage}.technical");
+        assert_eq!(got.experience, num("experience"), "{stage}.experience");
+        assert_eq!(got.behavioral, num("behavioral"), "{stage}.behavioral");
+        assert_eq!(got.career, num("career"), "{stage}.career");
+    }
+    let bands = fixture["bands"].as_array().expect("bands array");
+    assert_eq!(model.bands.len(), bands.len());
+    for (got, want) in model.bands.iter().zip(bands) {
+        assert_eq!(got.name, want["name"].as_str().expect("band name"));
+        assert_eq!(got.min, want["min"].as_f64().expect("band min"));
+    }
+}
+
+#[test]
+fn tracker_fixture_parses_quoted_comma_and_multiline() {
+    let raw = std::fs::read_to_string(repo_root().join("tests/fixtures/parity/tracker_rows.csv"))
+        .expect("tracker fixture readable");
+    let rows = parse_csv(&raw);
+    assert_eq!(rows.len(), 4, "header + 3 data rows");
+    assert_eq!(rows[1][1], "Acme, Inc.");
+    let notes = &rows[2][9];
+    assert!(notes.contains("follow-up"), "notes: {notes}");
+    assert!(notes.contains('\n'), "notes should keep the embedded newline");
+}
+
+#[test]
+fn remoteok_pointer_counts_match() {
+    let pointer = read_json("tests/fixtures/parity/remoteok_payload.json");
+    let feed_path = pointer["feed_fixture"].as_str().expect("feed_fixture");
+    let expected_path = pointer["expected_fixture"].as_str().expect("expected_fixture");
+    let feed = read_json(feed_path);
+    let expected = read_json(expected_path);
+    assert_eq!(
+        feed.as_array().expect("feed array").len(),
+        pointer["feed_entries"].as_u64().expect("feed_entries") as usize
+    );
+    assert_eq!(
+        expected.as_array().expect("expected array").len(),
+        pointer["expected_entries"].as_u64().expect("expected_entries") as usize
+    );
+}

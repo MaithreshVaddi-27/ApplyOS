@@ -1,0 +1,5 @@
+date,company,sector,role,role_type,channel,status,contact_person,fit_rating,notes,cv_file,cover_letter_file,source,deadline
+2026-12-01,"Acme, Inc.",Product,SDE Intern,internship,portal,applied,,4,Referred by alum,output/cv/main_acme.pdf,,remoteok,2026-12-20
+2026-12-02,Example Corp,Product,Backend Intern,internship,company-site,interview,,5,"Round 1 done.
+Technical follow-up on Friday.",output/cv/main_example.pdf,,greenhouse,2026-12-27
+2026-12-03,Sample Labs,Services,QA Intern,internship,portal,no_response,,3,,

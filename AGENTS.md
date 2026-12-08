@@ -105,6 +105,16 @@ profile — fabricated experience is never acceptable. Tests:
 `python -m unittest discover -s tests -t .`; linters: `python tools/lint_skills.py` and
 `python tools/security_guards.py`.
 
+## Hybrid build packets (approved 2026-12-08, ADR-0011)
+
+Rust (`applyos-rs/`) is the distribution front door; TS/Python stays canonical until a
+unit passes its parity gate. When asked to build hybrid work, execute **one** packet at
+a time from [docs/roadmap/hybrid-build-packets/README.md](docs/roadmap/hybrid-build-packets/README.md):
+read only its "Read first" files, touch only its "Touch" files, run its Verify commands,
+and stop at its gate with the packet report template. Never fork `framework/scoring.json`
+weights, never substitute defaults for missing framework files, and never skip H1. Architecture:
+[docs/architecture/HYBRID_UPDATE_PROPOSAL_2026-12-08.md](docs/architecture/HYBRID_UPDATE_PROPOSAL_2026-12-08.md).
+
 ## Global + regional edition
 
 Portal coverage and search defaults span global remote and multi-region ATS boards (Greenhouse,

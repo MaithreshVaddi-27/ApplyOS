@@ -540,11 +540,20 @@ async fn main() -> Result<()> {
             if with_skills {
                 let _ = skills::install_skills_for_scope(paths.is_global, &cwd, &home, false)?;
             }
-            println!(
-                "Initialized native Rust ApplyOS ({}): {} (imported seen={imported_seen}, tracker={imported_csv})",
-                if paths.is_global { "global" } else { "project" },
-                paths.db_path.display()
-            );
+            if cli.format == "json" {
+                println!("{}", serde_json::to_string_pretty(&serde_json::json!({
+                    "initialized": true,
+                    "scope": if paths.is_global { "global" } else { "project" },
+                    "dbPath": paths.db_path.display().to_string(),
+                    "imported": { "seen": imported_seen, "tracker": imported_csv },
+                }))?);
+            } else {
+                println!(
+                    "Initialized native Rust ApplyOS ({}): {} (imported seen={imported_seen}, tracker={imported_csv})",
+                    if paths.is_global { "global" } else { "project" },
+                    paths.db_path.display()
+                );
+            }
         }
         Commands::Setup {
             from_profile,
@@ -571,6 +580,7 @@ async fn main() -> Result<()> {
                 || stipend_floor.is_some()
                 || notice_period.is_some()
                 || timezone.is_some();
+            let mut import_report: Vec<String> = Vec::new();
             let mut profile = if let Some(src_path) = from_profile {
                 CandidateProfile::from_file(&src_path)?
             } else if let Some(resume_path) = from_resume {
@@ -580,8 +590,11 @@ async fn main() -> Result<()> {
                 // override/fill via the block below.
                 let text = wizard::extract_pdf_text(&resume_path)?;
                 let parsed = wizard::parse_resume_text(&text);
-                for line in &parsed.report {
-                    println!("{line}");
+                import_report = parsed.report.clone();
+                if cli.format != "json" {
+                    for line in &parsed.report {
+                        println!("{line}");
+                    }
                 }
                 CandidateProfile {
                     schema_version: Some(1),
@@ -656,7 +669,19 @@ async fn main() -> Result<()> {
             let dest = paths.profile_dir.join("profile.json");
             let json = serde_json::to_string_pretty(&profile)?;
             atomic_write(&dest, json.as_bytes())?;
-            println!("Saved profile: {}", dest.display());
+            if cli.format == "json" {
+                println!("{}", serde_json::to_string_pretty(&serde_json::json!({
+                    "saved": true,
+                    "profilePath": dest.display().to_string(),
+                    "name": profile.name,
+                    "email": profile.email,
+                    "stage": profile.stage,
+                    "skills": profile.skills,
+                    "importReport": import_report,
+                }))?);
+            } else {
+                println!("Saved profile: {}", dest.display());
+            }
         }
         Commands::Scrape { boards, slug, query, market, country, plugin_cli } => {
             if let Some(ref c) = country {
@@ -943,6 +968,8 @@ async fn main() -> Result<()> {
             store.upsert_postings_batch(&updated_rows)?;
             if cli.format == "json" {
                 println!("{}", serde_json::to_string_pretty(&scored)?);
+            } else if scored.is_empty() {
+                println!("No postings stored yet — nothing to rank. Run `applyos-rs scrape` first (or `apply --batch <file.json>` to build packs from pasted postings), then rank again.");
             } else {
                 for (p, ev) in scored {
                     let eligibility = if ev.pass { "eligible" } else { "ineligible" };

@@ -106,6 +106,16 @@ pub async fn dns_gate(raw_url: &str) -> std::result::Result<Vec<std::net::IpAddr
     #[cfg(test)]
     {
         let h = host.trim_end_matches('.');
+        // Flipping-resolver simulation: first resolution answers loopback,
+        // every later one answers private space (rebinding between calls).
+        if h.starts_with("flip.") {
+            use std::sync::atomic::{AtomicUsize, Ordering};
+            static FLIP_CALLS: AtomicUsize = AtomicUsize::new(0);
+            if FLIP_CALLS.fetch_add(1, Ordering::SeqCst) == 0 {
+                return Ok(vec!["127.0.0.1".parse().unwrap()]);
+            }
+            return Err(format!("blocked SSRF dns-gate: {host} resolves to a private/metadata IP"));
+        }
         if h.ends_with(".ssrf-test.invalid") {
             // `priv.` simulates a hostname resolving into private space and
             // stays blocked; the others simulate PUBLIC resolutions whose
@@ -997,6 +1007,27 @@ mod tests {
         let live_client = build_liveness_client().expect("client");
         let live = check_liveness(&live_client, &format!("{base}/redir/pubdeny")).await;
         assert_eq!(live.status.as_str(), "open", "{}", live.reason);
+    }
+
+    #[tokio::test]
+    async fn gated_fetch_survives_dns_rebinding_between_check_and_connect() {
+        // L9: a resolver that flips between the gate check and connect.
+        // The gated path resolves ONCE and pins that answer, so fetch #1
+        // connects to the gated (loopback test-server) answer even though
+        // every later resolution is private. Fetch #2 re-gates and fails
+        // closed. (Provider fetches additionally resolve robots.txt first,
+        // so under a flipping resolver they fail closed at the robots gate
+        // instead — also safe, shown by the second dns_gate error below.)
+        let (admin_port, _ah) = spawn_admin_server().await;
+        let (port, _hits) = spawn_test_server(admin_port).await;
+        let client = build_liveness_client().expect("client");
+        let url = format!("http://flip.ssrf-test.invalid:{port}/ok");
+        let first = check_liveness(&client, &url).await;
+        assert_eq!(first.status.as_str(), "open", "{}", first.reason);
+        assert!(dns_gate(&url).await.is_err(), "flipped re-resolution must be blocked");
+        let second = check_liveness(&client, &url).await;
+        assert_eq!(second.status.as_str(), "could-not-tell");
+        assert!(second.reason.contains("dns-gate"), "{}", second.reason);
     }
 
     /// Live public-origin corroboration (manual only; CI suites stay

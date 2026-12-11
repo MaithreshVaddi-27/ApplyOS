@@ -55,6 +55,8 @@ const ENGINE_CODES: ErrorCodeSpec[] = [
   { code: "apply-failed", layer: "engine", meaning: "The apply flow could not complete.", retryable: false },
   { code: "detail-failed", layer: "engine", meaning: "A posting's detail could not be fetched.", retryable: true },
   { code: "unsupported-board", layer: "engine", meaning: "The posting's board has no detail connector.", retryable: false },
+  { code: "judgment-file", layer: "engine", meaning: "The --judgment file is missing, unreadable, not valid JSON, or fails judgment validation (ADR-0012).", retryable: false },
+  { code: "answers-file", layer: "engine", meaning: "The --answers file is missing, unreadable, not valid JSON, or fails answer-candidate validation (Phase 1.1).", retryable: false },
 ];
 
 const PROVIDER_CODES: ErrorCodeSpec[] = [
@@ -70,6 +72,7 @@ const PROVIDER_CODES: ErrorCodeSpec[] = [
   { code: "MISSING_ARG", layer: "provider", meaning: "A required argument was not supplied.", retryable: false },
   { code: "UNKNOWN_COMMAND", layer: "provider", meaning: "The subcommand is not one this CLI knows.", retryable: false },
   { code: "BAD_ID", layer: "provider", meaning: "The posting id is malformed.", retryable: false },
+  { code: "INVALID_URL", layer: "provider", meaning: "The detail URL's host is not the board's own domain; refused (SSRF guard).", retryable: false },
   { code: "NO_ID", layer: "provider", meaning: "A posting id was required and none was given.", retryable: false },
   { code: "NOT_FOUND", layer: "provider", meaning: "The posting does not exist at the source.", retryable: false },
   { code: "FETCH_ERROR", layer: "provider", meaning: "The request could not be completed.", retryable: true },

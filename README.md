@@ -25,7 +25,7 @@
 
 ApplyOS is two layers sharing one scoring model — a deterministic engine you can run anywhere, and agent workflows that drive it:
 
-- **The workflow & agent layer** — Runtime-neutral Markdown specs, portable [`agentskills.io`](.agents/skills/) packages (all 14 workflows + 13 portal CLIs), [`.agents/mcp.json`](.agents/mcp.json), and thin per-agent adapters (`.claude/`, `.opencode/`, `.factory/droids/`, `.codex/`).
+- **The workflow & agent layer** — Runtime-neutral Markdown specs, portable [`agentskills.io`](.agents/skills/) packages (12 workflow commands + 13 portal CLIs), [`.agents/mcp.json`](.agents/mcp.json), and thin per-agent adapters (`.claude/`, `.opencode/`, `.factory/droids/`, `.codex/`).
 - **The deterministic engine (`applyos-rs/` + `applyos/`)** —
   - **`applyos-rs/` (Native Rust CLI / TUI / MCP)**: single fast binary with SQLite + FTS5, 16 native ATS/board providers (`Greenhouse`, `Lever US/EU`, `Ashby`, `Workday`, `SmartRecruiters`, `RemoteOK`, `Remotive`, `WeWorkRemotely`, `Arbeitnow`, etc.), global `--market` / `--country` / multi-currency gating, `moderncv` LaTeX compilation & ATS check, interactive `ratatui` UI (`applyos-rs ui`), and native `stdio` MCP server (`applyos-rs mcp`).
   - **`applyos/` (Bun workspace)**: canonical TypeScript reference contracts, offline eval corpus (`applyos/evals/`), and portal SDK packages.
@@ -43,7 +43,7 @@ This is the executable surface of the repository. Every path below exists as tra
 | Crate | Purpose |
 |---|---|
 | [`crates/cli`](applyos-rs/crates/cli) | The `applyos-rs` binary: `init`, `setup` (`--from-profile`, `--ctc-floor`, `--stipend-floor`), `scrape` (`--market`, `--country`), `rank` (`--max-age`), `apply` (`--compile` on URL, `--batch`, or pasted `--title`/`--description`), `detail`, `upskill`, `interview`, `tracker`, `search`, `ui`, `latex-detect`, `install-skills`, `uninstall-skills`, `report`, `doctor`, `contract`, and `mcp`. |
-| [`crates/core`](applyos-rs/crates/core) | Cross-platform paths, LaTeX discovery (`LuaLaTeX`/`XeLaTeX`/`pdfLaTeX`), SQLite + FTS5 persistence, SSRF URL hardening, multi-currency/city 9-gate & seniority scoring over `framework/scoring.json`, and 6-runtime target resolution. |
+| [`crates/core`](applyos-rs/crates/core) | Cross-platform paths, LaTeX discovery (`LuaLaTeX`/`XeLaTeX`/`pdfLaTeX`), SQLite + FTS5 persistence, SSRF URL hardening, multi-currency/city 9-gate scoring over `framework/scoring.json` (ADR-0012 canonical-weight semantics), and 6-runtime target resolution. |
 | [`crates/providers`](applyos-rs/crates/providers) | 16 native async providers (Greenhouse, Lever US/EU, Ashby, SmartRecruiters, Workday, Amazon, Salesforce, Darwinbox, Keka, Eightfold, RemoteOK, Remotive, Arbeitnow, WeWorkRemotely, Unstop, freehire) + HTML fetcher & external plugin runner. |
 | [`crates/docgen`](applyos-rs/crates/docgen) | Grounded `ClaimTrace` selector, stop-word-filtered keyword gap extractor, `moderncv` + standalone LaTeX/Markdown synthesis, interview prep generator, and `pdftotext` ATS verification. |
 | [`crates/tui`](applyos-rs/crates/tui) | Interactive `ratatui` TUI (`applyos-rs ui`) with live FTS5 search, pipeline/shortlist/analytics views, and non-TTY `--snapshot` mode. |
@@ -52,7 +52,7 @@ This is the executable surface of the repository. Every path below exists as tra
 
 | Application | Purpose |
 |---|---|
-| [`apps/cli`](applyos/apps/cli) | The `applyos` binary: `init`, `setup`, `scrape`, `rank`, `apply` (with `--batch`), `tracker list|set|migrate`, `snapshot`, `profile validate`, `eval`, `doctor`, `latex detect|compile`, `install-skills`, `uninstall-skills`, `report`, `contract`, `--version`. Its surface is stable and additive-only; it never branches on which agent calls it. |
+| [`apps/cli`](applyos/apps/cli) | The `applyos` binary: `init`, `setup`, `scrape`, `rank`, `apply` (with `--batch`, `--judgment`, `--answers`, `--cover`), `rank` (`--judgment`, `--liveness`), `tracker list|set|migrate`, `snapshot`, `questions`, `patterns`, `profile validate`, `eval`, `doctor`, `latex detect|compile`, `install-skills`, `uninstall-skills`, `report`, `contract`, `--version`. Its surface is stable and additive-only; it never branches on which agent calls it. |
 | [`apps/tui`](applyos/apps/tui) | `applyos-tui`, a read-only terminal view. `pipeline` groups applications by status from the tracker snapshot; `shortlist` and `detail` read `/rank`'s own output (`workspace/seen_jobs.json`) and show score, band and gaps, with `detail` addressed by posting URL. A caller can inject its own `scoreSource` instead. A workspace with nothing ranked says so and points at `applyos rank` rather than showing an empty table. No framework, no write path. |
 
 ### Engine packages (`applyos/packages/`)
@@ -61,10 +61,10 @@ This is the executable surface of the repository. Every path below exists as tra
 |---|---|
 | [`provider`](applyos/packages/provider) | The single provider implementation per board, backed by one `registry.yaml` with 16 entries — six aggregators and ten ATS providers. Both portal CLIs and engine commands are thin surfaces over it. |
 | [`core`](applyos/packages/core) | Shared contracts and utilities: `JobPosting` types, polite fetch, robots gate, deduplication, fair-slice interleave, snapshot, byte-preserving tracker writer, and output formatters. |
-| [`company-scraper`](applyos/packages/company-scraper) | Employer career-site adapters (Greenhouse, Lever, SmartRecruiters, Workday, Amazon) with seven seeded companies, including a live-verified Workday tenant. |
+| [`company-scraper`](applyos/packages/company-scraper) | Employer career-site adapters (Greenhouse, Lever, SmartRecruiters, Workday, Amazon) with eight seeded companies, including a live-verified Workday tenant. |
 | [`portals`](applyos/packages/portals) | Six thin aggregator adapters (RemoteOK, Remotive, We Work Remotely, Unstop, freehire, Arbeitnow) over the provider SDK. |
 | [`matching`](applyos/packages/matching) | The explainable ranker: nine gates, four weighted dimensions, five verdict bands. Gates that lack evidence report `not evaluated` instead of inventing a finding. |
-| [`docgen`](applyos/packages/docgen) | The application factory and Document Manifest: keyword gaps are listed, never stuffed. |
+| [`docgen`](applyos/packages/docgen) | The application factory and Document Manifest (with per-document `contentSha256` provenance): keyword gaps are listed, never stuffed; the evidence-verified answer pack, the default-off cover mode, and posting-integrity findings also live here. |
 
 ### Other components
 
@@ -75,7 +75,7 @@ This is the executable surface of the repository. Every path below exists as tra
 | `.opencode/`, `.factory/`, `.codex/` | Thin runtime adapters and read-only subagent descriptors (never duplicate workflow logic). |
 | `applyos/evals/` | A redacted, provenance-tagged corpus and four offline deterministic runners with a committed baseline and a CI tolerance gate. |
 | `tools/` | Python tooling for verification, scoring parity, PDF/ATS checks, link checks, and security guards. |
-| `templates/cv-stock/` | The stock moderncv LaTeX templates that `/apply` tailors and compiles. |
+| `templates/cv-stock/` | The stock LaTeX templates `/apply` tailors and compiles: moderncv CV (2 pp), resume (1 p), and the governed cover-letter template (1 p, cover mode default-off). |
 
 Module origins are recorded in [applyos/PROVENANCE.md](applyos/PROVENANCE.md) and the engineering history in [docs/PROJECT_BLUEPRINT.md](docs/PROJECT_BLUEPRINT.md).
 
@@ -132,7 +132,7 @@ git clone https://github.com/<you>/<your-repo>.git
 cd <your-repo>
 ```
 
-There is no package installer: cloning **is** the distribution. Contributors add the canonical remote with `git remote add upstream https://github.com/MaithreshVaddi-27/ApplyOS.git`; see [CONTRIBUTING.md](CONTRIBUTING.md).
+Today, cloning **is** the distribution (no npm/PyPI publication). Tagged binary releases are wired in `.github/workflows/release.yml` (3-OS Rust builds + SHA-256 checksums) but the first tag has not been cut yet — build from source or clone until then. Contributors add the canonical remote with `git remote add upstream https://github.com/MaithreshVaddi-27/ApplyOS.git`; see [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/RELEASING.md](docs/RELEASING.md).
 
 ### 2. Install and verify the toolchain
 
@@ -213,7 +213,7 @@ If a portal blocks automated access, paste the full job description instead (`/a
 
 ### Engine commands
 
-- **Native Rust CLI (`applyos-rs`):** exposes `init`, `setup` (`--from-profile`, `--ctc-floor`, `--stipend-floor`), `scrape` (`--market all|global|us|eu|india`, `--country <ISO>`), `rank` (`--max-age <days>`), `apply` (`<ref_url>`, `--batch`, or pasted `--title`/`--company`/`--description` + `--compile`), `detail`, `upskill`, `interview`, `tracker`, `search`, `ui` (`--snapshot`), `latex-detect`, `install-skills`, `uninstall-skills`, `report`, `contract`, `doctor`, and `mcp` (JSON-RPC 2.0 stdio server declared in [`.agents/mcp.json`](.agents/mcp.json)).
+- **Native Rust CLI (`applyos-rs`):** exposes `init`, `setup` (`--from-profile`, `--ctc-floor`, `--stipend-floor`), `scrape` (`--market all|global|us|eu|india`, `--country <ISO>`), `rank` (`--max-age <days>`, `--judgment`, `--liveness`), `apply` (`<ref_url>`, `--batch`, `--judgment`, or pasted `--title`/`--company`/`--description` + `--compile`), `detail`, `upskill`, `interview`, `tracker`, `search`, `ui` (`--snapshot`), `latex-detect`, `install-skills`, `uninstall-skills`, `report`, `contract`, `doctor`, and `mcp` (JSON-RPC 2.0 stdio server declared in [`.agents/mcp.json`](.agents/mcp.json)).
 - **Bun CLI (`applyos`):** exposes `init`, `setup`, `scrape`, `rank`, `apply` (including `--batch`), `tracker list|set|migrate`, `snapshot`, `profile validate`, `eval`, `doctor`, `latex detect|compile`, `install-skills`, `uninstall-skills`, `report`, and `contract`. Run `--help` on either binary for full flags.
 
 ## Search coverage
@@ -248,7 +248,7 @@ ApplyOS/
 ├── output/                 # Generated CVs, archives, research, reports (personal)
 ├── workspace/              # Pipeline state and tracker (personal, gitignored)
 ├── applyos-rs/             # Native Rust CLI, providers, docgen, TUI & MCP server
-│   ├── crates/core/        #   paths, SQLite+FTS5, 9-gate & seniority scoring
+│   ├── crates/core/        #   paths, SQLite+FTS5, 9-gate scoring (ADR-0012)
 │   ├── crates/providers/   #   16 async ATS & global board providers
 │   ├── crates/docgen/      #   LaTeX/Markdown pack builder & ATS check
 │   ├── crates/tui/         #   ratatui interactive pipeline & search TUI
@@ -262,7 +262,7 @@ ApplyOS/
 ├── .agents/skills/         # Portable agentskills.io CLIs, skill mirrors & command wrappers
 ├── .claude/                # Canonical workflow specs, skills, agents & Claude settings
 ├── .opencode/ .factory/ .codex/ # Thin adapters & read-only subagents (OpenCode/Droid/Codex)
-├── templates/cv-stock/     # Stock LaTeX CV and resume
+├── templates/cv-stock/     # Stock LaTeX CV, resume, and cover-letter templates
 ├── tools/  tests/          # Python tooling and the test suite
 ├── scripts/                # bootstrap + one-command verification
 ├── docs/  examples/        # Design docs, guides, worked examples
@@ -293,7 +293,7 @@ cd applyos-rs && cargo test --offline --locked --workspace && cargo clippy --off
 python tools/check_contribution.py    # or scripts/check.sh / scripts/check.ps1
 ```
 
-It verifies the engine install, Python tool tests, skill linting, security guards, spec conformance, links, stage parity, evaluation suites, engine tests and typechecks, and the worked example. The Python suite alone is `python -m unittest discover -s tests -t .`. CI runs the full matrix on Ubuntu, Windows, and macOS.
+It runs the Python tool tests, every guard (skill lint, security, spec conformance, links, spec parity incl. Rust semantics), the TS engine tests and typechecks, every portal CLI's tests, the Rust tests and clippy, and the worked example. The evaluation suites run as a separate CI job (`applyos eval`), not inside `check_contribution`. The Python suite alone is `python -m unittest discover -s tests -t .`. CI runs the full matrix on Ubuntu, Windows, and macOS.
 
 ## Customization and extension
 
@@ -313,7 +313,7 @@ The twelve-phase baseline in [docs/PROJECT_BLUEPRINT.md](docs/PROJECT_BLUEPRINT.
 - [docs/architecture/MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md](docs/architecture/MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md) — multi-agent peer design (`Claude Code`, `OpenCode`, `Factory Droid`, `FreeBuff`, `Codex CLI`, `Antigravity`), `applyos mcp` server, policy compiler, and target consolidated repository layout.
 - [docs/roadmap/hybrid-build-packets/](docs/roadmap/hybrid-build-packets/README.md) — the Rust front-door programme (ADR-0011): H1–H3 parity packets are done and merged, so the standalone binary shares fixtures, gates, contract, profile validation, and score explanations with the TypeScript core. Historical audits are archived under [docs/archive/](docs/archive/audit/MASTER_AUDIT.md).
 
-**Next up:** a Windows PowerShell twin of the smoke script. (Score parity landed 2026-12-08: the Rust binary's scores now match the TypeScript canonical implementation exactly on shared fixtures, and each score is derived from its own explanation.)
+**Next up:** cut the first binary release tag (workflow ready, unexecuted — see `docs/strategy-audit/16_RELEASE_READINESS.md`) and a Windows PowerShell twin of the smoke script. (Score parity landed 2026-12-08: the Rust binary's scores now match the TypeScript canonical implementation exactly on shared fixtures, and each score is derived from its own explanation.)
 
 ## Contributing
 

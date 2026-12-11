@@ -3,6 +3,34 @@
 > **Purpose:** one authoritative table of what ApplyOS actually does today, with evidence.
 > Every row was verified against the working tree at `bd2e463` (clean tree) on **2026-12-03**, then
 > re-checked after the tracker record-parsing fix and the count corrections in §9.
+> **Phase 0 update (2026-12-10, ADR-0012):** scoring semantics unified to the spec model
+> (no renormalization; behavioural/career via versioned judgment input with CLI `--judgment`
+> plumbing in TS + Rust + MCP; canonical gate ids; Rust seniority-veto/stale-gate removed;
+> SSRF host guards on 4 portal `detail` commands; Rust LaTeX timeout; engine scrape names
+> skipped CLI-only portals; `spec_parity.py` now parses Rust). Counts below re-verified
+> 2026-12-10 on the working tree carrying those changes (uncommitted at time of writing).
+>
+> **Phase 1 update (2026-12-10, §13_IMPLEMENTATION_LOG):** zero-token liveness
+> (`rank --liveness`, TS+Rust; closed gated out, could-not-tell noted); answer pack
+> (verbatim-quote verifier + D-A12 pre-model refusals, `apply --answers`, additive pack
+> fields, no submit/send paths); question memory (`workspace/question_memory.jsonl`,
+> `applyos questions`); outcome patterns (`applyos patterns`, exact-URL gate join).
+> Counts below include Phase 1 tests.
+>
+> **Security re-audit (2026-12-11, §14_SECURITY_REAUDIT/§15/§16):** deterministic
+> posting-integrity gate (`scanPostingIntegrity`, pack findings + spec surfacing);
+> gitignore gaps fixed (question-memory/sidecar/depth variants + regression test);
+> adversarial probes documented (corrupt DB/state, MCP malformed frames, LaTeX
+> injection escaping, manifest tamper rejection, bun audit clean). Release verdict:
+> NOT READY until committed + remote CI + first executed release (§16).
+>
+> **Differentiator round (2026-12-11, §14_DIFFERENTIATOR_EVALUATION):** F-3.4 parser
+> closure for Ashby/Eightfold/Salesforce (+48 tests; Salesforce `detail` not-found bug
+> fixed); F-2.1 binary-release workflow (tag-gated, 3 OS, SHA-256 checksums, `gh`-only
+> uploads) + F-2.2 `binary-smoke` CI job (isolated-cwd smoke, Bun/Python off PATH);
+> document provenance (`contentSha256` in every manifest); Q-C cover mode default-off
+> (`apply --cover` from traced bullets only + governed 1-page template on both TeX legs).
+> Counts below include this round.
 > **Rule:** nothing is claimed here that was not read in source, exercised by a test, or
 > observed in a local run.
 
@@ -20,15 +48,17 @@
 **Verification commands used for this ledger** (all run locally on 2026-12-03):
 
 ```
-python -m unittest discover -s tests -t .          → 666 pass, 1 skipped (52 files)
-cd applyos && bun test                             → 660 pass, 0 fail (52 files)
+python -m unittest discover -s tests -t .          → 691 pass, 1 skipped (56 files)   [2026-12-11]
+cd applyos && bun test                             → 886 pass, 0 fail (72 files)
 cd applyos && bun run --filter "*" typecheck       → 9/9 exit 0
-bun run test (in each .agents/skills/*/cli)       → 13/13 suites, 525 tests, 0 fail
-python tools/check_contribution.py                 → 12/12 checks passed
-python tools/lint_skills.py                       → OK (35 skills, 12 commands)
+bun run test (in each .agents/skills/*/cli)       → 13/13 suites, 565 tests, 0 fail
+cd applyos-rs && cargo test --offline --locked --workspace → 44 pass, 0 fail; clippy -D warnings clean
+python tools/check_contribution.py                 → 40/40 checks passed (incl. portal CLIs + Rust)
+python tools/lint_skills.py                       → OK (51 skills, 12 commands)
 python tools/security_guards.py                   → OK
 python tools/check_links.py                       → OK
 python tools/check_framework_version.py           → OK
+python tools/spec_parity.py                       → OK (0 known differences; Rust semantics included)
 ```
 
 ---

@@ -44,6 +44,10 @@ EVAL_SPEC = ROOT / ".claude" / "skills" / "job-application-assistant" / "04-job-
 SCORING_FILE = ROOT / "framework" / "scoring.json"
 ENGINE_SCORE = ROOT / "applyos" / "packages" / "matching" / "src" / "score.ts"
 ENGINE_GATES = ROOT / "applyos" / "packages" / "matching" / "src" / "gates.ts"
+ENGINE_EXPLAIN = ROOT / "applyos" / "packages" / "matching" / "src" / "explain.ts"
+RUST_SCORING = ROOT / "applyos-rs" / "crates" / "core" / "src" / "scoring.rs"
+RUST_CLI_MAIN = ROOT / "applyos-rs" / "crates" / "cli" / "src" / "main.rs"
+RUST_MCP = ROOT / "applyos-rs" / "crates" / "cli" / "src" / "mcp.rs"
 MANIFEST = ROOT / "docs" / "parity-known-differences.json"
 
 STAGES = ("student", "fresher", "experienced", "remote-global")
@@ -282,6 +286,72 @@ def compare_gates(label: str, spec: list, other: list) -> list:
     return diffs
 
 
+
+# ------------------------------------------------------------- Rust parity
+#
+# ADR-0012 (2026-12-10): the parity gate must see the Rust engine too.
+# Before this, spec_parity parsed only TS, so Rust-only semantic drift
+# (renormalized denominators, a seniority veto inside eligibility, a 10th
+# stale gate, short gate ids, a different default stage) passed green.
+# These are INVARIANTS: any hit is a broken invariant, never a known diff.
+
+ADVISORY_GATE_IDS = {"stale"}  # standalone advisory (stale_gate), never in runGates
+
+
+def rust_semantics_diffs(canonical_gates, scoring_text=None, cli_text=None,
+                         mcp_text=None, explain_text=None):
+    """ADR-0012 semantic invariants for the Rust engine (+ TS explain)."""
+    if scoring_text is None:
+        scoring_text = RUST_SCORING.read_text(encoding="utf-8")
+    if cli_text is None:
+        cli_text = RUST_CLI_MAIN.read_text(encoding="utf-8")
+    if mcp_text is None:
+        mcp_text = RUST_MCP.read_text(encoding="utf-8")
+    if explain_text is None:
+        explain_text = ENGINE_EXPLAIN.read_text(encoding="utf-8")
+
+    diffs = []
+    canonical = list(canonical_gates)
+    emitted = set(re.findall(r'(?:gate:\s*"|pass\("|not_evaluated\(")([a-z][a-z-]*)', scoring_text))
+    for gid in canonical:
+        if gid not in emitted:
+            diffs.append(f"rust: canonical gate '{gid}' is never emitted by scoring.rs")
+    for gid in sorted(emitted - set(canonical) - ADVISORY_GATE_IDS):
+        diffs.append(f"rust: scoring.rs emits non-canonical gate id '{gid}'")
+    for short in ("notice", "timezone", "ctc"):
+        if short in emitted:
+            diffs.append(f"rust: scoring.rs emits short gate id '{short}' (canonical ids only, ADR-0012)")
+    if "/ total_weight" in scoring_text or "total_weight" in scoring_text:
+        diffs.append("rust: scoring.rs renormalizes weights (total_weight) — ADR-0012 forbids it")
+    if "totalWeight" in explain_text or "effective(" in explain_text and "const effective" in explain_text:
+        diffs.append("engine: explain.ts renormalizes weights (totalWeight) — ADR-0012 forbids it")
+    if "seniority mismatch" in scoring_text:
+        diffs.append("rust: scoring.rs has a seniority veto inside eligibility — ADR-0012 removes it")
+    if "gates.push(stale_gate" in scoring_text:
+        diffs.append("rust: scoring.rs appends the stale advisory to the gate list — ADR-0012 forbids it")
+    for label, text in (("main.rs", cli_text), ("mcp.rs", mcp_text)):
+        if 'unwrap_or_else(|| "fresher"' in text:
+            diffs.append(f"rust: {label} defaults the candidate stage to 'fresher' (spec/TS default is 'experienced')")
+    if "load_from_cwd" not in scoring_text and "from_embedded" not in scoring_text:
+        diffs.append("rust: scoring.rs no longer loads framework/scoring.json (load_from_cwd/from_embedded)")
+    # D-A4 (implemented 2026-12-11): the Rust robots gate must stay wired
+    # into the shared fetch helper, and the warn-only interim text must
+    # not come back.
+    providers_lib = Path(__file__).resolve().parent.parent / "applyos-rs/crates/providers/src/lib.rs"
+    robots_rs = providers_lib.parent / "robots.rs"
+    if providers_lib.is_file() and robots_rs.is_file():
+        lib_text = providers_lib.read_text(encoding="utf-8")
+        if "check_robots(client, raw_url)" not in lib_text:
+            diffs.append("rust: providers fetch helper no longer robots-gates (D-A4 broken)")
+        if "robots disallow" not in robots_rs.read_text(encoding="utf-8"):
+            diffs.append("rust: providers/robots.rs lost the 'robots disallow' verdict (D-A4 broken)")
+    else:
+        diffs.append("rust: providers robots module missing (D-A4 broken)")
+    if "robots gate not enforced" in cli_text:
+        diffs.append("rust: cli warns robots is unenforced — D-A4 gate regressed to warn-only")
+    return diffs
+
+
 # ------------------------------------------------------------------ report
 
 def build_report() -> dict:
@@ -316,6 +386,8 @@ def build_report() -> dict:
         invariants.append({"area": "weights", "detail": diff})
     for diff in compare_bands("tooling vs canonical", canonical["bands"], py_bands):
         invariants.append({"area": "bands", "detail": diff})
+    for diff in rust_semantics_diffs(canonical["gates"]):
+        invariants.append({"area": "rust-semantics", "detail": diff})
 
     # DIFFERENCES: the engine's divergence from the canonical tables. These
     # are the ones the manifest enumerates.
@@ -336,6 +408,8 @@ def build_report() -> dict:
         agreements.append("the spec and the tooling both match framework/scoring.json's gate list exactly")
     if delegated:
         agreements.append("the engine reads weights and bands from framework/scoring.json, so all three layers share one table")
+    if not any(d["area"] == "rust-semantics" for d in invariants):
+        agreements.append("the Rust engine parses to the same ADR-0012 semantics (canonical gate ids, no renormalization, no seniority veto, no stale gate, experienced default)")
 
     return {
         "spec": {

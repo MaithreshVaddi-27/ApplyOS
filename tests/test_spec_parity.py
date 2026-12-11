@@ -233,6 +233,27 @@ class HarnessFiresTests(unittest.TestCase):
                         [k["detail"] for k in split["known"]], known_ids)
 
 
+class RustSemanticsTests(unittest.TestCase):
+    def test_real_rust_matches_adr0012(self):
+        report = spec_parity.build_report()
+        self.assertEqual(
+            [i for i in report["invariants"] if i["area"] == "rust-semantics"], [])
+
+    def test_renormalization_and_seniority_veto_would_be_caught(self):
+        diffs = spec_parity.rust_semantics_diffs(
+            ["eligibility", "notice-period"],
+            scoring_text='gate: "notice".into() let x = w / total_weight; "seniority mismatch" gates.push(stale_gate(',
+            cli_text='unwrap_or_else(|| "fresher".into())',
+            mcp_text="",
+            explain_text="const totalWeight = 1;",
+        )
+        joined = "\n".join(diffs)
+        self.assertIn("renormalizes", joined)
+        self.assertIn("seniority", joined)
+        self.assertIn("short gate id", joined)
+        self.assertIn("fresher", joined)
+
+
 class RealRepositoryTests(unittest.TestCase):
     def test_the_parity_command_exits_zero_on_the_real_repository(self):
         self.assertEqual(spec_parity.main(["--quiet"]), 0)

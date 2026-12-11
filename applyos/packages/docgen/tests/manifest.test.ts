@@ -25,6 +25,14 @@ test("a manifest records every claim, its source and the delivery facts", () => 
   expect(m.ats).toEqual({ extractable: true, chars: pack.resumeMarkdown.length });
 });
 
+test("contentSha256 identifies the exact document: stable, and changes when markdown changes", async () => {
+  const { createHash } = await import("node:crypto");
+  const m = buildManifest(pack);
+  expect(m.contentSha256).toBe(createHash("sha256").update(pack.resumeMarkdown, "utf8").digest("hex"));
+  expect(buildManifest(pack).contentSha256).toBe(m.contentSha256);
+  expect(buildManifest({ ...pack, resumeMarkdown: `${pack.resumeMarkdown} ` }).contentSha256).not.toBe(m.contentSha256);
+});
+
 test("an unsourced claim is recorded in ungrounded, never silently grounded", () => {
   const m = buildManifest({ ...pack, traces: [{ claim: "Saved 40%", source: "" }] });
   expect(m.claims[0].grounded).toBe(false);

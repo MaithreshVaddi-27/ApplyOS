@@ -11,7 +11,7 @@ import {
   bondGate,
   type Candidate,
 } from "../src/gates";
-import { scorePosting, skillOverlap, titleMatch, weightsFor } from "../src/score";
+import { parseJudgmentByUrl, parseJudgmentInput, scorePosting, skillOverlap, titleMatch, weightsFor } from "../src/score";
 import type { JobPosting } from "@applyos/core";
 
 const posting = (over: Partial<JobPosting> = {}): JobPosting => ({
@@ -158,19 +158,30 @@ describe("score", () => {
   test("title match echoes target words", () => {
     expect(titleMatch("Backend Intern (Python)", ["python", "backend"])).toBeGreaterThan(0.5);
   });
-  test("strong fit on matching survivor", () => {
+  test("strong fit on matching survivor with full judgment (ADR-0012)", () => {
     const g = runGates(posting(), "python backend developer with great pay", student, 60);
-    const s = scorePosting(g, student);
+    const s = scorePosting(g, student, {
+      version: "rubric-2",
+      dimensions: {
+        behavioral: { score: 0.9, reason: "collaborative team role" },
+        career: { score: 0.9, reason: "backend trajectory match" },
+      },
+    });
     expect(s.verdict).toBe("Strong Fit");
     expect(s.strengths.length).toBeGreaterThan(0);
+    // Without judgment the same posting is incomplete and cannot reach Strong:
+    // behavioural+career contribute 0 at canonical weight (no renormalization).
+    const partial = scorePosting(g, student);
+    expect(partial.verdict).not.toBe("Strong Fit");
+    expect(partial.explanation.notes.some((n) => n.includes("incomplete score"))).toBe(true);
   });
-  test("weak fit on thin match carries gaps", () => {
+  test("poor fit on thin match carries gaps (canonical weights, ADR-0012)", () => {
     const aged = posting({ postedDate: daysAgo(60) });
     const cand: Candidate = { stage: "student", skills: ["python", "go", "rust"], locations: ["Bengaluru"] };
     const g = runGates(aged, "unrelated work", cand, 90);
     expect(g.pass).toBe(true);
     const s = scorePosting(g, cand);
-    expect(s.verdict).toBe("Weak Fit");
+    expect(s.verdict).toBe("Poor Fit");
     expect(s.gaps.length).toBeGreaterThan(0);
   });
   test("the explanation sums to the score and names the model version", () => {
@@ -216,5 +227,16 @@ describe("score", () => {
     // A judge dimension absent from the input stays unevaluated, not zero.
     const partial = scorePosting(g, student, { version: "rubric-2", dimensions: { behavioral: judgment.dimensions.behavioral } });
     expect(partial.explanation.dimensions.find((d) => d.name === "career")?.status).toBe("not evaluated");
+  });
+  test("judgment file parsing fails loudly on malformed input (ADR-0012)", () => {
+    const ok = parseJudgmentInput({ version: "r1", dimensions: { behavioral: { score: 0.5, reason: "quoted" } } });
+    expect(ok.dimensions.behavioral.score).toBe(0.5);
+    expect(() => parseJudgmentInput({ dimensions: {} })).toThrow(/version/);
+    expect(() => parseJudgmentInput({ version: "r1", dimensions: { behavorial: { score: 0.5, reason: "x" } } })).toThrow(/unknown dimension/);
+    expect(() => parseJudgmentInput({ version: "r1", dimensions: { career: { score: 2, reason: "x" } } })).toThrow(/0\.\.1/);
+    expect(() => parseJudgmentInput({ version: "r1", dimensions: { career: { score: 0.5, reason: " " } } })).toThrow(/reason/);
+    const byUrl = parseJudgmentByUrl({ version: "r1", byUrl: { "https://x/1": { career: { score: 1, reason: "ok" } } } });
+    expect(byUrl.byUrl["https://x/1"].version).toBe("r1");
+    expect(() => parseJudgmentByUrl({ version: "r1", byUrl: [] })).toThrow(/byUrl/);
   });
 });

@@ -11,6 +11,21 @@ methodology files tell you which of your customized files a release touched.
 
 ### Added
 
+- **Phase 1 last mile + learning (2026-12-10/11; `docs/strategy-audit/13_IMPLEMENTATION_LOG.md`).**
+  Zero-token liveness (`rank --liveness`, TS+Rust; closed gated out, could-not-tell noted);
+  evidence-verified answer pack (`apply --answers`; fabricated quotes fail closed, EEO/
+  work-auth/salary/policy questions refused pre-model as "yours"); question memory
+  (`workspace/question_memory.jsonl`, `applyos questions`); outcome patterns
+  (`applyos patterns`, exact-URL gate join). ADR-0012 canonical score semantics completed
+  across TS/Rust/MCP with the parity gate now parsing Rust.
+- **Differentiators (2026-12-11; `14_DIFFERENTIATOR_EVALUATION.md`).** Ashby/Eightfold/
+  Salesforce parser contract tests; tag-gated binary-release workflow (3 OS + SHA256SUMS)
+  and CI `binary-smoke` job; `contentSha256` provenance in every Document Manifest;
+  default-off cover mode (`apply --cover`, governed 1-page template on both TeX legs).
+- **Deterministic posting-integrity gate (security re-audit 2026-12-11).**
+  `scanPostingIntegrity` surfaces hidden/instruction-shaped posting content on the pack
+  instead of relying on prose alone.
+
 - **`framework/scoring.json` — one canonical scoring table.** The dimensions, the stage
   weights, the verdict bands, and the gate definitions used to live in three places, and two
   of them had already drifted. They are data now, read by the spec layer's documentation, the
@@ -362,6 +377,18 @@ methodology files tell you which of your customized files a release touched.
 
 ### Fixed
 
+- **Leftover round (2026-12-11).** Rust robots gate implemented with TS-mirrored
+  semantics and a parity pin (closes D-A4 warn-only interim); Rust posting-integrity
+  mirror on the pack; Workday/Eightfold slug host-label validation; Slice seeded after
+  live verification (8 seeded companies); Bun pin 1.4.3 → verified 1.4.5; Dependabot
+  (GitHub Actions + Cargo); Windows PowerShell smoke twin wired into CI/release legs
+  (first execution is remote CI's).
+- **Re-audit fixes (2026-12-11).** Salesforce `detail` now throws `not-found` for unknown
+  refs instead of fabricating a row (found by the provider contract suite). Gitignore
+  coverage for `workspace/question_memory.jsonl`, the tracker sidecar, and deeper
+  `workspace/**/` state paths, with a `git check-ignore` regression test. README/
+  RELEASING/SETUP corrected against verified behaviour (command counts, CLI flags,
+  `check_contribution` scope, binary-release status, backup guidance).
 - **The living docs report the workflow routes, provider CLIs and CI jobs that exist.** The
   routing table in `AGENTS.md` has 14 routes (12 canonical command specs plus the skill-backed
   `/scrape` and `/upskill`), but `docs/IMPLEMENTATION_STATUS.md` counted 13, listed 13 OpenCode

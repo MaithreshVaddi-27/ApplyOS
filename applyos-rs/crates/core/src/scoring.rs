@@ -70,8 +70,10 @@ pub struct ScoringModel {
 /// Test fixtures only — production entry points load via
 /// `load_from_cwd`/`from_file` (ADR-0011 H1-02). Never substitute these
 /// hand-mirrored values for missing framework input at runtime.
-impl Default for ScoringModel {
-    fn default() -> Self {
+/// Deliberately NOT `Default` (ADR-0012): the compiler should make the
+/// silent-substitution path impossible outside tests.
+impl ScoringModel {
+    pub fn test_fixtures() -> Self {
         let mut stage_weights = HashMap::new();
         stage_weights.insert("student".into(), StageWeights { technical: 0.30, experience: 0.15, behavioral: 0.15, career: 0.40 });
         stage_weights.insert("fresher".into(), StageWeights { technical: 0.35, experience: 0.20, behavioral: 0.15, career: 0.30 });
@@ -110,7 +112,7 @@ impl ScoringModel {
     /// Load scoring tables preferring an on-disk checkout (cwd, then parent,
     /// so repo workspaces always win), falling back to the embedded copy.
     /// Errors only when the embedded copy itself is unreadable — production
-    /// callers must not substitute `ScoringModel::default()` for this.
+    /// callers must not substitute `ScoringModel::test_fixtures()` for this.
     pub fn load_from_cwd(cwd: &Path) -> Result<Self> {
         for p in [
             cwd.join("framework").join("scoring.json"),
@@ -167,8 +169,74 @@ pub struct EvaluationResult {
     pub strengths: Vec<String>,
     pub gaps: Vec<String>,
     /// H3 explain-parity: dimension rows mirroring TS `explainDimensions`.
-    /// Behavioral/career are `not evaluated` here (no judgment input in Rust).
+    /// Behavioural/career are `not evaluated` unless a judgment input was supplied.
     pub explanation: Vec<ExplainedDimension>,
+    /// Rubric version when a judgment input contributed (ADR-0012).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub judgment_version: Option<String>,
+    /// Non-dimension observations (e.g. liveness could-not-tell, Phase 1.3).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
+}
+
+/// One judged dimension (TS `JudgmentInput` mirror, ADR-0012).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct JudgmentDimension {
+    pub score: f64,
+    pub reason: String,
+}
+
+/// Versioned agent judgment: behavioural/career scores with quoted reasons.
+/// The core combines it; it never re-derives judgment.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct JudgmentInput {
+    pub version: String,
+    pub dimensions: std::collections::HashMap<String, JudgmentDimension>,
+}
+
+impl JudgmentInput {
+    /// Validate an untrusted JSON judgment file. Fails loudly on malformed
+    /// input — a typo'd dimension must never silently lose its quote.
+    pub fn parse(raw: &serde_json::Value) -> Result<Self, String> {
+        let obj = raw.as_object().ok_or("judgment: expected a JSON object {version, dimensions}")?;
+        let version = obj.get("version").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty())
+            .ok_or("judgment: version must be a non-empty string")?.to_string();
+        let dims = obj.get("dimensions").and_then(|v| v.as_object())
+            .ok_or("judgment: dimensions must be an object")?;
+        let mut dimensions = std::collections::HashMap::new();
+        for (name, value) in dims {
+            if name != "behavioral" && name != "career" {
+                return Err(format!("judgment: unknown dimension {name:?} (only behavioral, career)"));
+            }
+            let d = value.as_object().ok_or_else(|| format!("judgment: dimensions.{name} must be {{score, reason}}"))?;
+            let score = d.get("score").and_then(|v| v.as_f64())
+                .filter(|s| s.is_finite() && (0.0..=1.0).contains(s))
+                .ok_or_else(|| format!("judgment: dimensions.{name}.score must be a number 0..1"))?;
+            let reason = d.get("reason").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty())
+                .ok_or_else(|| format!("judgment: dimensions.{name}.reason must be a non-empty quoted reason"))?
+                .to_string();
+            dimensions.insert(name.clone(), JudgmentDimension { score, reason });
+        }
+        if dimensions.is_empty() {
+            return Err("judgment: dimensions must supply behavioral and/or career".into());
+        }
+        Ok(Self { version, dimensions })
+    }
+}
+
+/// Parse a batch judgment file `{version, byUrl:{"<url>":{behavioral, career}}}`.
+pub fn parse_judgment_by_url(raw: &serde_json::Value) -> Result<std::collections::HashMap<String, JudgmentInput>, String> {
+    let obj = raw.as_object().ok_or("judgment: expected {version, byUrl}")?;
+    let version = obj.get("version").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty())
+        .ok_or("judgment: version must be a non-empty string")?;
+    let by_url = obj.get("byUrl").and_then(|v| v.as_object())
+        .ok_or("judgment: byUrl must be an object keyed by posting URL")?;
+    let mut out = std::collections::HashMap::new();
+    for (url, dims) in by_url {
+        let wrapped = serde_json::json!({ "version": version, "dimensions": dims });
+        out.insert(url.clone(), JudgmentInput::parse(&wrapped)?);
+    }
+    Ok(out)
 }
 
 /// One scored dimension's derivation (TS `ExplainedDimension`).
@@ -193,11 +261,11 @@ pub struct DimensionInput {
     pub evidence: String,
 }
 
-/// TS `notEvaluated`: a dimension the core did not evaluate.
+/// TS `notEvaluated`: a dimension the core did not evaluate. Canonical weight retained (ADR-0012).
 pub fn not_evaluated_dimension(name: &str, canonical_weight: f64) -> ExplainedDimension {
     ExplainedDimension {
         name: name.to_string(),
-        weight: 0.0,
+        weight: canonical_weight,
         canonical_weight,
         raw: 0.0,
         contribution: 0.0,
@@ -206,30 +274,21 @@ pub fn not_evaluated_dimension(name: &str, canonical_weight: f64) -> ExplainedDi
     }
 }
 
-/// TS `explainDimensions`: unevaluated dimensions leave the denominator.
+/// TS `explainDimensions` (ADR-0012): canonical weights always; no
+/// renormalization. Unevaluated dimensions keep weight, contribute 0.
 pub fn explain_dimensions(inputs: &[DimensionInput]) -> Vec<ExplainedDimension> {
-    let total_weight: f64 = inputs
-        .iter()
-        .filter(|d| !d.evidence.trim().is_empty())
-        .map(|d| d.canonical_weight)
-        .sum();
     inputs
         .iter()
         .map(|d| {
             if d.evidence.trim().is_empty() {
                 return not_evaluated_dimension(&d.name, d.canonical_weight);
             }
-            let weight = if total_weight > 0.0 && d.canonical_weight > 0.0 {
-                d.canonical_weight / total_weight
-            } else {
-                0.0
-            };
             ExplainedDimension {
                 name: d.name.clone(),
-                weight,
+                weight: d.canonical_weight,
                 canonical_weight: d.canonical_weight,
                 raw: d.raw,
-                contribution: weight * d.raw,
+                contribution: d.canonical_weight * d.raw,
                 evidence: d.evidence.clone(),
                 status: "scored".to_string(),
             }
@@ -371,46 +430,6 @@ pub fn language_gate(description: &str) -> GateResult {
     pass("language")
 }
 
-fn parse_required_min_years(lower: &str) -> Option<u32> {
-    let bytes = lower.as_bytes();
-    for (idx, _) in lower.match_indices("year") {
-        // Scan backwards over optional whitespace, optional '+'/'-', and digits.
-        let mut end = idx;
-        while end > 0 && bytes[end - 1].is_ascii_whitespace() {
-            end -= 1;
-        }
-        if end > 0 && matches!(bytes[end - 1], b'+' | b'-') {
-            end -= 1;
-            while end > 0 && bytes[end - 1].is_ascii_whitespace() {
-                end -= 1;
-            }
-        }
-        let mut start = end;
-        while start > 0 && bytes[start - 1].is_ascii_digit() {
-            start -= 1;
-        }
-        if start == end {
-            continue;
-        }
-        let Ok(yrs) = lower[start..end].parse::<u32>() else {
-            continue;
-        };
-        if !(1..=30).contains(&yrs) {
-            continue;
-        }
-        // Check context after digits ("years of experience", "years experience", "yrs")
-        let after = &lower[idx..lower.len().min(idx + 32)];
-        let before = &lower[start.saturating_sub(24)..start];
-        if (after.contains("experience") || after.contains("exp") || before.contains("experience") || before.contains("minimum") || before.contains("at least"))
-            && !before.contains("bond")
-            && !before.contains("within")
-        {
-            return Some(yrs);
-        }
-    }
-    None
-}
-
 pub fn eligibility_gate(description: &str) -> GateResult {
     if description.trim().is_empty() {
         return not_evaluated("eligibility");
@@ -437,29 +456,12 @@ pub fn eligibility_gate(description: &str) -> GateResult {
     pass("eligibility")
 }
 
-/// Evaluate citizenship/clearance rules plus stage-appropriate experience-floor checks.
-pub fn eligibility_for_candidate(description: &str, candidate: &Candidate) -> GateResult {
-    let base = eligibility_gate(description);
-    if base.verdict != GateVerdict::PASS {
-        return base;
-    }
-    if candidate.stage == "fresher" || candidate.stage == "student" {
-        let lower = description.to_lowercase();
-        let threshold = if candidate.stage == "student" { 2 } else { 3 };
-        if let Some(min_years) = parse_required_min_years(&lower) {
-            if min_years >= threshold {
-                return GateResult {
-                    gate: "eligibility".into(),
-                    verdict: GateVerdict::FAIL,
-                    note: format!(
-                        "seniority mismatch: posting asks for {min_years}+ years experience (stage '{}')",
-                        candidate.stage
-                    ),
-                };
-            }
-        }
-    }
-    base
+/// Citizenship/clearance eligibility only (ADR-0012). Seniority/experience
+/// floors are experience-dimension evidence, never an eligibility veto —
+/// the spec's eligibility gate is citizenship/residency/clearance. Kept as a
+/// named entry point for callers that pass a candidate; semantics = TS gate.
+pub fn eligibility_for_candidate(description: &str, _candidate: &Candidate) -> GateResult {
+    eligibility_gate(description)
 }
 
 /// Word tokens (byte ranges) of `lower`, for proximity-based gate checks.
@@ -725,13 +727,13 @@ pub fn bond_gate(description: &str) -> GateResult {
 
 pub fn notice_gate(description: &str, candidate: &Candidate) -> GateResult {
     if candidate.stage != "experienced" {
-        return pass("notice");
+        return pass("notice-period");
     }
     let Some(cand_days) = candidate.notice_period_days else {
-        return pass("notice");
+        return pass("notice-period");
     };
     if description.trim().is_empty() {
-        return not_evaluated("notice");
+        return not_evaluated("notice-period");
     }
     let lower = description.to_lowercase();
     for sentence in lower.split(['.', ';', '\n']) {
@@ -744,7 +746,7 @@ pub fn notice_gate(description: &str, candidate: &Candidate) -> GateResult {
                 let mult: u32 = if w[1].starts_with("month") { 30 } else if w[1].starts_with("week") { 7 } else if w[1].starts_with("day") { 1 } else { 0 };
                 if mult > 0 && n.saturating_mul(mult) > cand_days {
                     return GateResult {
-                        gate: "notice".into(),
+                        gate: "notice-period".into(),
                         verdict: GateVerdict::FLAG,
                         note: format!("notice period \"{} {}\" exceeds {cand_days}d", w[0], w[1]),
                     };
@@ -752,15 +754,15 @@ pub fn notice_gate(description: &str, candidate: &Candidate) -> GateResult {
             }
         }
     }
-    pass("notice")
+    pass("notice-period")
 }
 
 pub fn timezone_gate(description: &str, candidate: &Candidate) -> GateResult {
     if candidate.stage != "remote-global" {
-        return pass("timezone");
+        return pass("timezone-overlap");
     }
     if description.trim().is_empty() {
-        return not_evaluated("timezone");
+        return not_evaluated("timezone-overlap");
     }
     let lower = description.to_lowercase();
     for sentence in lower.split(['.', ';', '\n']) {
@@ -768,20 +770,20 @@ pub fn timezone_gate(description: &str, candidate: &Candidate) -> GateResult {
             continue;
         }
         if sentence.contains("async") || sentence.contains("flexible hours") || sentence.contains("no overlap required") {
-            return pass("timezone");
+            return pass("timezone-overlap");
         }
         if let Some(tz) = &candidate.timezone {
             if sentence.contains(&tz.to_lowercase()) {
-                return pass("timezone");
+                return pass("timezone-overlap");
             }
         }
         return GateResult {
-            gate: "timezone".into(),
+            gate: "timezone-overlap".into(),
             verdict: GateVerdict::FLAG,
             note: format!("timezone requirement: \"{}\"", sentence.trim()),
         };
     }
-    pass("timezone")
+    pass("timezone-overlap")
 }
 
 /// Tracking parameters dropped by `normalizeUrl` in
@@ -1149,6 +1151,23 @@ pub fn evaluate_posting(
     evaluate_posting_with_options(title, description, location, None, None, candidate, model)
 }
 
+/// Evaluate with an explicit versioned judgment input (ADR-0012). Behavioural/
+/// career dimensions are scored only from `judgment`; without it they stay
+/// `not evaluated` at canonical weight (contribution 0, flagged in gaps).
+#[allow(clippy::too_many_arguments)]
+pub fn evaluate_posting_with_judgment(
+    title: &str,
+    description: &str,
+    location: Option<&str>,
+    posted_date: Option<&str>,
+    max_age_days: Option<i64>,
+    candidate: &Candidate,
+    model: &ScoringModel,
+    judgment: Option<&JudgmentInput>,
+) -> EvaluationResult {
+    evaluate_inner(title, description, location, posted_date, max_age_days, candidate, model, judgment)
+}
+
 /// Extended posting evaluation accepting optional `posted_date` and `max_age_days` staleness window.
 pub fn evaluate_posting_with_options(
     title: &str,
@@ -1159,7 +1178,21 @@ pub fn evaluate_posting_with_options(
     candidate: &Candidate,
     model: &ScoringModel,
 ) -> EvaluationResult {
-    let mut gates = vec![
+    evaluate_inner(title, description, location, posted_date, max_age_days, candidate, model, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn evaluate_inner(
+    title: &str,
+    description: &str,
+    location: Option<&str>,
+    posted_date: Option<&str>,
+    max_age_days: Option<i64>,
+    candidate: &Candidate,
+    model: &ScoringModel,
+    judgment: Option<&JudgmentInput>,
+) -> EvaluationResult {
+    let gates = vec![
         eligibility_for_candidate(description, candidate),
         location_gate(location, candidate),
         language_gate(description),
@@ -1170,10 +1203,10 @@ pub fn evaluate_posting_with_options(
         notice_gate(description, candidate),
         timezone_gate(description, candidate),
     ];
-    if posted_date.is_some() || max_age_days.is_some() {
-        let today = chrono::Local::now().date_naive();
-        gates.push(stale_gate(posted_date, max_age_days.unwrap_or(30), today));
-    }
+    // ADR-0012: `stale` is a standalone advisory (stale_gate), never a member
+    // of the nine gates — mirroring TS runGates. Callers that want the flag
+    // call stale_gate() themselves; freshness text surfaces via gaps below.
+    let _ = (posted_date, max_age_days);
     let pass = gates.iter().all(|g| g.verdict != GateVerdict::FAIL);
 
     let text = format!("{title} {description}").to_lowercase();
@@ -1254,10 +1287,22 @@ pub fn evaluate_posting_with_options(
     let explanation = explain_dimensions(&[
         DimensionInput { name: "technical".into(), canonical_weight: weights.technical, raw: tech_raw, evidence: technical_evidence },
         DimensionInput { name: "experience".into(), canonical_weight: weights.experience, raw: exp_raw, evidence: experience_evidence },
-        DimensionInput { name: "behavioral".into(), canonical_weight: weights.behavioral, raw: 0.0, evidence: String::new() },
-        DimensionInput { name: "career".into(), canonical_weight: weights.career, raw: 0.0, evidence: String::new() },
+        DimensionInput { name: "behavioral".into(), canonical_weight: weights.behavioral, raw: judgment_dim(judgment, "behavioral").0, evidence: judgment_dim(judgment, "behavioral").1 },
+        DimensionInput { name: "career".into(), canonical_weight: weights.career, raw: judgment_dim(judgment, "career").0, evidence: judgment_dim(judgment, "career").1 },
     ]);
+    let unevaluated: Vec<&str> = explanation.iter().filter(|d| d.status != "scored").map(|d| d.name.as_str()).collect();
+    if !unevaluated.is_empty() {
+        gaps.push(format!("incomplete score: {} not evaluated (no judgment input or no quoted evidence); canonical weights applied, missing dimensions contribute 0", unevaluated.join(", ")));
+    }
+    if let (Some(pd), Some(ma)) = (posted_date, max_age_days) {
+        let today = chrono::Local::now().date_naive();
+        let sg = stale_gate(Some(pd), ma, today);
+        if sg.verdict == GateVerdict::FLAG {
+            gaps.push(sg.note);
+        }
+    }
     let score = explained_score(&explanation);
+    let judgment_version = judgment.map(|j| j.version.clone());
 
     EvaluationResult {
         score,
@@ -1267,7 +1312,19 @@ pub fn evaluate_posting_with_options(
         strengths: hits,
         gaps,
         explanation,
+        judgment_version,
+        notes: Vec::new(),
     }
+}
+
+/// (raw, evidence) for a judged dimension; (0, "") when absent. Mirrors TS
+/// scorePosting: non-finite scores clamp to 0, out-of-range clamp to 0..1.
+fn judgment_dim(judgment: Option<&JudgmentInput>, name: &str) -> (f64, String) {
+    let Some(j) = judgment else { return (0.0, String::new()) };
+    let Some(d) = j.dimensions.get(name) else { return (0.0, String::new()) };
+    if d.reason.trim().is_empty() { return (0.0, String::new()); }
+    let raw = if d.score.is_finite() { d.score.clamp(0.0, 1.0) } else { 0.0 };
+    (raw, d.reason.clone())
 }
 
 #[cfg(test)]
@@ -1287,7 +1344,7 @@ mod tests {
 
     #[test]
     fn enforces_all_hard_and_soft_gates() {
-        let model = ScoringModel::default();
+        let model = ScoringModel::test_fixtures();
         let cand = Candidate {
             stage: "fresher".into(),
             skills: vec!["Python".into(), "SQL".into()],
@@ -1343,7 +1400,7 @@ mod tests {
         assert_eq!(compensation_gate("Compensation: $140,000 per year", &global_cand).verdict, GateVerdict::PASS);
 
         // Band aligns with rounded score cleanly.
-        let model = ScoringModel::default();
+        let model = ScoringModel::test_fixtures();
         assert_eq!(model.band_for(60.0), Band::GoodFit);
 
         // Broad candidate profiles are scored against JD-requested skills, not penalized for extra skills.
@@ -1365,13 +1422,15 @@ mod tests {
             &broad,
             &model,
         );
-        // H3 score-parity: TS canonical semantics (substring hits 4/12 incl.
-        // "sql" inside "PostgreSQL", experience not evaluated) give 33.
-        assert_eq!(eval_jd.score, 33.0, "expected TS-parity score 33, got {}", eval_jd.score);
-        assert_eq!(eval_jd.verdict, Band::WeakFit);
-        assert!(eval_jd.gaps.is_empty());
+        // ADR-0012 canonical semantics (substring hits 4/12 incl. "sql" inside
+        // "PostgreSQL", experience+judgment dimensions contribute 0) give 12.
+        assert_eq!(eval_jd.score, 12.0, "expected canonical score 12, got {}", eval_jd.score);
+        assert_eq!(eval_jd.verdict, Band::PoorFit);
+        assert!(eval_jd.gaps.iter().all(|g| g.contains("incomplete score")), "gaps: {:?}", eval_jd.gaps);
 
-        // Fresher seniority guard vetoes roles requiring 5+ years experience.
+        // ADR-0012: seniority is NOT an eligibility veto (spec eligibility =
+        // citizenship/clearance only); stale is a standalone advisory, never
+        // one of the nine gates.
         let senior_jd = evaluate_posting_with_options(
             "Senior Platform Engineer",
             "Minimum 5+ years of experience with Go and Kubernetes required.",
@@ -1381,9 +1440,12 @@ mod tests {
             &broad,
             &model,
         );
-        assert!(!senior_jd.pass);
-        assert_eq!(senior_jd.gates.iter().find(|g| g.gate == "eligibility").unwrap().verdict, GateVerdict::FAIL);
-        assert_eq!(senior_jd.gates.iter().find(|g| g.gate == "stale").unwrap().verdict, GateVerdict::FLAG);
+        assert!(senior_jd.pass, "experience floor must not veto via eligibility");
+        assert_eq!(senior_jd.gates.iter().find(|g| g.gate == "eligibility").unwrap().verdict, GateVerdict::PASS);
+        assert!(senior_jd.gates.iter().find(|g| g.gate == "stale").is_none(), "stale must not be a gate");
+        assert_eq!(senior_jd.gates.len(), 9);
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
+        assert_eq!(stale_gate(Some("2025-01-01"), 30, today).verdict, GateVerdict::FLAG);
     }
 
     #[test]
@@ -1416,7 +1478,7 @@ mod tests {
 
     #[test]
     fn evaluation_explanation_marks_judgment_dimensions_not_evaluated() {
-        let model = ScoringModel::default();
+        let model = ScoringModel::test_fixtures();
         let cand = Candidate {
             stage: "fresher".into(),
             skills: vec!["Python".into()],
@@ -1428,7 +1490,36 @@ mod tests {
         for name in ["behavioral", "career"] {
             let d = r.explanation.iter().find(|d| d.name == name).unwrap();
             assert_eq!(d.status, "not evaluated", "{name}");
-            assert_eq!(d.weight, 0.0, "{name}");
+            // Canonical weight retained, contribution 0 (ADR-0012).
+            assert_eq!(d.weight, d.canonical_weight, "{name}");
+            assert_eq!(d.contribution, 0.0, "{name}");
         }
+        assert!(r.gaps.iter().any(|g| g.contains("incomplete score")), "gaps: {:?}", r.gaps);
+        assert!(r.judgment_version.is_none());
+    }
+
+    #[test]
+    fn judgment_input_completes_dimensions_and_validates() {
+        let model = ScoringModel::test_fixtures();
+        let cand = Candidate {
+            stage: "fresher".into(),
+            skills: vec!["Python".into()],
+            locations: vec!["Bengaluru".into()],
+            ..Default::default()
+        };
+        let judgment = JudgmentInput::parse(&serde_json::json!({
+            "version": "rubric-2",
+            "dimensions": {
+                "behavioral": {"score": 0.9, "reason": "small team role"},
+                "career": {"score": 0.8, "reason": "backend trajectory"}
+            }
+        })).expect("valid judgment");
+        let r = evaluate_posting_with_judgment("Python Engineer", "We need Python.", Some("Bengaluru"), None, None, &cand, &model, Some(&judgment));
+        assert_eq!(r.judgment_version.as_deref(), Some("rubric-2"));
+        assert!(r.explanation.iter().all(|d| d.status == "scored"));
+        // Validation fails loudly (typo'd dimension, out-of-range score).
+        assert!(JudgmentInput::parse(&serde_json::json!({"version":"r","dimensions":{"behavorial":{"score":0.5,"reason":"x"}}})).is_err());
+        assert!(JudgmentInput::parse(&serde_json::json!({"version":"r","dimensions":{"career":{"score":2,"reason":"x"}}})).is_err());
+        assert!(parse_judgment_by_url(&serde_json::json!({"version":"r","byUrl":[]})).is_err());
     }
 }

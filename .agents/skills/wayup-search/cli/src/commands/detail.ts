@@ -13,9 +13,21 @@ export interface DetailOpts {
   format: "json" | "plain"
 }
 
+
+/** SSRF guard (audit 0.3): a detail URL is fetched verbatim, so its host must
+ * be the board's own domain. Posting-body URLs are never fetched (posting-guard). */
+function assertBoardHost(urlObj: URL): void {
+  const host = urlObj.hostname.toLowerCase()
+  const domain = new URL(BASE_URL).hostname.toLowerCase().replace(/^www\./, "")
+  if (host !== domain && !host.endsWith(`.${domain}`)) {
+    throw new Error(`refusing to fetch non-board URL host: ${host}`)
+  }
+}
+
 export function buildDetailUrl(idOrUrl: string): string {
   const trimmed = idOrUrl.trim()
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    assertBoardHost(new URL(trimmed))
     return trimmed
   }
   if (trimmed.startsWith("/")) {
@@ -25,7 +37,13 @@ export function buildDetailUrl(idOrUrl: string): string {
 }
 
 export async function runDetail(opts: DetailOpts): Promise<number> {
-  const url = buildDetailUrl(opts.id)
+  let url: string
+  try {
+    url = buildDetailUrl(opts.id)
+  } catch (e) {
+    writeError(e instanceof Error ? e.message : String(e), "INVALID_URL")
+    return 1
+  }
   const res = await fetchWithBackoff(url)
 
   if (!res || !res.ok) {

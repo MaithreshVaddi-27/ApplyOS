@@ -1,0 +1,53 @@
+%% Example Cover Letter - [YOUR_NAME]
+%% A ONE-PAGE cover letter for the optional cover mode (Q-C, default OFF).
+%% Enable only when the posting expects one or the user asks: experienced and
+%% global-remote applications commonly do; Indian mass-recruiter and student
+%% applications usually do not, and the mode stays off there by default.
+%%
+%% Discipline mirrors the resume: every substantive sentence traces to the
+%% profile (bullets are copied from the grounded CV, never upgraded), the
+%% page budget is hard (1 page, enforced in CI on both TeX legs), and gaps
+%% are acknowledged in the pack, never dressed up as strengths here.
+%%
+%% SETUP: Run /setup to populate this with your actual information.
+%% Compile with: lualatex cover_example.tex
+
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[margin=1in]{geometry}
+\usepackage[hidelinks]{hyperref}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{10pt}
+
+\begin{document}
+
+{\LARGE\textbf{[First] [Last]}}\\[4pt]
+[City, State] \textperiodcentered\ [your.email@example.com] \textperiodcentered\ +91 XXXXX XXXXX
+
+\vspace{18pt}
+[Date]
+
+\vspace{6pt}
+Dear [Hiring Team Name or Company] team,
+
+I am applying for the [Role Title] position at [Company]. [One sentence naming the single strongest match between your grounded experience and this posting -- the same claim the CV leads with, not a new one.]
+
+My relevant work includes the following:
+\begin{itemize}
+  \item [First traced achievement, copied from the submitted CV -- verbatim, same numbers, same scope.]
+  \item [Second traced achievement, strongest match to a stated requirement of this posting.]
+  \item [Third traced achievement, or delete this bullet. Three is a ceiling, not a quota.]
+\end{itemize}
+
+[One short paragraph on fit: how the experience above maps to what the posting asks for, in the posting's own terms. Claims only -- no flattery, no invented enthusiasm metrics, no mention of skills the CV does not evidence.]
+
+I would welcome the opportunity to discuss how this background fits your team. Thank you for your consideration.
+
+\vspace{14pt}
+Sincerely,
+
+[First] [Last]
+
+\end{document}

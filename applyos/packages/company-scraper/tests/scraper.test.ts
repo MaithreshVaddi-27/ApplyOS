@@ -16,9 +16,10 @@ afterEach(() => {
 });
 
 describe("registry", () => {
-  test("Phase 4.8: reads the seven seeded boards from the unified registry", () => {
+  test("Phase 4.8: reads the eight seeded boards from the unified registry", () => {
     const companies = loadRegistry();
-    expect(companies).toHaveLength(7);
+    expect(companies).toHaveLength(8);
+    expect(companies.some((c) => c.company === "Slice" && c.board === "greenhouse")).toBe(true);
     expect(companies.some((c) => c.company === "JioStar" && c.board === "workday")).toBe(true);
   });
   test("parses flat entries and resolves filters", () => {
@@ -249,7 +250,7 @@ describe("company fan-out budgets (offline)", () => {
   test("unbudgeted run visits every seed without a budget note", async () => {
     stubGreenhouse();
     const r = await runCompanySearch({ board: "greenhouse" });
-    expect(r.results).toHaveLength(6);
+    expect(r.results).toHaveLength(8); // 4 greenhouse seeds (Groww, Stripe, Figma, Slice) × 2 stubbed jobs
     expect(r.meta.notes.some((n) => n.portal === "budget")).toBe(false);
   });
   test("maxRows stops the fan-out loudly once reached", async () => {
@@ -261,7 +262,7 @@ describe("company fan-out budgets (offline)", () => {
   test("a generous deadline never trips", async () => {
     stubGreenhouse();
     const r = await runCompanySearch({ board: "greenhouse", deadlineMs: 3_600_000 });
-    expect(r.results).toHaveLength(6);
+    expect(r.results).toHaveLength(8); // 4 greenhouse seeds (Groww, Stripe, Figma, Slice) × 2 stubbed jobs
     expect(r.meta.notes.some((n) => n.portal === "budget")).toBe(false);
   });
 });

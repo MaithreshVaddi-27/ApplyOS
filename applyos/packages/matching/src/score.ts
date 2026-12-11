@@ -5,8 +5,9 @@
 // The four dimensions come from framework/scoring.json. The core computes the
 // deterministic ones (technical from skill overlap, experience from the title)
 // and combines a versioned judgment input for behavioral and career. The core
-// never re-derives judgment, and a dimension with no quoted evidence is reported
-// as "not evaluated" rather than scored zero.
+// never re-derives judgment. A dimension with no quoted evidence is reported
+// as "not evaluated", contributes 0 at its canonical weight, and flags the
+// score incomplete (ADR-0012 — no renormalization).
 import { ageInDays } from "@applyos/core";
 import type { JobPosting } from "@applyos/core";
 import type { Candidate, GatedPosting } from "./gates";
@@ -22,6 +23,49 @@ export interface JudgmentInput {
   readonly dimensions: Record<string, { score: number; reason: string }>;
   /** Version of the judging rubric, echoed in the explanation. */
   readonly version: string;
+}
+
+/**
+ * Parse + validate a judgment file (ADR-0012). Fails loudly on malformed
+ * input — a typo'd dimension name must never silently lose its quote.
+ * Single form: `{version, dimensions:{behavioral:{score,reason}, career:{...}}}`.
+ */
+export function parseJudgmentInput(raw: unknown): JudgmentInput {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("judgment: expected a JSON object {version, dimensions}");
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.version !== "string" || !obj.version.trim()) throw new Error("judgment: version must be a non-empty string");
+  const dims = obj.dimensions;
+  if (!dims || typeof dims !== "object" || Array.isArray(dims)) throw new Error("judgment: dimensions must be an object");
+  const dimensions: Record<string, { score: number; reason: string }> = {};
+  for (const [name, value] of Object.entries(dims as Record<string, unknown>)) {
+    if (name !== "behavioral" && name !== "career") throw new Error(`judgment: unknown dimension "${name}" (only behavioral, career)`);
+    if (!value || typeof value !== "object") throw new Error(`judgment: dimensions.${name} must be {score, reason}`);
+    const d = value as Record<string, unknown>;
+    if (typeof d.score !== "number" || !Number.isFinite(d.score) || d.score < 0 || d.score > 1) {
+      throw new Error(`judgment: dimensions.${name}.score must be a number 0..1`);
+    }
+    if (typeof d.reason !== "string" || !d.reason.trim()) throw new Error(`judgment: dimensions.${name}.reason must be a non-empty quoted reason`);
+    dimensions[name] = { score: d.score, reason: d.reason };
+  }
+  if (!Object.keys(dimensions).length) throw new Error("judgment: dimensions must supply behavioral and/or career");
+  return { version: obj.version, dimensions };
+}
+
+/**
+ * Parse a batch judgment file: `{version, byUrl:{"<posting url>":{behavioral, career}}}`.
+ * Each entry is validated by the same rules as a single judgment.
+ */
+export function parseJudgmentByUrl(raw: unknown): { version: string; byUrl: Record<string, JudgmentInput> } {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("judgment: expected {version, byUrl}");
+  const obj = raw as Record<string, unknown>;
+  if (typeof obj.version !== "string" || !obj.version.trim()) throw new Error("judgment: version must be a non-empty string");
+  const byUrlRaw = obj.byUrl;
+  if (!byUrlRaw || typeof byUrlRaw !== "object" || Array.isArray(byUrlRaw)) throw new Error("judgment: byUrl must be an object keyed by posting URL");
+  const byUrl: Record<string, JudgmentInput> = {};
+  for (const [url, dims] of Object.entries(byUrlRaw as Record<string, unknown>)) {
+    byUrl[url] = parseJudgmentInput({ version: obj.version, dimensions: dims });
+  }
+  return { version: obj.version, byUrl };
 }
 
 export type Verdict = "Strong Fit" | "Good Fit" | "Moderate Fit" | "Weak Fit" | "Poor Fit";
@@ -117,6 +161,12 @@ export function scorePosting(g: GatedPosting, candidate: Candidate, judgment?: J
   const score = Math.round(100 * dimensions.reduce((sum, d) => sum + d.contribution, 0));
   explanation.band = bandFor(score);
 
+  const unevaluated = dimensions.filter((d) => d.status !== "scored").map((d) => d.name);
+  if (unevaluated.length) {
+    explanation.notes.push(
+      `incomplete score: ${unevaluated.join(", ")} not evaluated (no judgment input or no quoted evidence); canonical weights applied, missing dimensions contribute 0`,
+    );
+  }
   const note = freshnessNote(g.posting.postedDate);
   if (note) explanation.notes.push(note);
 

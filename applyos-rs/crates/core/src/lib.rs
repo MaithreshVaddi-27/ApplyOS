@@ -1,6 +1,8 @@
 //! ApplyOS Core: cross-platform paths, existing-LaTeX detection, SQLite + FTS5 persistence,
 //! and spec-parity scoring over `framework/scoring.json`.
 
+pub mod integrity;
+pub mod liveness;
 pub mod platform;
 pub mod scoring;
 pub mod security;
@@ -14,11 +16,15 @@ pub use platform::{
 pub use scoring::{
     batch_gate, bond_gate, collapse_plan, collapse_req_spread, compensation_gate,
     compute_dedupe_key, contains_word_ascii, eligibility_for_candidate, eligibility_gate,
-    evaluate_posting, evaluate_posting_with_options, explain_dimensions, explained_score,
-    language_gate, location_gate, normalize_url, notice_gate, stale_gate, stipend_gate,
-    timezone_gate, Band, Candidate, CollapsePlanEntry, CollapseRow, DimensionInput,
-    EvaluationResult, ExplainedDimension, GateResult, GateVerdict, ScoringModel,
+    evaluate_posting, evaluate_posting_with_judgment, evaluate_posting_with_options,
+    explain_dimensions, explained_score, language_gate, location_gate, normalize_url,
+    notice_gate, parse_judgment_by_url, stale_gate, stipend_gate, timezone_gate, Band,
+    Candidate, CollapsePlanEntry, CollapseRow, DimensionInput, EvaluationResult,
+    ExplainedDimension, GateResult, GateVerdict, JudgmentDimension, JudgmentInput,
+    ScoringModel,
 };
+pub use integrity::{scan_posting_integrity, IntegrityFinding};
+pub use liveness::{classify_liveness, LivenessResult, LivenessStatus};
 pub use security::{detect_board_host, validate_public_url, BoardKind, DetectedBoard};
 pub use store::{
     atomic_write, fts_sanitize_query, normalize_tracker_status, sanitize_csv_cell,

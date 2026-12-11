@@ -9,7 +9,7 @@ import {
   loadTrackerFile, migrateTracker, resolvePaths, TRACKER_SIDECAR, writeFileAtomic, writeTracker, writeTrackerFile,
 } from "@applyos/core";
 
-function resolveTrackerPath(): string {
+export function resolveTrackerPath(): string {
   const scope = process.argv.includes("--global") ? "global" : process.argv.includes("--project") ? "project" : "auto";
   if (scope === "auto" && existsSync("workspace/job_search_tracker.csv")) {
     return "workspace/job_search_tracker.csv";

@@ -1,6 +1,6 @@
 // Origin: clean-room 2026-10-07, own rank flow. Author: OpenCode agent.
-import type { JobPosting } from "@applyos/core";
-import { runGates, scorePosting, type Candidate, type ScoredPosting } from "@applyos/matching";
+import { checkLiveness, type JobPosting, type LivenessResult } from "@applyos/core";
+import { runGates, scorePosting, type Candidate, type JudgmentInput, type ScoredPosting } from "@applyos/matching";
 import { runUnifiedSearch } from "./scrape";
 
 export interface RankOptions {
@@ -17,6 +17,16 @@ export interface RankOptions {
   stipendFloor?: number;
   ctcFloor?: number;
   maxAge?: number;
+  /** Per-posting judgment keyed by posting URL (ADR-0012). Absent ⇒ incomplete score, flagged. */
+  judgmentByUrl?: Record<string, JudgmentInput>;
+  /**
+   * Zero-token liveness pre-check (Phase 1.3): closed postings are rejected
+   * before scoring; could-not-tell proceeds with a note. Off by default —
+   * it costs one bounded GET per posting.
+   */
+  liveness?: boolean;
+  /** Injected liveness probe (tests stub this; default fetches politely). */
+  livenessFn?: (url: string) => Promise<LivenessResult>;
   /** Injected pool source (tests stub this; default fans out live). */
   searchFn?: (o: RankOptions) => Promise<{ results: JobPosting[] }>;
 }
@@ -62,6 +72,15 @@ export async function runRank(o: RankOptions): Promise<RankedShortlist> {
   const ranked: RankedShortlist["ranked"] = [];
   const rejected: RankedShortlist["rejected"] = [];
   for (const posting of results) {
+    let liveNote: string | undefined;
+    if (o.liveness) {
+      const live = await (o.livenessFn ?? checkLiveness)(posting.url);
+      if (live.status === "closed") {
+        rejected.push({ posting, reasons: [`liveness: closed (${live.reason})`] });
+        continue;
+      }
+      if (live.status === "could-not-tell") liveNote = `liveness could-not-tell: ${live.reason}`;
+    }
     const gated = runGates(posting, "", candidate, maxAge);
     if (!gated.pass) {
       rejected.push({
@@ -70,7 +89,8 @@ export async function runRank(o: RankOptions): Promise<RankedShortlist> {
       });
       continue;
     }
-    const scored = scorePosting(gated, candidate);
+    const scored = scorePosting(gated, candidate, o.judgmentByUrl?.[posting.url]);
+    if (liveNote) scored.explanation.notes.push(liveNote);
     ranked.push({ ...scored, gates: gated.gates });
   }
   ranked.sort((a, b) => b.score - a.score);

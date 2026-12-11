@@ -163,6 +163,10 @@ Update the matched row's `status` column using the canonical spellings from **Tr
 
 ## Step 5: Calibration Handoff
 
+**Outcome patterns (Phase 1.4).** After the tracker update in Step 4, run `applyos patterns --format json`. It counts advance rates (interview/offer/hired over submitted) by channel, portal host, sector and fit band, and joins per-gate verdicts from `seen_jobs.json` by exact source URL. Surface it exactly as computed: every rate with its `n`, every small-n group (`n < 8`) flagged as unstable, and the report's caveats verbatim in substance — these are descriptive counts over the user's own tracker, not causal effects. If there is no `seen_jobs.json`, say the per-gate section was omitted rather than guessed. Do not hand-recompute or round differently; the command is the single implementation.
+
+**Never-answered questions (Phase 1.2).** Run `applyos questions --format json`. If any question has `never_answered: true` with `asked >= 2`, name it in the confirmation below (Step 6) as a standing gap the user keeps being asked — e.g. "‘Why this company?’ has been asked 3× and never answered with a verified draft." Counts are deterministic (pure normalisation + counting in `applyos/packages/core/src/question-memory.ts`); never estimate them from memory or recount by eye.
+
 Count the `outcome.md` files under `output/applications/` with a **final** status (not `in_progress`).
 
 - If 3 or more are resolved (or 2+ share a pattern - same role type rejected twice, same sector going silent), suggest:

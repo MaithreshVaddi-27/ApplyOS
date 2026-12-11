@@ -1,0 +1,20 @@
+[
+  {
+    "id": "s1",
+    "title": "Account Executive",
+    "company": null,
+    "location": "Mumbai, India",
+    "date": "2026-11-04",
+    "url": "https://careers.salesforce.com/en/jobs/s1/",
+    "category": "Sales"
+  },
+  {
+    "id": "s2",
+    "title": "Support Engineer",
+    "company": null,
+    "location": null,
+    "date": "2026-11-05",
+    "url": "https://careers.salesforce.com/en/jobs/s2/",
+    "category": null
+  }
+]

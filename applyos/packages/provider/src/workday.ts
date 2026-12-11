@@ -150,11 +150,23 @@ async function workdayFetch(url: string, init: { method?: string; body?: string;
  * Parse the CLI's `tenant/site[/n]` slug. The CLI treats the optional number
  * as a Workday instance and defaults it to 1, unlike the engine's connector.
  */
+const WORKDAY_PART_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
 export function parseWorkdaySlug(slug: string): { tenant: string; site: string; instance: string } {
   const parts = slug.split("/");
   const tenant = parts[0] ?? "";
   const site = parts[1] ?? "";
-  if (!tenant || !site) throw new ProviderError("parse", `invalid workday slug "${slug}" (want "tenant/site")`);
+  // Tenant lands in the HOST (`${tenant}.${instance}.myworkdayjobs.com`) and
+  // site in the path; both are derived from a user-supplied URL, so reject
+  // anything that is not a plain host/path label (re-audit S6 hardening).
+  if (
+    !tenant || !site ||
+    !WORKDAY_PART_RE.test(tenant) || !WORKDAY_PART_RE.test(site) ||
+    tenant.includes("..") || site.includes("..") ||
+    (parts[2] !== undefined && !/^\d+$/.test(parts[2]))
+  ) {
+    throw new ProviderError("parse", `invalid workday slug "${slug}" (want "tenant/site" of host-safe labels)`);
+  }
   return { tenant, site, instance: `wd${parts[2] ?? "1"}` };
 }
 
@@ -202,9 +214,16 @@ export interface WorkdayOptions {
   now?: () => Date;
 }
 
-/** Search URL for one tenant. */
+/** Search URL for one tenant. Tenant/instance land in the host — labels only. */
 export function workdaySearchUrl(target: { tenant: string; site: string; instance?: string }): string {
   const instance = target.instance ?? "wd3";
+  if (
+    !WORKDAY_PART_RE.test(target.tenant) || !WORKDAY_PART_RE.test(target.site) ||
+    target.tenant.includes("..") || target.site.includes("..") ||
+    !/^wd\d+$/i.test(instance)
+  ) {
+    throw new ProviderError("parse", `invalid workday target ${JSON.stringify(target)} (host-safe labels only)`);
+  }
   return `https://${target.tenant}.${instance}.myworkdayjobs.com/wday/cxs/${target.tenant}/${target.site}/jobs`;
 }
 

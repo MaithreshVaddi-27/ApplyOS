@@ -23,8 +23,9 @@ release touched, so they can decide whether to take the change.
    python tools/check_contribution.py
    ```
    This runs the Python tool tests, every guard (lint, security, spec conformance, links, spec
-   parity), the evaluation suites, the engine tests and typechecks, and the worked-example checks
-   — all offline. LaTeX compiles and dependency review stay in CI.
+   parity incl. Rust semantics), the engine tests and typechecks (TS + Rust + every portal
+   CLI), and the worked-example checks — all offline (40 checks). The evaluation suites run
+   as a separate CI job (`applyos eval`); LaTeX compiles and dependency review stay in CI.
 3. **Run the framework-version guard** and resolve any marker that changed without a bump:
    ```bash
    python tools/check_framework_version.py
@@ -40,9 +41,12 @@ release touched, so they can decide whether to take the change.
    git tag -a vX.Y.Z -m "Release X.Y.Z: <one-line summary>"
    git push origin vX.Y.Z
    ```
-7. **Create a GitHub Release** from the tag with the CHANGELOG section as the notes. There is no
-   npm publication and no binary artifact — distribution is "clone the repo" (Q6 resolved to
-   publish nothing).
+7. **Binary assets are built by `.github/workflows/release.yml`** (tag-triggered): the Rust
+   binary builds on Linux/macOS-arm64/Windows, per-asset SHA-256 files plus a combined
+   `SHA256SUMS` are published with the release (`gh` CLI only, no third-party actions).
+   Until the first tag, distribution remains "clone the repo" (Q6) plus the release workflow
+   ready-but-unexecuted — see `docs/strategy-audit/16_RELEASE_READINESS.md`. There is no npm
+   publication.
 8. **Verify** that CI is green on the tag and that the CHANGELOG version matches the tag.
 
 ## Versioning

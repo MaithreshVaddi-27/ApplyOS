@@ -5,8 +5,9 @@ use anyhow::Result;
 use applyos_core::{
     atomic_write, collapse_plan, compute_dedupe_key, CollapseRow, contains_word_ascii,
     detect_board_host, detect_latex_engines,
-    evaluate_posting, evaluate_posting_with_options, resolve_paths, resolve_runtime_targets,
-    ApplyosStore, Candidate, EvaluationResult, InstallScope, LatexEngineKind, ScoringModel,
+    evaluate_posting_with_judgment,
+    parse_judgment_by_url, resolve_paths, resolve_runtime_targets, ApplyosStore, Candidate,
+    EvaluationResult, InstallScope, JudgmentInput, LatexEngineKind, ScoringModel,
     StoredPosting, TrackerEntry,
 };
 use applyos_docgen::{
@@ -15,7 +16,7 @@ use applyos_docgen::{
 };
 use applyos_providers::{
     boards::{fetch_board_for_slug, fetch_posting_detail, parse_registry_companies, scrape_boards_concurrent},
-    build_http_client, run_external_portal_plugin,
+    build_http_client, build_liveness_client, check_liveness, run_external_portal_plugin,
 };
 use clap::{Parser, Subcommand, ValueEnum};
 use serde::{Deserialize, Serialize};
@@ -162,6 +163,12 @@ enum Commands {
         /// Staleness threshold in days (flag postings older than N days).
         #[arg(long, default_value_t = 30)]
         max_age: i64,
+        /// Judgment file {version, byUrl:{"<url>":{behavioral,career}}} (ADR-0012). Without it scores are flagged incomplete.
+        #[arg(long)]
+        judgment: Option<PathBuf>,
+        /// Zero-token liveness pre-check (Phase 1.3): closed postings are excluded before scoring; could-not-tell is scored with a note.
+        #[arg(long)]
+        liveness: bool,
     },
     /// Build tailored `.md` + `.tex` packs (single posting or `--batch file.json`) and compile via installed LaTeX.
     Apply {
@@ -200,6 +207,9 @@ enum Commands {
         /// Build CV pack even when a hard-stop gate fails.
         #[arg(long)]
         force: bool,
+        /// Judgment file (ADR-0012): single {version,dimensions} for one ref, or {version,byUrl} with --batch.
+        #[arg(long)]
+        judgment: Option<PathBuf>,
     },
     /// Fetch and display full details for one official posting URL (caching into SQLite).
     Detail {
@@ -403,6 +413,22 @@ fn build_apply_json_entry(
     })
 }
 
+fn load_judgment_single(path: &Path) -> Result<JudgmentInput> {
+    let raw = std::fs::read_to_string(path)
+        .map_err(|e| anyhow::anyhow!("judgment file not readable {}: {e}", path.display()))?;
+    let value: serde_json::Value = serde_json::from_str(&raw)
+        .map_err(|e| anyhow::anyhow!("judgment file is not valid JSON {}: {e}", path.display()))?;
+    JudgmentInput::parse(&value).map_err(|e| anyhow::anyhow!(e))
+}
+
+fn load_judgment_by_url(path: &Path) -> Result<std::collections::HashMap<String, JudgmentInput>> {
+    let raw = std::fs::read_to_string(path)
+        .map_err(|e| anyhow::anyhow!("judgment file not readable {}: {e}", path.display()))?;
+    let value: serde_json::Value = serde_json::from_str(&raw)
+        .map_err(|e| anyhow::anyhow!("judgment file is not valid JSON {}: {e}", path.display()))?;
+    parse_judgment_by_url(&value).map_err(|e| anyhow::anyhow!(e))
+}
+
 fn scope_from_flags(global: bool, project: bool) -> InstallScope {
     if global {
         InstallScope::Global
@@ -573,15 +599,17 @@ async fn main() -> Result<()> {
                 std::env::set_var("APPLYOS_COUNTRY", c);
             }
             let mut store = ApplyosStore::open(&paths.db_path)?;
-            let (rows, warnings) = if let Some(cli_path) = plugin_cli {
+            let (rows, mut warnings) = if let Some(cli_path) = plugin_cli {
                 let board_label = boards.first().cloned().unwrap_or_else(|| "plugin".into());
                 (run_external_portal_plugin(&cli_path, &board_label, &query, 25).await?, Vec::new())
             } else {
                 let client = build_http_client()?;
                 if let Some(s) = slug {
                     let b = boards.first().map(String::as_str).unwrap_or("greenhouse");
-                    let rows = fetch_board_for_slug(&client, b, &s, &s, &query).await?;
-                    (rows, Vec::new())
+                    match fetch_board_for_slug(&client, b, &s, &s, &query).await {
+                        Ok(rows) => (rows, Vec::new()),
+                        Err(e) => (Vec::new(), vec![format!("{b}: {e}")]),
+                    }
                 } else {
                     let mut seeds = parse_registry_companies(&find_registry_yaml_text(&cwd));
                     let m_low = market.trim().to_lowercase();
@@ -591,6 +619,16 @@ async fn main() -> Result<()> {
                     scrape_boards_concurrent(&client, &boards, &query, &seeds).await
                 }
             };
+
+            // Audit 0.2 honesty: name what this engine cannot reach instead
+            // of silently dropping it. The robots gate is enforced in the
+            // shared fetch helper (providers::robots) — denied sources
+            // surface above as per-board warnings naming the policy.
+            for portal in ["linkedin", "naukri", "internshala", "cutshort", "wellfound", "wayup"] {
+                warnings.push(format!(
+                    "skipped (engine): {portal} is a standalone CLI only — bun run .agents/skills/{portal}-search/cli/src/cli.ts search"
+                ));
+            }
 
             // Collapse same-requisition multi-city rows before storing,
             // mirroring `collapseReqSpread` in the TS scrape flow.
@@ -654,12 +692,18 @@ async fn main() -> Result<()> {
             timezone,
             limit,
             max_age,
+            judgment,
+            liveness,
         } => {
+            let judgment_by_url = match &judgment {
+                Some(path) => load_judgment_by_url(path)?,
+                None => std::collections::HashMap::new(),
+            };
             let mut store = ApplyosStore::open(&paths.db_path)?;
             let model = find_scoring_model(&cwd);
             let prof = load_profile_or_default(profile, &paths.profile_dir)?;
             let cand = Candidate {
-                stage: stage.or(prof.stage).unwrap_or_else(|| "fresher".into()),
+                stage: stage.or(prof.stage).unwrap_or_else(|| "experienced".into()),
                 skills: if skill_list.is_empty() { prof.skills } else { skill_list },
                 locations: if locations.is_empty() { prof.location.into_iter().collect() } else { locations },
                 grad_year: grad_year.or(prof.grad_year).or(prof.graduation_year),
@@ -673,10 +717,25 @@ async fn main() -> Result<()> {
             } else {
                 store.search_fts(query.trim(), limit).unwrap_or_default()
             };
+            let live_client = if liveness { Some(build_liveness_client()?) } else { None };
             let mut scored = Vec::with_capacity(rows.len());
             let mut updated_rows = Vec::with_capacity(rows.len());
             for mut p in rows {
-                let eval = evaluate_posting_with_options(
+                let mut live_note: Option<String> = None;
+                if let Some(client) = &live_client {
+                    let live = check_liveness(client, &p.url).await;
+                    match live.status {
+                        applyos_core::LivenessStatus::Closed => {
+                            eprintln!("liveness closed: {} ({})", p.url, live.reason);
+                            continue;
+                        }
+                        applyos_core::LivenessStatus::CouldNotTell => {
+                            live_note = Some(format!("liveness could-not-tell: {}", live.reason));
+                        }
+                        applyos_core::LivenessStatus::Open => {}
+                    }
+                }
+                let mut eval = evaluate_posting_with_judgment(
                     &p.title,
                     &p.description,
                     p.location.as_deref(),
@@ -684,7 +743,11 @@ async fn main() -> Result<()> {
                     Some(max_age),
                     &cand,
                     &model,
+                    judgment_by_url.get(&p.url),
                 );
+                if let Some(note) = live_note {
+                    eval.notes.push(note);
+                }
                 p.rank_score = Some(eval.score);
                 p.verdict = Some(eval.verdict.as_str().to_string());
                 updated_rows.push(p.clone());
@@ -717,6 +780,7 @@ async fn main() -> Result<()> {
             notice_period,
             timezone,
             force,
+            judgment,
         } => {
             let prof = load_profile_or_default(profile, &paths.profile_dir)?;
             let custom_tpl = template.as_ref().and_then(|p| std::fs::read_to_string(p).ok());
@@ -726,6 +790,11 @@ async fn main() -> Result<()> {
             std::fs::create_dir_all(&target_dir)?;
 
             let is_batch = batch.is_some();
+            let (judgment_single, judgment_by_url) = match (&judgment, is_batch) {
+                (Some(path), true) => (None, load_judgment_by_url(path)?),
+                (Some(path), false) => (Some(load_judgment_single(path)?), std::collections::HashMap::new()),
+                (None, _) => (None, std::collections::HashMap::new()),
+            };
             let entries: Vec<BatchInputEntry> = if let Some(batch_file) = batch {
                 let raw = std::fs::read_to_string(&batch_file)?;
                 let items: Vec<BatchInputEntry> = serde_json::from_str(&raw)?;
@@ -809,7 +878,7 @@ async fn main() -> Result<()> {
                 let comp = item.company.or_else(|| company.clone()).or(detected.slug).unwrap_or_else(|| "Unknown".into());
                 let item_loc = item.location.or_else(|| location.clone());
                 let cand = Candidate {
-                    stage: prof.stage.clone().unwrap_or_else(|| "fresher".into()),
+                    stage: prof.stage.clone().unwrap_or_else(|| "experienced".into()),
                     skills: prof.skills.clone(),
                     locations: prof.location.clone().into_iter().collect(),
                     grad_year: prof.grad_year.or(prof.graduation_year),
@@ -818,7 +887,8 @@ async fn main() -> Result<()> {
                     notice_period_days: notice_period.or(prof.notice_period_days),
                     timezone: timezone.clone().or_else(|| prof.timezone.clone()),
                 };
-                let eval = evaluate_posting(&role_title, &item.description, item_loc.as_deref(), &cand, &model);
+                let item_judgment = judgment_single.as_ref().or_else(|| judgment_by_url.get(&item.ref_url));
+                let eval = evaluate_posting_with_judgment(&role_title, &item.description, item_loc.as_deref(), None, None, &cand, &model, item_judgment);
                 if !eval.pass && !force {
                     let veto_notes: Vec<String> = eval
                         .gates
@@ -1153,14 +1223,14 @@ mod tests {
             skills: vec!["Rust".into(), "SQLite".into()],
             ..Default::default()
         };
-        let model = ScoringModel::default();
+        let model = ScoringModel::from_embedded().expect("embedded scoring loads");
         let cand = Candidate {
             stage: "fresher".into(),
             skills: prof.skills.clone(),
             locations: vec!["Bengaluru".into()],
             ..Default::default()
         };
-        let eval = evaluate_posting("Software Engineer", "Build Rust SQLite systems", Some("Bengaluru"), &cand, &model);
+        let eval = evaluate_posting_with_judgment("Software Engineer", "Build Rust SQLite systems", Some("Bengaluru"), None, None, &cand, &model, None);
         let pack = build_application_pack(&prof, "Acme", "Software Engineer", "Rust SQLite backend", None, false);
         let ats = AtsCheckResult { checked: true, ok: true, extracted_chars: 180, reason: "ok".into() };
         let artifacts = PackArtifactPaths {

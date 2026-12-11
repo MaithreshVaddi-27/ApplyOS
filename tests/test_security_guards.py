@@ -299,6 +299,30 @@ class GitignorePatternBehaviorTests(unittest.TestCase):
         )
         shutil.copy(REPO_ROOT / ".gitignore", self.root / ".gitignore")
 
+    def test_phase1_state_files_are_ignored_at_any_workspace_depth(self):
+        # Re-audit 2026-12-11: question_memory.jsonl (Phase 1.2) and the
+        # tracker version sidecar shipped without ignore rules — personal
+        # application state one `git add .` from leaking.
+        cases = {
+            "workspace/question_memory.jsonl": True,
+            "workspace/sub/question_memory.jsonl": True,
+            ".claude/skills/x/workspace/question_memory.jsonl": True,
+            "workspace/.tracker_version": True,
+            "workspace/sub/job_search_tracker.csv": True,
+            "workspace/sub/seen_jobs.json": True,
+        }
+        for path, expect_ignored in cases.items():
+            with self.subTest(path=path):
+                result = subprocess.run(
+                    ["git", "-C", str(self.root), "check-ignore", "-q", path],
+                    capture_output=True,
+                )
+                self.assertEqual(
+                    result.returncode == 0,
+                    expect_ignored,
+                    f"{path}: expected ignored={expect_ignored}",
+                )
+
     def test_upskill_reports_ignored_at_depth_but_skill_md_stays_tracked(self):
         # The upskill skill resolves `upskill/` relative to its own directory
         # (the same observed behavior the **/job_scraper rules exist for), so a

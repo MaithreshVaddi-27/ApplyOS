@@ -1,0 +1,24 @@
+[
+  {
+    "id": "e1",
+    "title": "Platform Engineer",
+    "company": null,
+    "location": "Remote - India",
+    "date": "2026-11-03",
+    "url": "https://acme.eightfold.ai/careers/e1",
+    "description": "Ship platforms.",
+    "category": "Engineering",
+    "slug": "acme"
+  },
+  {
+    "id": "e2",
+    "title": "Data Analyst",
+    "company": null,
+    "location": "Pune",
+    "date": null,
+    "url": "https://acme.eightfold.ai/careers/e2",
+    "description": "Analyse data.",
+    "category": null,
+    "slug": "acme"
+  }
+]

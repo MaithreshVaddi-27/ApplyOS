@@ -216,10 +216,21 @@ jobs:
             grep -A3 '^!' resume_example.log
             exit 1
           fi
+      - name: Compile cover letter example (lualatex)
+        run: |
+          cd templates/cv-stock
+          lualatex -interaction=nonstopmode -halt-on-error cover_example.tex
+          test -f cover_example.pdf
+          if grep -q '^!' cover_example.log; then
+            echo '::error::lualatex reported errors compiling templates/cv-stock/cover_example.tex'
+            grep -A3 '^!' cover_example.log
+            exit 1
+          fi
       - name: Verify extractable PDF text
         run: |
           python3 tools/verify_pdf.py templates/cv-stock/main_example.pdf --min-chars 100
           python3 tools/verify_pdf.py templates/cv-stock/resume_example.pdf --min-chars 100
+          python3 tools/verify_pdf.py templates/cv-stock/cover_example.pdf --min-chars 100
       - name: Assert stock PDF structure (template repo only)
         if: github.repository == 'MaithreshVaddi-27/ApplyOS'
         run: |
@@ -235,6 +246,9 @@ jobs:
             --pages 1 \
             --contains '[your.email@example.com]' \
             --contains 'Experience'
+          python3 tools/verify_pdf.py templates/cv-stock/cover_example.pdf \
+            --pages 1 \
+            --contains '[your.email@example.com]'
 
   latex-smoke-bookworm:
     # TeX Live 2022 via apt (moderncv 2.3.1): same assertions as latex-smoke,
@@ -283,10 +297,21 @@ jobs:
             grep -A3 '^!' resume_example.log
             exit 1
           fi
+      - name: Compile cover letter example (lualatex)
+        run: |
+          cd templates/cv-stock
+          lualatex -interaction=nonstopmode -halt-on-error cover_example.tex
+          test -f cover_example.pdf
+          if grep -q '^!' cover_example.log; then
+            echo '::error::lualatex reported errors compiling templates/cv-stock/cover_example.tex'
+            grep -A3 '^!' cover_example.log
+            exit 1
+          fi
       - name: Verify extractable PDF text
         run: |
           python3 tools/verify_pdf.py templates/cv-stock/main_example.pdf --min-chars 100
           python3 tools/verify_pdf.py templates/cv-stock/resume_example.pdf --min-chars 100
+          python3 tools/verify_pdf.py templates/cv-stock/cover_example.pdf --min-chars 100
       - name: Assert stock PDF structure (template repo only)
         if: github.repository == 'MaithreshVaddi-27/ApplyOS'
         run: |
@@ -302,6 +327,9 @@ jobs:
             --pages 1 \
             --contains '[your.email@example.com]' \
             --contains 'Experience'
+          python3 tools/verify_pdf.py templates/cv-stock/cover_example.pdf \
+            --pages 1 \
+            --contains '[your.email@example.com]'
 
   discover-clis:
     # The matrix is discovered, not hardcoded, so a portal CLI added via
@@ -418,6 +446,24 @@ jobs:
         working-directory: applyos-rs
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
         working-directory: applyos-rs
+
+  binary-smoke:
+    # F-2.2 (2026-12-11): the Rust binary alone, from an empty directory,
+    # with Bun/Python stripped from PATH (scripts/hybrid-smoke.sh; the
+    # PowerShell twin scripts/hybrid-smoke.ps1 on Windows).
+    name: Isolated binary smoke (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - if: runner.os != 'Windows'
+        run: bash scripts/hybrid-smoke.sh
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/hybrid-smoke.ps1
 
   placeholder-integrity:
     name: Placeholder integrity (template repo only)

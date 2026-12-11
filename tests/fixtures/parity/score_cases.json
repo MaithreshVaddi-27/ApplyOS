@@ -6,15 +6,15 @@
       "title": "Python Engineer",
       "description": "Build Python APIs with PostgreSQL. Salary 18 LPA.",
       "location": "Bengaluru",
-      "expected_score": 33
+      "expected_score": 18
     },
     {
-      "name": "p2 title echoes no skill: experience not evaluated, technical renormalised",
+      "name": "p2 title echoes no skill: experience not evaluated, canonical weights (no renorm, ADR-0012)",
       "candidate": { "stage": "fresher", "skills": ["Python", "Go", "Rust"], "locations": ["Bengaluru"], "gradYear": 2026 },
       "title": "Platform Engineer",
       "description": "We need Go and Rust experience for backend systems.",
       "location": "Remote",
-      "expected_score": 67
+      "expected_score": 23
     },
     {
       "name": "p3 empty description: title evidence only",
@@ -22,7 +22,7 @@
       "title": "Go Developer",
       "description": "",
       "location": "Bengaluru",
-      "expected_score": 33
+      "expected_score": 18
     },
     {
       "name": "p4 no candidate skill anywhere: every dimension not evaluated, score zero",
@@ -38,7 +38,7 @@
       "title": "Backend Software Engineer",
       "description": "Looking for strong Go, PostgreSQL, and Redis fundamentals for backend APIs.",
       "location": "Bengaluru",
-      "expected_score": 33
+      "expected_score": 12
     }
   ]
 }

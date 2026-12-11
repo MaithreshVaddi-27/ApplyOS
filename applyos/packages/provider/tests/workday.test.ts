@@ -10,6 +10,7 @@ import {
   mapWorkdayDetail,
   mapWorkdayPosting,
   mapWorkdayPostings,
+  parseWorkdaySlug,
   workdayDate,
   workdayDetailPath,
   workdaySearchUrl,
@@ -122,6 +123,16 @@ test("the search URL is the board's CXS endpoint", () => {
   expect(workdaySearchUrl(TARGET)).toBe(
     "https://jiostar.wd102.myworkdayjobs.com/wday/cxs/jiostar/JioStar/jobs",
   );
+});
+
+test("hostile tenant/site labels are refused before any URL is built (S6)", () => {
+  for (const bad of ["@evil.com", "a..b", "a/b", "a b", "a@b", ""]) {
+    expect(() => workdaySearchUrl({ tenant: bad, site: "Site" }), bad).toThrow();
+    expect(() => workdaySearchUrl({ tenant: "acme", site: bad }), bad).toThrow();
+  }
+  expect(() => workdaySearchUrl({ tenant: "acme", site: "Site", instance: "wd3@evil" })).toThrow();
+  expect(() => parseWorkdaySlug("@evil.com/Site/3")).toThrow();
+  expect(parseWorkdaySlug("jiostar/JioStar/102")).toEqual({ tenant: "jiostar", site: "JioStar", instance: "wd102" });
 });
 
 test("a 404 is a not-found failure", async () => {

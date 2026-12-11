@@ -6,6 +6,7 @@
 // and where each came from. `tools/verify_pdf.py --manifest` compares it with
 // the extracted text of the *compiled PDF*, so a claim the document never
 // delivered — or a claim with no source — fails mechanically.
+import { createHash } from "node:crypto";
 import type { JobPosting } from "@applyos/core";
 import type { ClaimTrace } from "./pack.js";
 
@@ -29,6 +30,13 @@ export interface DocumentManifest {
   gaps: string[];
   pageBudget: { document: string; pages: number; required: number };
   ats: { extractable: boolean; chars: number };
+  /**
+   * Provenance (2026-12-11): SHA-256 of the exact markdown this manifest
+   * describes. Two packs with the same hash are the same document; a
+   * different hash with equal claims means the rendering changed. Additive
+   * field — `tools/verify_pdf.py --manifest` ignores unknown fields.
+   */
+  contentSha256: string;
 }
 
 /** Build the manifest for a finished pack. Every trace becomes a claim. */
@@ -62,5 +70,6 @@ export function buildManifest(
     gaps: [...pack.gaps],
     pageBudget: options.pageBudget ?? { document: "resume", pages: 1, required: 1 },
     ats: { extractable: pack.resumeMarkdown.trim().length > 0, chars: pack.resumeMarkdown.length },
+    contentSha256: createHash("sha256").update(pack.resumeMarkdown, "utf8").digest("hex"),
   };
 }

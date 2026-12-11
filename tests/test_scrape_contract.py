@@ -169,7 +169,9 @@ class UnifiedProviderRegistryTests(unittest.TestCase):
     def test_company_seeds_moved_without_loss(self):
         text = self.REGISTRY.read_text(encoding="utf-8")
         companies = re.findall(r"^  - company: (\S+)$", text, re.MULTILINE)
-        self.assertEqual(len(companies), 7, f"expected 7 seeded boards, got {len(companies)}")
+        # 7 original seeds + Slice (greenhouse, live-verified 2026-12-11).
+        self.assertEqual(len(companies), 8, f"expected 8 seeded boards, got {len(companies)}")
+        self.assertIn("Slice", companies)
 
 
 if __name__ == "__main__":

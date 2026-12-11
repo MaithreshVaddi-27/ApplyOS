@@ -3,6 +3,9 @@
 pub mod ats;
 pub mod boards;
 pub mod enterprise;
+pub mod robots;
+
+pub use robots::check_robots;
 
 /// All 16 native providers matching `applyos/packages/provider/registry.yaml`.
 pub const SUPPORTED_NATIVE_BOARDS: &[&str] = &[
@@ -25,7 +28,7 @@ pub const SUPPORTED_NATIVE_BOARDS: &[&str] = &[
 ];
 
 use anyhow::Result;
-use applyos_core::validate_public_url;
+use applyos_core::{classify_liveness, validate_public_url, LivenessResult};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -90,6 +93,54 @@ pub fn build_http_client() -> Result<Client> {
         .build()?)
 }
 
+/// Phase 1.3 zero-token liveness probe (Rust mirror of TS `checkLiveness`):
+/// one bounded GET (10 s, SSRF-validated incl. redirects via the shared
+/// client policy), body snippet capped at 8 KiB. Never errors — every
+/// failure mode is a `could-not-tell` observation.
+pub async fn check_liveness(client: &Client, raw_url: &str) -> LivenessResult {
+    let valid = match validate_public_url(raw_url) {
+        Ok(u) => u,
+        Err(e) => {
+            return classify_liveness(raw_url, None, None, None, Some(&e));
+        }
+    };
+    match client.get(valid).send().await {
+        Ok(mut resp) => {
+            let status = resp.status().as_u16();
+            let final_url = resp.url().to_string();
+            let mut snippet = Vec::new();
+            while snippet.len() < 8000 {
+                match resp.chunk().await {
+                    Ok(Some(bytes)) => snippet.extend_from_slice(&bytes),
+                    _ => break,
+                }
+            }
+            snippet.truncate(8000);
+            let body = String::from_utf8_lossy(&snippet).into_owned();
+            classify_liveness(raw_url, Some(&final_url), Some(status), Some(&body), None)
+        }
+        Err(e) => classify_liveness(raw_url, None, None, None, Some(&e.to_string())),
+    }
+}
+
+/// Client for liveness probes: same SSRF redirect policy, 10 s timeout.
+pub fn build_liveness_client() -> Result<Client> {
+    let policy = reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= 5 {
+            return attempt.error("too many HTTP redirects");
+        }
+        if let Err(reason) = validate_public_url(attempt.url().as_str()) {
+            return attempt.error(format!("blocked SSRF redirect target: {reason}"));
+        }
+        attempt.follow()
+    });
+    Ok(Client::builder()
+        .timeout(Duration::from_secs(10))
+        .redirect(policy)
+        .user_agent(CANONICAL_USER_AGENT)
+        .build()?)
+}
+
 async fn read_body_limited(resp: reqwest::Response, raw_url: &str) -> Result<String> {
     if let Some(len) = resp.content_length() {
         if len as usize > MAX_HTTP_BODY_BYTES {
@@ -107,6 +158,9 @@ async fn send_public_with_retry<F>(client: &Client, raw_url: &str, mut build: F)
 where
     F: FnMut(&Client, reqwest::Url) -> reqwest::RequestBuilder,
 {
+    // Robots gate (D-A4): every provider fetch policy-checks its origin
+    // first; a denial surfaces as this board's error/warning, never a fetch.
+    check_robots(client, raw_url).await.map_err(|e| anyhow::anyhow!(e))?;
     let mut backoff_ms = 250u64;
     for attempt in 0..MAX_HTTP_ATTEMPTS {
         let valid = validate_public_url(raw_url).map_err(|e| anyhow::anyhow!(e))?;
@@ -360,5 +414,17 @@ mod tests {
         assert_eq!(iso_date_prefix(Some("2026-12-06T00:00:00Z")), Some("2026-12-06".into()));
         assert!(validate_subdomain_slug("acme-in").is_ok());
         assert!(validate_subdomain_slug("acme.evil.com/x").is_err());
+    }
+
+    #[tokio::test]
+    async fn liveness_refuses_private_hosts_without_fetching() {
+        let client = build_liveness_client().expect("client");
+        for url in ["http://127.0.0.1:8080/admin", "http://169.254.169.254/latest/meta-data"] {
+            let r = check_liveness(&client, url).await;
+            assert_eq!(r.status.as_str(), "could-not-tell", "{url}");
+            assert!(r.reason.contains("fetch failed"), "{url}: {}", r.reason);
+        }
+        let bad = check_liveness(&client, "not a url").await;
+        assert_eq!(bad.status.as_str(), "could-not-tell");
     }
 }

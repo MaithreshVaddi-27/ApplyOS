@@ -1,5 +1,6 @@
 # Setup Guide
-
+
+
 > Folder map: [PROJECT_MAP.md](PROJECT_MAP.md) — what goes in `input/`, where outputs land, what the agent folders are.
 
 Step-by-step instructions for getting ApplyOS running.
@@ -298,6 +299,23 @@ stay intact (see [CONTRIBUTING.md](CONTRIBUTING.md)).
 **Keep your personalization committed to your private remote.** `/setup` edits CLAUDE.md and
 the profile skill files in place; those edits are *yours*. Keep them committed locally (or in
 your private repository) and never push them to a public remote.
+
+## Backing up your state
+
+Your pipeline state is plain files — back them up by copying the folders; there is no database to export for the spec/TS path:
+
+- `workspace/job_search_tracker.csv` — your application history (the single most valuable file).
+- `workspace/seen_jobs.json` — everything you have scraped and scored.
+- `workspace/question_memory.jsonl` — form questions you have been asked.
+- `output/applications/` — archives of what you actually submitted, per application.
+- `.claude/skills/job-application-assistant/` profile files (01-09) — your profile.
+
+If you use the Rust binary standalone (`applyos-rs tracker set …`), those tracker
+entries live in its SQLite database instead. Export them before deleting or moving
+that database: `applyos-rs tracker list --format json > tracker-backup.json`.
+Postings in the SQLite store are a derived index and can be rebuilt by re-scraping;
+tracker entries cannot. A corrupt database fails loudly (non-zero exit) rather than
+silently returning empty results — restore from backup or delete it and re-scrape.
 
 ## Troubleshooting
 

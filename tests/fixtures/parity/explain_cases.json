@@ -17,19 +17,19 @@
       ]
     },
     {
-      "name": "unevaluated dimensions leave the denominator, not scored zero",
+      "name": "unevaluated dimensions keep canonical weight and contribute 0 (ADR-0012)",
       "inputs": [
         { "name": "technical", "canonicalWeight": 0.3, "raw": 1, "evidence": "python" },
         { "name": "experience", "canonicalWeight": 0.2, "raw": 1, "evidence": "" },
         { "name": "behavioral", "canonicalWeight": 0.15, "raw": 1, "evidence": "" },
         { "name": "career", "canonicalWeight": 0.35, "raw": 1, "evidence": "backend" }
       ],
-      "expected_score": 100,
+      "expected_score": 65,
       "expected": [
-        { "name": "technical", "status": "scored", "weight": 0.46153846153846156, "contribution": 0.46153846153846156 },
-        { "name": "experience", "status": "not evaluated", "weight": 0, "contribution": 0 },
-        { "name": "behavioral", "status": "not evaluated", "weight": 0, "contribution": 0 },
-        { "name": "career", "status": "scored", "weight": 0.5384615384615385, "contribution": 0.5384615384615385 }
+        { "name": "technical", "status": "scored", "weight": 0.3, "contribution": 0.3 },
+        { "name": "experience", "status": "not evaluated", "weight": 0.2, "contribution": 0 },
+        { "name": "behavioral", "status": "not evaluated", "weight": 0.15, "contribution": 0 },
+        { "name": "career", "status": "scored", "weight": 0.35, "contribution": 0.35 }
       ]
     },
     {
@@ -40,8 +40,8 @@
       ],
       "expected_score": 0,
       "expected": [
-        { "name": "technical", "status": "not evaluated", "weight": 0, "contribution": 0 },
-        { "name": "career", "status": "not evaluated", "weight": 0, "contribution": 0 }
+        { "name": "technical", "status": "not evaluated", "weight": 0.3, "contribution": 0 },
+        { "name": "career", "status": "not evaluated", "weight": 0.35, "contribution": 0 }
       ]
     },
     {

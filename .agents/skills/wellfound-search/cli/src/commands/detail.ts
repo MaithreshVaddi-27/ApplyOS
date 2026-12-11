@@ -11,10 +11,22 @@ export interface DetailOpts {
   format: "json" | "plain"
 }
 
+
+/** SSRF guard (audit 0.3): a detail URL is fetched verbatim, so its host must
+ * be the board's own domain. Posting-body URLs are never fetched (posting-guard). */
+function assertBoardHost(urlObj: URL): void {
+  const host = urlObj.hostname.toLowerCase()
+  const domain = new URL(BASE_URL).hostname.toLowerCase().replace(/^www\./, "")
+  if (host !== domain && !host.endsWith(`.${domain}`)) {
+    throw new Error(`refusing to fetch non-board URL host: ${host}`)
+  }
+}
+
 export function buildDetailUrl(input: string): string {
   const trimmed = input.trim()
 
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+    assertBoardHost(new URL(trimmed))
     return trimmed.split("?")[0]
   }
 
@@ -87,9 +99,8 @@ export async function runDetail(opts: DetailOpts): Promise<number> {
     return 1
   }
 
-  const url = buildDetailUrl(opts.id)
-
   try {
+    const url = buildDetailUrl(opts.id)
     const res = await fetchWithBackoff(url)
     if (!res.ok) {
       writeError(`Job not found for ID or URL: "${opts.id}" (HTTP ${res.status})`, "NOT_FOUND")

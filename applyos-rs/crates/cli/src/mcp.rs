@@ -1,8 +1,8 @@
 use crate::{compute_skill_gaps, find_scoring_model, load_profile_or_default};
 use anyhow::Result;
 use applyos_core::{
-    detect_latex_engines, evaluate_posting_with_options, resolve_runtime_targets, ApplyosStore,
-    Candidate, ResolvedPaths,
+    detect_latex_engines, evaluate_posting_with_judgment, parse_judgment_by_url,
+    resolve_runtime_targets, ApplyosStore, Candidate, ResolvedPaths,
 };
 use applyos_docgen::build_interview_prep;
 use serde_json::{json, Value};
@@ -28,7 +28,8 @@ fn tool_definitions() -> Value {
                 "properties": {
                     "query": { "type": "string", "description": "FTS search query or '*' for all stored postings" },
                     "limit": { "type": "integer", "minimum": 1, "maximum": 100 },
-                    "maxAgeDays": { "type": "integer", "minimum": 1, "maximum": 365 }
+                    "maxAgeDays": { "type": "integer", "minimum": 1, "maximum": 365 },
+                    "judgmentByUrl": { "type": "object", "description": "{version, byUrl:{url:{behavioral:{score,reason},career:{...}}}} (ADR-0012); absent => incomplete scores" }
                 },
                 "additionalProperties": false
             }
@@ -120,8 +121,12 @@ fn call_tool(name: &str, args: &Value, paths: &ResolvedPaths, cwd: &Path) -> Res
             let store = ApplyosStore::open(&paths.db_path)?;
             let model = find_scoring_model(cwd);
             let prof = load_profile_or_default(None, &paths.profile_dir).unwrap_or_default();
+            let judgment_by_url = match args.get("judgmentByUrl") {
+                Some(v) => parse_judgment_by_url(v).map_err(|e| anyhow::anyhow!(e))?,
+                None => std::collections::HashMap::new(),
+            };
             let cand = Candidate {
-                stage: prof.stage.unwrap_or_else(|| "fresher".into()),
+                stage: prof.stage.unwrap_or_else(|| "experienced".into()),
                 skills: prof.skills,
                 locations: prof.location.into_iter().collect(),
                 grad_year: prof.grad_year.or(prof.graduation_year),
@@ -138,7 +143,7 @@ fn call_tool(name: &str, args: &Value, paths: &ResolvedPaths, cwd: &Path) -> Res
             let scored: Vec<Value> = rows
                 .into_iter()
                 .map(|p| {
-                    let ev = evaluate_posting_with_options(
+                    let ev = evaluate_posting_with_judgment(
                         &p.title,
                         &p.description,
                         p.location.as_deref(),
@@ -146,6 +151,7 @@ fn call_tool(name: &str, args: &Value, paths: &ResolvedPaths, cwd: &Path) -> Res
                         Some(max_age),
                         &cand,
                         &model,
+                        judgment_by_url.get(&p.url),
                     );
                     json!({ "posting": p, "evaluation": ev })
                 })

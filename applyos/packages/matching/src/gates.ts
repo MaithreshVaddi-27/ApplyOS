@@ -12,7 +12,7 @@ export interface GateResult {
 }
 
 /** Every gate that reads posting text; none of them can fire without it. */
-const TEXT_GATES = "language, batch, stipend, ctc, bond";
+const TEXT_GATES = "language, batch, stipend, compensation, bond";
 
 const pass = (gate: string): GateResult => ({ gate, verdict: "PASS", note: "" });
 
@@ -84,12 +84,21 @@ function normalizeLocation(s: string): string {
   return out;
 }
 
-/** Location must overlap the candidate's accepted set; remote rows pass remote seekers. */
+/**
+ * Location must overlap the candidate's accepted set; remote rows pass remote seekers.
+ * City-split both ways (ADR-0012): candidate "San Francisco, US" matches posting
+ * "San Francisco" and vice versa — a comma suffix is jurisdiction, not a different city.
+ */
 export function locationGate(posting: JobPosting, candidate: Candidate): GateResult {
   if (!candidate.locations.length) return pass("location");
   if (posting.location == null) return { gate: "location", verdict: "FAIL", note: "location unstated (source gave none)" };
   const loc = normalizeLocation(posting.location);
-  const ok = candidate.locations.some((l) => loc.includes(normalizeLocation(l)));
+  const locCity = loc.split(",")[0].trim();
+  const ok = candidate.locations.some((l) => {
+    const cand = normalizeLocation(l);
+    const candCity = cand.split(",")[0].trim();
+    return loc.includes(cand) || (candCity !== "" && loc.includes(candCity)) || (locCity !== "" && cand.includes(locCity));
+  });
   if (ok) return pass("location");
   const remoteOk = candidate.locations.some((l) => l.toLowerCase() === "remote") && /remote/i.test(posting.location);
   if (remoteOk) return { gate: "location", verdict: "PASS", note: "" };
@@ -255,30 +264,30 @@ export function bondGate(description: string): GateResult {
  * posting's own words — the spec never vetoes a role on notice alone.
  */
 export function noticeGate(description: string, candidate: Candidate): GateResult {
-  if (candidate.stage !== "experienced" || !candidate.noticePeriodDays) return pass("notice");
-  if (!hasText(description)) return notEvaluated("notice");
+  if (candidate.stage !== "experienced" || !candidate.noticePeriodDays) return pass("notice-period");
+  if (!hasText(description)) return notEvaluated("notice-period");
   const m = description.match(/notice\s+period[^.]{0,40}?(\d+)\s*(days?|weeks?|months?)/i);
-  if (!m) return pass("notice");
+  if (!m) return pass("notice-period");
   const multiplier = /month/i.test(m[2]) ? 30 : /week/i.test(m[2]) ? 7 : 1;
   const required = Number(m[1]) * multiplier;
   if (required > candidate.noticePeriodDays) {
-    return { gate: "notice", verdict: "FLAG", note: `notice period "${m[0].trim()}" exceeds the candidate's ${candidate.noticePeriodDays}d` };
+    return { gate: "notice-period", verdict: "FLAG", note: `notice period "${m[0].trim()}" exceeds the candidate's ${candidate.noticePeriodDays}d` };
   }
-  return pass("notice");
+  return pass("notice-period");
 }
 
 /** Remote-global roles must offer reasonable timezone overlap or async work. */
 export function timezoneGate(description: string, candidate: Candidate): GateResult {
-  if (candidate.stage !== "remote-global") return pass("timezone");
-  if (!hasText(description)) return notEvaluated("timezone");
+  if (candidate.stage !== "remote-global") return pass("timezone-overlap");
+  if (!hasText(description)) return notEvaluated("timezone-overlap");
   const m = description.match(/[^.]{0,40}(?:time\s?zone|overlap|IST\s*shifts?)[^.]{0,60}/i);
-  if (!m) return pass("timezone");
+  if (!m) return pass("timezone-overlap");
   const quoted = m[0].replace(/[\r\n]+/g, " ").trim();
   const asyncOk = /async|flexible\s+hours|no\s+overlap\s+required/i.test(quoted);
   if (asyncOk || (candidate.timezone && quoted.toLowerCase().includes(candidate.timezone.toLowerCase()))) {
-    return pass("timezone");
+    return pass("timezone-overlap");
   }
-  return { gate: "timezone", verdict: "FLAG", note: `timezone requirement: "${quoted}"` };
+  return { gate: "timezone-overlap", verdict: "FLAG", note: `timezone requirement: "${quoted}"` };
 }
 
 /**

@@ -132,7 +132,14 @@ export async function fetchSalesforceDetailHtml(id: string, fetchImpl?: typeof f
     if (e instanceof ProviderError) throw e;
     throw new ProviderError("network", `could not reach the Salesforce board (${e instanceof Error ? e.message : String(e)})`, { cause: e });
   }
-  if (!res.ok) throw new ProviderError("http", `the Salesforce board answered HTTP ${res.status}`);
+  if (res.status === 404) {
+    throw new ProviderError("not-found", `Salesforce posting not found: ${id}`, { retryable: false });
+  }
+  if (!res.ok) {
+    throw new ProviderError("http", `the Salesforce board answered HTTP ${res.status}`, {
+      retryable: res.status === 429 || (res.status >= 500 && res.status <= 599),
+    });
+  }
   return res.text();
 }
 

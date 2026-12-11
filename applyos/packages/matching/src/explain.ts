@@ -4,8 +4,10 @@
 //
 // A dimension's evidence is a quote from the posting, never a manufactured
 // strength. A dimension with no evidence is not scored: it is reported as
-// "not evaluated" and its weight is removed from the denominator rather than
-// counted as zero, which would silently penalise the posting.
+// "not evaluated" and contributes 0 — but its canonical weight stays in the
+// denominator (ADR-0012: no renormalization; the spec model is canonical).
+// Renormalizing would silently present a two-dimension partial score as a
+// full four-dimension score.
 import type { GateResult } from "./gates.js";
 import type { ScoringBand } from "./weights.js";
 
@@ -13,9 +15,9 @@ export type DimensionStatus = "scored" | "not evaluated";
 
 export interface ExplainedDimension {
   name: string;
-  /** Effective weight after unevaluated dimensions are removed; sums to 1. */
+  /** Weight in the score sum. Always the canonical weight — never renormalized (ADR-0012). */
   weight: number;
-  /** The weight from framework/scoring.json, before normalisation. */
+  /** The weight from framework/scoring.json. Identical to `weight`. */
   canonicalWeight: number;
   /** 0..1. Zero for an unevaluated dimension. */
   raw: number;
@@ -37,11 +39,11 @@ export interface ScoreExplanation {
   notes: string[];
 }
 
-/** A dimension the core did not evaluate, with no weight in the sum. */
+/** A dimension the core did not evaluate. Canonical weight retained; contributes 0 (ADR-0012). */
 export function notEvaluated(name: string, canonicalWeight: number): ExplainedDimension {
   return {
     name,
-    weight: 0,
+    weight: canonicalWeight,
     canonicalWeight,
     raw: 0,
     contribution: 0,
@@ -58,22 +60,20 @@ export interface DimensionInput {
 }
 
 /**
- * Build the dimension rows. An empty quote means "not evaluated"; the asked-for
- * weight is reported in `canonicalWeight` but contributes nothing.
+ * Build the dimension rows. An empty quote means "not evaluated".
+ * Weights are canonical and never renormalized (ADR-0012): an unevaluated
+ * dimension keeps its weight in the sum and contributes 0, so Σweight = 1
+ * and a partial (judgment-free) score is visibly incomplete, not inflated.
  */
 export function explainDimensions(inputs: DimensionInput[]): ExplainedDimension[] {
-  const scored = inputs.filter((d) => d.evidence.trim().length > 0);
-  const totalWeight = scored.reduce((sum, d) => sum + d.canonicalWeight, 0);
-  const effective = (w: number): number => (totalWeight > 0 && w > 0 ? w / totalWeight : 0);
   return inputs.map((d) => {
     if (d.evidence.trim().length === 0) return notEvaluated(d.name, d.canonicalWeight);
-    const weight = effective(d.canonicalWeight);
     return {
       name: d.name,
-      weight,
+      weight: d.canonicalWeight,
       canonicalWeight: d.canonicalWeight,
       raw: d.raw,
-      contribution: weight * d.raw,
+      contribution: d.canonicalWeight * d.raw,
       evidence: d.evidence,
       status: "scored" as const,
     };

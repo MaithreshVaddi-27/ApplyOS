@@ -38,8 +38,18 @@ export interface EightfoldFeed {
   positions?: RawEightfoldPosting[];
 }
 
+const EIGHTFOLD_SLUG_RE = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
+
+/** The slug lands in the host (`${slug}.eightfold.ai`) — labels only (S6). */
+function assertEightfoldSlug(slug: string): void {
+  if (!EIGHTFOLD_SLUG_RE.test(slug)) {
+    throw new ProviderError("parse", `invalid eightfold slug "${slug}" (host-safe label only)`);
+  }
+}
+
 /** The listing URL for one tenant. */
 export function eightfoldListUrl(slug: string, start: number, num = 100, query = ""): string {
+  assertEightfoldSlug(slug);
   const params = new URLSearchParams({ domain: `${slug}.ai`, start: String(start), num: String(num) });
   if (query) params.set("query", query);
   return `https://${slug}.eightfold.ai/api/apply/v2/jobs?${params}`;
@@ -47,6 +57,7 @@ export function eightfoldListUrl(slug: string, start: number, num = 100, query =
 
 /** The detail URL for one posting. */
 export function eightfoldDetailUrl(slug: string, id: string): string {
+  assertEightfoldSlug(slug);
   return `https://${slug}.eightfold.ai/api/apply/v2/jobs/${encodeURIComponent(id)}?domain=${encodeURIComponent(`${slug}.ai`)}`;
 }
 

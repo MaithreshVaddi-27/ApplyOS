@@ -1,0 +1,24 @@
+{
+  "jobs": [
+    {
+      "id": "a1",
+      "title": "Backend Engineer",
+      "location": "Bengaluru, India",
+      "isRemote": false,
+      "jobUrl": "https://jobs.ashbyhq.com/acme/a1",
+      "publishedAt": "2026-11-01T10:00:00Z",
+      "descriptionPlain": "Build APIs."
+    },
+    {
+      "id": "b2",
+      "title": "Product Designer",
+      "location": "",
+      "isRemote": true,
+      "publishedAt": "2026-11-02",
+      "descriptionPlain": "Design interfaces."
+    },
+    {
+      "title": "Posting without an id"
+    }
+  ]
+}

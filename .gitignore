@@ -37,7 +37,13 @@ profile.json
 # skill directory as cwd would create workspace/ there, where a rooted
 # `workspace/...` pattern silently fails to match.
 **/workspace/seen_jobs.json
+**/workspace/**/seen_jobs.json
+**/workspace/question_memory.jsonl
+**/workspace/**/question_memory.jsonl
+**/workspace/.tracker_version
+**/workspace/**/.tracker_version
 **/workspace/notion_sync.json
+**/workspace/**/notion_sync.json
 **/workspace/*.md
 *_BehavioralReport.pdf
 linkedin_Profile.pdf
@@ -120,6 +126,7 @@ workspace/job_search_tracker.csv
 # Depth-independent twin: an agent run with a skill directory as cwd would
 # create workspace/ there, where the rooted rule silently fails to match.
 **/workspace/job_search_tracker.csv
+**/workspace/**/job_search_tracker.csv
 
 # Gmail sync state (message IDs, subjects - personal data)
 gmail_sync/

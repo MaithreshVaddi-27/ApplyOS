@@ -1,7 +1,10 @@
 // Origin: clean-room 2026-10-07, own apply flow. Author: OpenCode agent.
 import type { JobPosting } from "@applyos/core";
-import { runGates, scorePosting, type Candidate } from "@applyos/matching";
-import { buildPack, defaultProfile, loadProfileFile, type Profile, type ApplicationPack } from "@applyos/docgen";
+import { runGates, scorePosting, type Candidate, type JudgmentInput } from "@applyos/matching";
+import {
+  buildPack, defaultProfile, loadProfileFile, parseAnswerCandidates,
+  type AnswerCandidate, type Profile, type ApplicationPack,
+} from "@applyos/docgen";
 import { detectBoard } from "@applyos/company-scraper/detect";
 import { detailGreenhouse } from "@applyos/company-scraper/connectors/greenhouse";
 import { detailLever } from "@applyos/company-scraper/connectors/lever";
@@ -17,6 +20,13 @@ export interface ApplyOptions {
   ref: string;
   profilePath?: string;
   description?: string;
+  judgment?: JudgmentInput;
+  /** Batch form (ADR-0012): resolved posting URL → judgment. */
+  judgmentByUrl?: Record<string, JudgmentInput>;
+  /** Phase 1.1 form-question candidates; verified against the profile corpus. */
+  answers?: AnswerCandidate[];
+  /** Q-C cover-letter mode. Default OFF; emitted only from traced bullets. */
+  cover?: boolean;
   skills?: string[];
   locations?: string[];
   stage?: Candidate["stage"];
@@ -37,10 +47,16 @@ export interface ApplyOutcome {
 export interface BatchEntry {
   ref: string;
   description?: string;
+  /** Phase 1.1 form-question candidates for this entry (validated loudly). */
+  answers?: AnswerCandidate[];
+  /** Q-C cover mode for this entry. Default OFF. */
+  cover?: boolean;
 }
 
 export interface BatchSharedOptions {
   profilePath?: string;
+  /** Per-posting judgment keyed by resolved posting URL (ADR-0012). */
+  judgmentByUrl?: Record<string, JudgmentInput>;
   skills?: string[];
   locations?: string[];
   stage?: Candidate["stage"];
@@ -73,7 +89,9 @@ export function applyErrorCode(message: string): string {
     ? "profile-not-found"
     : /^profile invalid/.test(message)
       ? "profile-invalid"
-      : "apply-failed";
+      : /^answers(\[|$)/.test(message)
+        ? "answers-file"
+        : "apply-failed";
 }
 
 /**
@@ -110,6 +128,10 @@ export async function runApplyBatch(o: BatchSharedOptions & { entries: BatchEntr
         ref: entry.ref,
         profilePath: o.profilePath,
         description: entry.description,
+        answers: entry.answers ? parseAnswerCandidates(entry.answers) : undefined,
+        cover: entry.cover === true,
+        judgmentByUrl: o.judgmentByUrl,
+        judgment: entry.ref.startsWith("http") ? o.judgmentByUrl?.[entry.ref] : undefined,
         skills: o.skills,
         locations: o.locations,
         stage: o.stage,
@@ -233,6 +255,6 @@ export async function runApply(o: ApplyOptions): Promise<ApplyOutcome> {
     ctcFloor: o.ctcFloor ?? profile.ctcFloor ?? profile.salary?.ctcFloor,
   };
   const gated = runGates(posting, description, candidate, o.maxAge ?? 90);
-  const scored = scorePosting(gated, candidate);
-  return { pack: buildPack(posting, description, scored, profile), gated: gated.gates };
+  const scored = scorePosting(gated, candidate, o.judgment ?? o.judgmentByUrl?.[posting.url]);
+  return { pack: buildPack(posting, description, scored, profile, o.answers, o.cover === true), gated: gated.gates };
 }

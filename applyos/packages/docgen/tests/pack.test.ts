@@ -18,6 +18,37 @@ const profile: Profile = {
   education: [{ degree: "B.Tech", school: "Test University", year: "2026" }],
 };
 
+describe("cover mode (Q-C, default OFF)", () => {
+  const posting = { id: "1", title: "Python Backend Intern", company: "Acme", location: "Bengaluru", postedDate: null, url: "https://x", portal: "mock", source: "adapter" } as const;
+  const scored = { posting: {} as never, score: 80, verdict: "Strong Fit" as const, strengths: [], gaps: [], explanation: { dimensions: [], band: { name: "Strong Fit", min: 75 }, gates: [], modelVersion: "1.0.0", notes: [] }, modelVersion: "1.0.0" };
+
+  test("off by default: no cover fields (backwards compatible)", () => {
+    const pack = buildPack(posting, "python backend role", scored, profile);
+    expect(pack.coverLetterMarkdown).toBeUndefined();
+    expect(pack.coverManifest).toBeUndefined();
+  });
+
+  test("on: letter quotes traced bullets verbatim, manifest is cover/1-page with its own hash", () => {
+    const pack = buildPack(posting, "python backend role", scored, profile, undefined, true);
+    expect(pack.coverLetterMarkdown).toContain("Dear Acme team");
+    expect(pack.coverLetterMarkdown).toContain("Built python APIs serving 1k rps");
+    for (const line of pack.coverLetterMarkdown!.split("\n").filter((l) => l.startsWith("- "))) {
+      expect(pack.traces.map((t) => t.claim)).toContain(line.slice(2));
+    }
+    expect(pack.coverManifest?.documentType).toBe("cover");
+    expect(pack.coverManifest?.pageBudget).toEqual({ document: "cover", pages: 1, required: 1 });
+    expect(pack.coverManifest?.contentSha256).not.toBe(pack.manifest.contentSha256);
+    expect(pack.coverManifest?.ungrounded).toEqual([]);
+  });
+
+  test("on but no traced bullets: cover is not emitted (fail closed)", () => {
+    const empty = { ...profile, experience: [] };
+    const pack = buildPack(posting, "python backend role", scored, empty, undefined, true);
+    expect(pack.traces).toHaveLength(0);
+    expect(pack.coverLetterMarkdown).toBeUndefined();
+  });
+});
+
 describe("docgen", () => {
   test("keywordGaps splits covered/missing", () => {
     const { covered, missing } = keywordGaps("Python Backend Intern", "python backend role with kubernetes", profile.skills);

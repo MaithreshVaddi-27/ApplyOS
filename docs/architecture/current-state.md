@@ -3,6 +3,15 @@
 > **Verified against:** commit `add2c23` (2026-10-13), re-checked locally on 2026-11-13.
 > **Command:** see [IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md) for the full ledger and
 > the exact verification commands.
+>
+> **HISTORICAL — superseded in part (2026-12-10).** This snapshot predates the
+> Phase 5/ADR-0007 convergence, the H1–H3 hybrid packets, and ADR-0012. In
+> particular: §4.3's "engine scoring differs from the spec" and §4.5's "engine
+> is not invoked by any workflow spec" are **no longer true** (one canonical
+> scoring model incl. semantics; `engine: on|shadow` in the Stage Profile);
+> test/CI counts in §1/§7 are superseded by IMPLEMENTATION_STATUS. Read it as
+> the pre-convergence baseline it was verified as; current truth is
+> IMPLEMENTATION_STATUS + ADR-0007…0012 + `docs/strategy-audit/11_TARGET_ARCHITECTURE.md`.
 
 ---
 

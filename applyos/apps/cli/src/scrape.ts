@@ -35,6 +35,14 @@ export { applyStageFilters } from "@applyos/core";
 
 type PoolOutcome = { rows: JobPosting[]; truncated: boolean; portal: string; error?: string };
 
+/**
+ * Portals that exist only as standalone `.agents/skills/*-search` CLIs — no
+ * provider-SDK implementation, so the engine cannot fan out to them (audit
+ * 0.2). Engine runs name them as skipped instead of silently dropping them;
+ * the spec `/scrape` workflow runs their CLIs directly.
+ */
+export const CLI_ONLY_PORTALS = ["linkedin", "naukri", "internshala", "cutshort", "wellfound", "wayup"] as const;
+
 /** First URL each aggregator hits — robots-gated like company boards. */
 export const portalSeedUrls: Record<string, string> = {
   remoteok: "https://remoteok.com/api",
@@ -132,6 +140,13 @@ export async function runUnifiedSearch(o: UnifiedSearchOptions): Promise<{ resul
   const outcomes = [remoteok, remotive, wwr, unstop, freehire, arbeitnow];
   for (const p of outcomes) {
     notes.push({ portal: p.portal, ok: !p.error, truncated: p.truncated, ...(p.error ? { error: p.error } : {}) });
+  }
+  for (const portal of CLI_ONLY_PORTALS) {
+    notes.push({
+      portal,
+      ok: false,
+      error: `skipped (engine): standalone CLI only — bun run .agents/skills/${portal}-search/cli/src/cli.ts search`,
+    });
   }
 
   const { merged } = mergePools(interleave([company.rows, remoteok.rows, remotive.rows, wwr.rows, unstop.rows, freehire.rows, arbeitnow.rows]));

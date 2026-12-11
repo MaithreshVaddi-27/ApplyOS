@@ -1,0 +1,22 @@
+{
+  "data": {
+    "jobs": [
+      {
+        "id": "s1",
+        "name": "Account Executive",
+        "location": "Mumbai, India",
+        "postedDate": "2026-11-04T05:00:00Z",
+        "category": "Sales"
+      },
+      {
+        "id": "s2",
+        "name": "Support Engineer",
+        "location": null,
+        "ts": "2026-11-05",
+        "category": null
+      }
+    ],
+    "count": 2,
+    "totalcount": 2
+  }
+}

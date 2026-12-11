@@ -87,10 +87,13 @@ If this fails (bun not installed), skip to **1c (WebSearch fallback)** for all p
   `bun run applyos/apps/cli/src/cli.ts scrape --format json --stage <stage> --type <type>`.
 
 **This setting governs row collection only — it does not change how postings are scored.** Scoring
-stays with the spec's own model (Steps 3 and `/rank`). The engine's scoring model still differs
-from the spec's, and `python tools/spec_parity.py` lists the differences; see
-`docs/parity-known-differences.json`. Until Phase 5 closes them, do not delegate scoring to the
-engine.
+stays with the spec's own model (Steps 3 and `/rank`). Since ADR-0012 the engine shares the
+spec's scoring *semantics* as well as its tables (canonical weights, no renormalization;
+behavioural/career arrive as a versioned judgment input or the score is flagged incomplete),
+and `python tools/spec_parity.py` — which now also parses the Rust engine — lists zero
+differences (`docs/parity-known-differences.json` is empty). Delegating scoring to the engine
+is safe when its judgment input is supplied; without one, treat engine scores as
+deterministic-only partial scores, exactly as its explanation's incomplete-score note says.
 
 **Field names.** The three boundaries in this repository use different names for the same thing
 (the provider result says `date`, the engine's row says `postedDate`, the seen store says

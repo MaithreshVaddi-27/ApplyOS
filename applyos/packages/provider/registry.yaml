@@ -139,3 +139,11 @@ companies:
     slug: jiostar/JioStar/102
     region: india
     category: india-product
+  # Slice verified live 2026-12-11: boards-api.greenhouse.io/v1/boards/slice
+  # answered 200 with 9 jobs (Engineering Manager, Services, …). Boards are
+  # seeded only when the API answers with real postings today.
+  - company: Slice
+    board: greenhouse
+    slug: slice
+    region: india
+    category: india-product

@@ -116,6 +116,12 @@ describe("runUnifiedSearch robots gate (offline)", () => {
       expect(meta.notes.length).toBeGreaterThan(0);
       expect(meta.notes.every((n) => !n.ok)).toBe(true);
       expect(meta.notes.some((n) => n.error?.includes("robots"))).toBe(true);
+      // Audit 0.2: CLI-only portals are named as skipped, never silently dropped.
+      for (const portal of ["linkedin", "naukri", "internshala", "cutshort", "wellfound", "wayup"]) {
+        const note = meta.notes.find((n) => n.portal === portal);
+        expect(note, portal).toBeTruthy();
+        expect(note?.error).toContain("skipped (engine)");
+      }
     } finally {
       globalThis.fetch = realFetch;
     }

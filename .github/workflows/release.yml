@@ -1,0 +1,124 @@
+# Binary releases (Q-A / F-2.1, 2026-12-11).
+#
+# Triggered by a version tag (v*) or manual dispatch from a v* tag ref.
+# Builds the standalone Rust binary on the three desktop OSes, packages it,
+# publishes per-asset SHA-256 checksums plus a combined SHA256SUMS, and
+# uploads everything with the preinstalled `gh` CLI. The ONLY action used
+# is the SHA-pinned checkout CI already trusts — no third-party release or
+# artifact action is introduced (supply-chain surface stays at zero).
+#
+# `permissions: contents: write` is scoped to THIS workflow file: it is the
+# minimum needed to create the release and upload assets. Every other
+# workflow stays read-only. Publishing remains maintainer-gated: pushing a
+# version tag is the deliberate act.
+#
+# Windows smoke uses the PowerShell twin (scripts/hybrid-smoke.ps1), written
+# 2026-12-11 and first executed by this workflow's windows leg.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  smoke:
+    name: Isolated binary smoke (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - if: runner.os != 'Windows'
+        run: bash scripts/hybrid-smoke.sh
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/hybrid-smoke.ps1
+
+  create-release:
+    name: Create GitHub release
+    needs: smoke
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require a version tag
+        run: |
+          case "$GITHUB_REF_NAME" in
+            v*) ;;
+            *) echo "::error::releases must be dispatched from a v* tag ref (got $GITHUB_REF_NAME)"; exit 1 ;;
+          esac
+      - name: Create release (idempotent)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+                 --title "ApplyOS $GITHUB_REF_NAME" --generate-notes --verify-tag
+
+  build:
+    name: Build and upload (${{ matrix.target }})
+    needs: create-release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            artifact: applyos-linux-x86_64.tar.gz
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            artifact: applyos-macos-arm64.tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            artifact: applyos-windows-x86_64.zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: Build release binary
+        working-directory: applyos-rs
+        run: cargo build --release --locked --workspace
+      - name: Package and upload (unix)
+        if: runner.os != 'Windows'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist staging
+          cp applyos-rs/target/release/applyos-rs staging/applyos
+          tar -czf dist/${{ matrix.artifact }} -C staging applyos
+          (cd dist && shasum -a 256 ${{ matrix.artifact }} > ${{ matrix.artifact }}.sha256)
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
+            dist/${{ matrix.artifact }} dist/${{ matrix.artifact }}.sha256
+      - name: Package and upload (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          New-Item -ItemType Directory -Force dist, staging | Out-Null
+          Copy-Item applyos-rs/target/release/applyos-rs.exe staging/applyos.exe
+          Compress-Archive -Path staging/applyos.exe -DestinationPath dist/${{ matrix.artifact }}
+          $hash = (Get-FileHash dist/${{ matrix.artifact }} -Algorithm SHA256).Hash.ToLower()
+          "$hash  ${{ matrix.artifact }}" | Set-Content -Encoding ascii "dist/${{ matrix.artifact }}.sha256"
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber `
+            dist/${{ matrix.artifact }} "dist/${{ matrix.artifact }}.sha256"
+
+  checksums:
+    name: Combine and verify SHA256SUMS
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download assets, combine checksums, verify, upload SHA256SUMS
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p dist
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir dist
+          cat dist/*.sha256 > dist/SHA256SUMS
+          (cd dist && sha256sum -c SHA256SUMS)
+          cat dist/SHA256SUMS
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber dist/SHA256SUMS

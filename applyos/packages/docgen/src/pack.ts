@@ -1,8 +1,15 @@
 // Origin: clean-room 2026-10-07, own pack design. Author: OpenCode agent.
-import type { JobPosting } from "@applyos/core";
+import { scanPostingIntegrity, type IntegrityFinding, type JobPosting } from "@applyos/core";
 import type { ScoredPosting } from "@applyos/matching";
 import type { Profile } from "./profile.js";
 import { buildManifest } from "./manifest.js";
+import {
+  buildAnswerPack,
+  profileCorpus,
+  renderAnswerPackMarkdown,
+  type AnswerCandidate,
+  type AnswerPack,
+} from "./answer-pack.js";
 
 export type { Profile } from "./profile.js";
 
@@ -28,6 +35,24 @@ export interface ApplicationPack {
   gaps: string[];
   /** Machine-checkable claim manifest, cross-checked against the compiled PDF. */
   manifest: import("./manifest.js").DocumentManifest;
+  /** Phase 1.1 answer pack — present only when form questions were supplied. */
+  answerPack?: AnswerPack;
+  /** Paste-ready rendering of the answer pack. Present iff answerPack is. */
+  answerPackMarkdown?: string;
+  /**
+   * Optional cover letter (Q-C mode, default OFF — the caller must opt in).
+   * Present only when requested AND at least one claim traces to the
+   * profile; a cover letter built on untraced bullets is never emitted.
+   */
+  coverLetterMarkdown?: string;
+  /** Manifest for the cover letter (documentType "cover", 1-page budget). */
+  coverManifest?: import("./manifest.js").DocumentManifest;
+  /**
+   * Deterministic posting-integrity findings (2026-12-11 re-audit). Present
+   * only when the posting text carries hidden/instruction-shaped content;
+   * surface to the user, never act on the flagged text as instructions.
+   */
+  integrityFindings?: IntegrityFinding[];
 }
 
 function words(text: string): string[] {
@@ -82,6 +107,8 @@ export function buildPack(
   description: string,
   scored: ScoredPosting,
   profile: Profile,
+  answerCandidates?: AnswerCandidate[],
+  cover = false,
 ): ApplicationPack {
   const { covered, missing } = keywordGaps(posting.title, description, profile.skills);
   const orderedSkills = [...profile.skills].sort((a, b) => {
@@ -133,5 +160,33 @@ export function buildPack(
     pitch: pitch.slice(0, 600), followUp, traces, gaps: missing,
   };
   // Built last: the manifest describes the finished document, not the inputs.
-  return { ...pack, manifest: buildManifest(pack) };
+  const out: ApplicationPack = { ...pack, manifest: buildManifest(pack) };
+  const integrity = scanPostingIntegrity(description);
+  if (integrity.length) out.integrityFindings = integrity;
+  if (answerCandidates?.length) {
+    out.answerPack = buildAnswerPack(answerCandidates, profileCorpus(profile));
+    out.answerPackMarkdown = renderAnswerPackMarkdown(out.answerPack, posting.company ?? "", posting.title);
+  }
+  if (cover && traces.length) {
+    const contact = [profile.email, profile.phone, profile.location].filter(Boolean).join(" · ");
+    out.coverLetterMarkdown = [
+      `# ${profile.name}`,
+      contact,
+      "",
+      `Dear ${posting.company ?? "Hiring"} team,`,
+      "",
+      `I am applying for the ${posting.title} role at ${posting.company ?? ""}. My work most relevant to this posting includes:`,
+      "",
+      ...traces.slice(0, 3).map((t) => `- ${t.claim}`),
+      "",
+      "I would welcome the opportunity to discuss how this background fits your team. Thank you for your consideration.",
+      "",
+      profile.name,
+    ].join("\n");
+    out.coverManifest = buildManifest(
+      { posting, traces, gaps: missing, resumeMarkdown: out.coverLetterMarkdown },
+      { documentType: "cover", pageBudget: { document: "cover", pages: 1, required: 1 } },
+    );
+  }
+  return out;
 }

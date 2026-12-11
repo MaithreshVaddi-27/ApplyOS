@@ -1,11 +1,43 @@
 //! Grounded profile loader, trace/gap extractor, LaTeX CV builder, and existing-TeX compiler.
 
 use anyhow::Result;
-use applyos_core::{adapt_latex_source, detect_latex_engines, LatexEngineKind};
+use applyos_core::{adapt_latex_source, detect_latex_engines, scan_posting_integrity, IntegrityFinding, LatexEngineKind};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::io::Read;
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+/// Per-pass LaTeX timeout, mirroring the TS engine's 60 s spawnSync default
+/// (audit 0.4). Without it a hung engine blocked `applyos-rs apply` forever.
+pub const LATEX_PASS_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// Run a command to completion (capturing stdout) with a hard timeout.
+/// Returns Ok(Some(stdout)) on exit, Ok(None) on timeout (child killed and
+/// reaped), Err only when spawning/reading itself fails. Stdout is drained
+/// by wait_with_output after exit; to avoid pipe-fill deadlock on chatty
+/// children, callers redirect large output to a file instead (see compile).
+pub(crate) fn run_with_timeout(cmd: &mut Command, timeout: Duration) -> std::io::Result<Option<(bool, Vec<u8>)>> {
+    let mut child = cmd.spawn()?;
+    let deadline = Instant::now() + timeout;
+    loop {
+        match child.try_wait()? {
+            Some(_) => {
+                let out = child.wait_with_output()?;
+                return Ok(Some((out.status.success(), out.stdout)));
+            }
+            None => {
+                if Instant::now() >= deadline {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Ok(None);
+                }
+                std::thread::sleep(Duration::from_millis(50));
+            }
+        }
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ProfileBullet {
@@ -309,6 +341,9 @@ pub struct ApplicationPack {
     pub gaps: Vec<String>,
     pub tex: String,
     pub template_kind: String,
+    /// Posting-integrity findings (re-audit gate, TS mirror). Empty ⇒ omitted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub integrity_findings: Vec<IntegrityFinding>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -574,7 +609,16 @@ pub fn build_application_pack(
     .collect();
     let follow_up = format!("Following up on my application for {title} at {company}. Happy to share additional project details.");
 
-    ApplicationPack { resume_markdown, pitch, follow_up, traces, gaps, tex, template_kind }
+    ApplicationPack {
+        resume_markdown,
+        pitch,
+        follow_up,
+        traces,
+        gaps,
+        tex,
+        template_kind,
+        integrity_findings: scan_posting_integrity(description),
+    }
 }
 
 /// Extract text layer via `pdftotext` when installed to confirm ATS readability.
@@ -695,8 +739,15 @@ pub fn compile_with_existing_latex(
 
         let mut succeeded = false;
         for pass in 0..2 {
-            let out = Command::new(&eng.command)
-                .env("TEXMFVAR", texmf.join("var"))
+            // stdout goes to a file: polling try_wait must never deadlock on a
+            // full pipe, and the log stays available for the rerun check.
+            let log_path = out_dir.join(format!(".applyos-latex-{pid}-{pass}.log"));
+            let log_file = match std::fs::File::create(&log_path) {
+                Ok(f) => f,
+                Err(_) => break,
+            };
+            let mut cmd = Command::new(&eng.command);
+            cmd.env("TEXMFVAR", texmf.join("var"))
                 .env("TEXMFCACHE", texmf.join("cache"))
                 .args([
                     "-interaction=nonstopmode",
@@ -705,17 +756,36 @@ pub fn compile_with_existing_latex(
                     &format!("-output-directory={}", out_dir.display()),
                 ])
                 .arg(&build_tex)
-                .output();
-            match out {
-                Ok(o) if o.status.success() => {
-                    let stdout_txt = String::from_utf8_lossy(&o.stdout);
+                .stdout(Stdio::from(log_file))
+                .stderr(Stdio::null());
+            match run_with_timeout(&mut cmd, LATEX_PASS_TIMEOUT) {
+                Ok(Some((exit_ok, stdout))) => {
+                    if !exit_ok {
+                        let _ = std::fs::remove_file(&log_path);
+                        succeeded = false;
+                        break;
+                    }
+                    let mut txt = String::from_utf8_lossy(&stdout).to_string();
+                    if txt.is_empty() {
+                        if let Ok(mut f) = std::fs::File::open(&log_path) {
+                            let _ = f.read_to_string(&mut txt);
+                        }
+                    }
+                    let _ = std::fs::remove_file(&log_path);
                     succeeded = true;
-                    if pass == 0 && (stdout_txt.contains("Rerun to get") || stdout_txt.contains("Rerun LaTeX")) {
+                    if pass == 0 && (txt.contains("Rerun to get") || txt.contains("Rerun LaTeX")) {
                         continue;
                     }
                     break;
                 }
-                _ => {
+                Ok(None) => {
+                    // Timeout: kill already happened in run_with_timeout.
+                    let _ = std::fs::remove_file(&log_path);
+                    succeeded = false;
+                    break;
+                }
+                Err(_) => {
+                    let _ = std::fs::remove_file(&log_path);
                     succeeded = false;
                     break;
                 }
@@ -813,6 +883,20 @@ pub fn build_interview_prep(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn run_with_timeout_kills_hung_children() {
+        let started = Instant::now();
+        let mut sleep_cmd = Command::new("sleep");
+        let out = run_with_timeout(sleep_cmd.arg("10"), Duration::from_millis(200))
+            .expect("spawn sleep");
+        assert!(out.is_none(), "hung child must time out, got {out:?}");
+        assert!(started.elapsed() < Duration::from_secs(5), "timeout took {:?}", started.elapsed());
+        let mut cmd = Command::new("true");
+        let ok = run_with_timeout(&mut cmd, Duration::from_secs(5)).expect("spawn true");
+        assert_eq!(ok, Some((true, Vec::new())));
+    }
 
     #[test]
     fn escapes_latex_and_keeps_missing_keywords_honestly_as_gaps() {

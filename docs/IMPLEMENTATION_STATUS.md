@@ -17,6 +17,13 @@
 > `applyos questions`); outcome patterns (`applyos patterns`, exact-URL gate join).
 > Counts below include Phase 1 tests.
 >
+> **Phase B (2026-12-11, `docs/phase-b/`):** Rust guided setup wizard on the existing
+> `setup` command (interactive TTY prompts, flags/import paths unchanged); all setup
+> paths now schema-validate before writing. `apply --compile` failures/no-engine now
+> surface as `compileNote` with the Markdown pack still delivered (previously silent/aborting).
+> Offline E2E 9/9; Rust 51 tests; TS/Python/portals unchanged-green (one documented
+> linkedin network-timeout flake at default test timeout).
+>
 > **Security re-audit (2026-12-11, §14_SECURITY_REAUDIT/§15/§16):** deterministic
 > posting-integrity gate (`scanPostingIntegrity`, pack findings + spec surfacing);
 > gitignore gaps fixed (question-memory/sidecar/depth variants + regression test);

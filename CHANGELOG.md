@@ -18,6 +18,10 @@ methodology files tell you which of your customized files a release touched.
   `salary_data.json` still resolves at the repo root); the four dated root audits archived
   under `docs/archive/`; stale numbers in the historical packs refreshed (Bun 1.4.5 pin,
   eight seeded companies, current test counts); D-A12 refusal list confirmed by the maintainer.
+- **First tagged release executed (2026-12-11).** `v0.1.0` published via `.github/workflows/release.yml`:
+  3-OS Rust binaries + per-asset SHA-256 + `SHA256SUMS`, independently checksum-verified. The first
+  execution caught two Windows-leg bugs (PowerShell `$env:` vars, CRLF sidecar), both fixed and
+  the release re-executed complete.
 
 - **Phase 1 last mile + learning (2026-12-10/11; `docs/strategy-audit/13_IMPLEMENTATION_LOG.md`).**
   Zero-token liveness (`rank --liveness`, TS+Rust; closed gated out, could-not-tell noted);

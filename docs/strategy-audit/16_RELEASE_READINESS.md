@@ -68,6 +68,20 @@ the missing evidence is remote (committed tree → CI → executed release),
 not local. The committed tree is now on `main`; the first executed release
 tag remains the open gate.
 
+## Addendum 2026-12-11 (release executed)
+
+`v0.1.0` was tagged (moved once to the workflow-fix commit `3939028` after
+the first execution exposed a PowerShell `$env:` bug in the Windows upload
+step) and the release workflow completed successfully
+(run 48733410790): Linux/macOS/Windows assets plus per-asset `.sha256` and
+combined `SHA256SUMS` published; checksums independently re-verified after
+download (`sha256sum -c`: all OK; the Windows sidecar's CRLF endings were
+rewritten to LF in the published asset and in the workflow). The
+evidence-transfer gate — committed tree → remote CI green → executed
+release — is closed for the release machinery. "Production ready" still
+requires the second-operator reproduction and eval-corpus growth above;
+neither is claimed.
+
 ## Bottom line
 
 Implementation quality is release-candidate grade **locally**: every

@@ -44,9 +44,9 @@ release touched, so they can decide whether to take the change.
 7. **Binary assets are built by `.github/workflows/release.yml`** (tag-triggered): the Rust
    binary builds on Linux/macOS-arm64/Windows, per-asset SHA-256 files plus a combined
    `SHA256SUMS` are published with the release (`gh` CLI only, no third-party actions).
-   Until the first tag, distribution remains "clone the repo" (Q6) plus the release workflow
-   ready-but-unexecuted — see `docs/strategy-audit/16_RELEASE_READINESS.md`. There is no npm
-   publication.
+   The first executed release was v0.1.0 (2026-12-11): all three OS assets plus `SHA256SUMS`
+   published and checksum-verified. Distribution remains "clone the repo" (Q6) plus tagged
+   binary assets — see `docs/strategy-audit/16_RELEASE_READINESS.md`. There is no npm publication.
 8. **Verify** that CI is green on the tag and that the CHANGELOG version matches the tag.
 
 ## Versioning

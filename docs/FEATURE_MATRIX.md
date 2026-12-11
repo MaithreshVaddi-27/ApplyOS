@@ -17,7 +17,7 @@ it is missing accidentally.
 | Discovery | 13 portal CLIs + 16 SDK boards (shared impl), 8 seeded companies, robots-gated engine scrape with named skips | 55+ provider modules, 180+ seeded companies | None shipped (community-portals, manual copy-in) | ATS form adapters (5 platforms) |
 | Outcome learning | Per-channel/portal/sector/fit-band + per-gate advance rates (`patterns`) | Pattern analysis + funnel stats | Tracker + archives | "Which are stuck, and why" agent Q&A |
 | Dashboard/UI | HTML report (offline), Rust TUI, read-only TS TUI, `snapshot` JSON | Go TUI (10 tabs) + alpha web UI | HTML report | Next.js web UI + Chrome extension |
-| Distribution | Clone + source build today; tag-gated binary releases wired (first tag pending) | `npx … init`, npm global, 10+ CLI plugins | Clone/fork a release tag (weekly SemVer) | `npm install`, unpacked extension |
+| Distribution | Clone + source build, plus tag-gated binary releases **executed (v0.1.0: 3 OS + SHA256SUMS, verified)** | `npx … init`, npm global, 10+ CLI plugins | Clone/fork a release tag (weekly SemVer) | `npm install`, unpacked extension |
 | State model | Files canonical (CSV/JSONL/archives); Rust SQLite derived *except* Rust-written tracker rows (sole copy — export before deleting DB) | Files canonical, SQLite derived | Files | SQLite primary (`~/.offeros`) |
 | Privacy mechanics | CI guards (allowlists, gitignore depths, no lifecycle scripts, no server/ports/keys) | Stated local-first; sponsors firewalled from rankings | Local; private-fork warning | Localhost guard; keys plaintext at rest (stated) |
 | Market focus | India × stage (batch/stipend/CTC/bond/notice) + global remote | Global, Spain-first author story | Country-agnostic (DK origin) | Global ATS forms |

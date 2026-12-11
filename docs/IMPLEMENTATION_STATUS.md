@@ -303,7 +303,7 @@ the same numbers from a file instead of hard-coding them.
 | Placeholder integrity | `IMPLEMENTED` | Template repo only — asserts `[YOUR_NAME]`, `[your.email@example.com]` etc. survive |
 | Dependency review | `IMPLEMENTED` | Probes the dependency graph and **skips gracefully** when unavailable |
 | Live portal testing in CI | `IMPLEMENTED` (as a prohibition) | Seven suites previously spawned the real CLI; now gated behind `APPLYOS_LIVE_TESTS` |
-| Release process | `IMPLEMENTED` | `docs/RELEASING.md` documents the manual vetting, full gate, framework_version bump, CHANGELOG, annotated tag and GitHub Release (no npm), plus rollback. The tag-gated `.github/workflows/release.yml` (3-OS Rust builds + SHA-256 checksums) is wired but unexecuted until the first tag — see `docs/strategy-audit/16_RELEASE_READINESS.md` |
+| Release process | `IMPLEMENTED` | `docs/RELEASING.md` documents the manual vetting, full gate, framework_version bump, CHANGELOG, annotated tag and GitHub Release (no npm), plus rollback. The tag-gated `.github/workflows/release.yml` (3-OS Rust builds + SHA-256 checksums) **executed for v0.1.0 on 2026-12-11** (run 48733410790; assets + SHA256SUMS verified) — see `docs/strategy-audit/16_RELEASE_READINESS.md` |
 | Versioning | `IMPLEMENTED` | Phase 12: semantic X.Y.Z for releases; per-file `framework_version` markers tell a candidate which customised files a release touched; the guard runs pre-release. `applyos/package.json` stays unpublished by decision (Q6) |
 | Link checking | `IMPLEMENTED` | `tools/check_links.py`, run by the CI `docs` job |
 | One-command setup | `IMPLEMENTED` | `scripts/bootstrap.sh` / `scripts/bootstrap.ps1` |

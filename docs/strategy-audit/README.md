@@ -38,8 +38,8 @@ and the addenda of 2026-12-11 in `09`, `14_SECURITY_REAUDIT.md`, `16`, and
 
 ## What remains open (as of 2026-12-11)
 
-1. **First release tag** — `.github/workflows/release.yml` is wired but
-   unexecuted; remote CI on `main` is green, including all three
+1. **First release tag** — `.github/workflows/release.yml` **executed for v0.1.0
+   (2026-12-11)**; remote CI on `main` is green, including all three
    `binary-smoke` legs, and the bookworm TeX leg completed successfully
    via `workflow_dispatch` (run 48728559232 on `107097d`).
 2. **D-A12 refusal list** — confirmed by maintainer 2026-12-11 at its §11 default.

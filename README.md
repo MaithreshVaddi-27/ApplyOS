@@ -132,7 +132,7 @@ git clone https://github.com/<you>/<your-repo>.git
 cd <your-repo>
 ```
 
-Today, cloning **is** the distribution (no npm/PyPI publication). Tagged binary releases are wired in `.github/workflows/release.yml` (3-OS Rust builds + SHA-256 checksums) but the first tag has not been cut yet — build from source or clone until then. Contributors add the canonical remote with `git remote add upstream https://github.com/MaithreshVaddi-27/ApplyOS.git`; see [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/RELEASING.md](docs/RELEASING.md).
+Today, cloning is the primary distribution (no npm/PyPI publication). Tagged binary releases run through `.github/workflows/release.yml` (3-OS Rust builds + SHA-256 checksums): **v0.1.0 was cut and executed on 2026-12-11** — download the assets from the GitHub release, or build from source. Contributors add the canonical remote with `git remote add upstream https://github.com/MaithreshVaddi-27/ApplyOS.git`; see [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/RELEASING.md](docs/RELEASING.md).
 
 ### 2. Install and verify the toolchain
 
@@ -313,7 +313,7 @@ The twelve-phase baseline in [docs/PROJECT_BLUEPRINT.md](docs/PROJECT_BLUEPRINT.
 - [docs/architecture/MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md](docs/architecture/MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md) — multi-agent peer design (`Claude Code`, `OpenCode`, `Factory Droid`, `FreeBuff`, `Codex CLI`, `Antigravity`), `applyos mcp` server, policy compiler, and target consolidated repository layout.
 - [docs/roadmap/hybrid-build-packets/](docs/roadmap/hybrid-build-packets/README.md) — the Rust front-door programme (ADR-0011): H1–H3 parity packets are done and merged, so the standalone binary shares fixtures, gates, contract, profile validation, and score explanations with the TypeScript core. Historical audits are archived under [docs/archive/](docs/archive/audit/MASTER_AUDIT.md).
 
-**Next up:** cut the first binary release tag (workflow ready, unexecuted — see `docs/strategy-audit/16_RELEASE_READINESS.md`). The Windows PowerShell smoke twin (`scripts/hybrid-smoke.ps1`) now runs in CI on all three OSes; the remote-CI evidence-transfer gate (committed tree → green CI → executed tag) is the remaining release blocker. (Score parity landed 2026-12-08: the Rust binary's scores now match the TypeScript canonical implementation exactly on shared fixtures, and each score is derived from its own explanation.)
+**Next up:** a second-operator first-run reproduction and eval-corpus growth (D-A13) — see `docs/strategy-audit/16_RELEASE_READINESS.md`. The first binary release (v0.1.0, 2026-12-11) executed end-to-end: 3-OS builds, SHA256SUMS verified, Windows PowerShell smoke green in CI. (Score parity landed 2026-12-08: the Rust binary's scores now match the TypeScript canonical implementation exactly on shared fixtures, and each score is derived from its own explanation.)
 
 ## Contributing
 

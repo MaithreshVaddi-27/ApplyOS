@@ -945,7 +945,19 @@ async fn main() -> Result<()> {
                 println!("{}", serde_json::to_string_pretty(&scored)?);
             } else {
                 for (p, ev) in scored {
-                    println!("[{:.0} · {} · pass={} verified={}] {} — {}", ev.score, ev.verdict.as_str(), ev.pass, ev.verification.as_ref().map(|v| v.verified).unwrap_or(false), p.title, p.company);
+                    let eligibility = if ev.pass { "eligible" } else { "ineligible" };
+                    let checked = if ev.verification.as_ref().map(|v| v.verified).unwrap_or(false) {
+                        "checked online"
+                    } else {
+                        "not checked online"
+                    };
+                    let incomplete: Vec<String> = ev.explanation.iter().filter(|d| d.status != "scored").map(|d| d.name.clone()).collect();
+                    let incomplete_note = if incomplete.is_empty() {
+                        String::new()
+                    } else {
+                        format!(" (incomplete score: {} not scored)", incomplete.join(", "))
+                    };
+                    println!("[{:.0} · {} · {} · {}] {} — {}{}", ev.score, ev.verdict.as_str(), eligibility, checked, p.title, p.company, incomplete_note);
                 }
             }
         }

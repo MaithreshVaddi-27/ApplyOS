@@ -839,6 +839,31 @@ mod tests {
     }
 
     #[test]
+    fn resume_parse_variant_layouts_degrade_honestly() {
+        // Contact-first layout: name shares its line with email/phone (the
+        // header line is skipped for name), skills as a comma list.
+        let contact_first = "Asha Rao | asha.rao@example.com | +91 98765 43210\n\nEducation\nB.Tech CSE, Example Institute, Class of 2027\n\nSkills: Python, SQL, React, C++\n";
+        let p = parse_resume_text(contact_first);
+        assert_eq!(p.email.as_deref(), Some("asha.rao@example.com"));
+        assert_eq!(p.phone.as_deref(), Some("+91 98765 43210"));
+        assert_eq!(p.grad_year, Some(2027)); // "Class of 2027" grad-bearing line
+        for s in ["Python", "SQL", "React"] {
+            assert!(p.skills.iter().any(|x| x == s), "missing {s} in {:?}", p.skills);
+        }
+        assert!(p.report.iter().any(|r| r.contains("not extracted")));
+
+        // Header-heavy layout: CV banner and blank lines before the name,
+        // parenthesised email, skills described in prose.
+        let header_heavy = "\n\nCURRICULUM VITAE\n\nRavi Kumar\n(ravi.kumar@example.in)\nSkills: backend development with Python and PostgreSQL; some Docker.\nGraduation: B.E. 2026 batch\n";
+        let p = parse_resume_text(header_heavy);
+        assert_eq!(p.name.as_deref(), Some("Ravi Kumar"));
+        assert_eq!(p.email.as_deref(), Some("ravi.kumar@example.in"));
+        assert_eq!(p.grad_year, Some(2026));
+        assert!(p.skills.iter().any(|x| x == "Python"), "{:?}", p.skills);
+        assert!(p.skills.iter().any(|x| x == "Docker"), "{:?}", p.skills);
+    }
+
+    #[test]
     fn resume_grad_year_ambiguous_and_incidental_years() {
         let amb = "Priya Nair\npriya@example.com\nGraduated 2024\nClass of 2026\n";
         assert_eq!(parse_resume_text(amb).grad_year, None);

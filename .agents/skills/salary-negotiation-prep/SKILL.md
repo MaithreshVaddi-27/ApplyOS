@@ -7,8 +7,8 @@ description: Research market rates, build negotiation strategy, and create count
 
 > **Provenance:** adapted from [ResumeSkills `salary-negotiation-prep`](https://github.com/Paramchoudhary/ResumeSkills) (MIT). Negotiation scripts, scenarios, and timeline kept; rate inputs re-grounded below.
 > **Wiring:** `/outcome` annex — post-offer stage only.
-> **Market-rate authority:** `salary_lookup.py` (+ `salary_data.json`) is the benchmark source, not the generic US-site list in Research Phase Step 1 (Levels.fyi/Glassdoor/Blind/PayScale/H1B). Use those only when the local benchmark has no band. Localize benefits framing (401(k)/RSU norms → EPF/gratuity/ESOP norms) to the offer's country.
-> **Anti-fabrication (already in-body, load-bearing):** competing offers are mentioned only if true; amounts come from real offers or benchmark bands, never invented. Grounding rule: every figure in the strategy traces to an offer letter or `salary_lookup.py` band — no estimated market numbers presented as facts.
+> **Market-rate authority:** `tools/salary_lookup.py` (+ `salary_data.json`) is the benchmark source, not the generic US-site list in Research Phase Step 1 (Levels.fyi/Glassdoor/Blind/PayScale/H1B). Use those only when the local benchmark has no band. Localize benefits framing (401(k)/RSU norms → EPF/gratuity/ESOP norms) to the offer's country.
+> **Anti-fabrication (already in-body, load-bearing):** competing offers are mentioned only if true; amounts come from real offers or benchmark bands, never invented. Grounding rule: every figure in the strategy traces to an offer letter or `tools/salary_lookup.py` band — no estimated market numbers presented as facts.
 
 ## When to Use This Skill
 

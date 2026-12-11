@@ -213,5 +213,5 @@ lifecycle script, weakens the gitignore rules, or ships `bypassPermissions`.
 | What is the tracker's schema? | `.claude/commands/outcome.md` |
 | What does the portal contract require? | `.claude/commands/add-portal.md` |
 | Why is the engine built this way? | `applyos/PROVENANCE.md` |
-| What was broken and fixed? | `docs/AUDIT_2026-10-09.md`, `docs/UPGRADES_2026-10-11.md` |
+| What was broken and fixed? | `docs/archive/AUDIT_2026-10-09.md`, `docs/archive/UPGRADES_2026-10-11.md` |
 | What is planned? | [../roadmap/master-roadmap.md](../roadmap/master-roadmap.md) |

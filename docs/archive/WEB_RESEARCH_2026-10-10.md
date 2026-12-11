@@ -6,7 +6,7 @@ Method: web search + doc reads (no code vendored without full review). Verdicts 
 
 | Source | Verdict | Evidence |
 |---|---|---|
-| Levels.fyi API/MCP/CLI | DECLINE (cost) | Plans from $800/mo; Apify scrapers paid. Local `salary_lookup.py` + user bands stand. Revisit only with budget. |
+| Levels.fyi API/MCP/CLI | DECLINE (cost) | Plans from $800/mo; Apify scrapers paid. Local `tools/salary_lookup.py` + user bands stand. Revisit only with budget. |
 | `rahulbsw/resume-builder` (Resume Intelligence) | ADAPT PATTERNS, don't vendor | 3★/0 forks, unproven; enterprise stack (Confluence/Jira/GHE connectors, DOCX-first, Obsidian vault) mismatches LaTeX pipeline + student/fresher focus. Philosophy strongly aligned (evidence-backed, "do not invent dates/metrics/ownership"). Adopt 3 patterns: claim-confidence log → `/apply` grounding audit; missing-information loop → `/setup`; scorecard checklist → Step 5d. No new skills. |
 | SkillSyncer (free ATS scanner) | REFERENCE ONLY | Web UI, no API; keyword-gap method already in `resume-ats-optimizer` + jd-analyzer. No integration point. |
 | Skill registries (skills.sh ~10k, VoltAgent awesome list, awesomeskill.ai, qaskills.sh) | PROCESS NOTE | Useful for future discovery sweeps, not vendoring. Discovery rule: full-read review + grounding check before any adoption (this doc is the template). |

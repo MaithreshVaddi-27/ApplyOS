@@ -24,9 +24,9 @@
 - **Actual Impact & Reproduction:**
   1. `_blanket_shell_resource` (`line 431`) uses `re.fullmatch(r"([^\s]+) \*", stripped)`, matching only single-token wildcards (`bun *`) and missing multi-token interpreter wildcards (`bun run *`, `python -c *`, `/bin/sh *`).
   2. Reverse parity (`lines 539-549`) checks `any(key in entry for entry in settings_entries)` with `key = res[:-2]`. Because `"bun run"` is a substring of `"Bash(bun run .agents/skills/linkedin-search/cli/src/cli.ts:*)"`, `{"action": "shell", "resource": "bun run *", "effect": "allow"}` passes `security_guards.py` while authorizing arbitrary `bun run` script execution.
-  3. Neither `_settings_entry_covered` nor reverse parity verifies `rule.get("action") == "shell"`, allowing `"action": "edit"` with `"resource": "salary_lookup.py *"` to pass.
+  3. Neither `_settings_entry_covered` nor reverse parity verifies `rule.get("action") == "shell"`, allowing `"action": "edit"` with `"resource": "tools/salary_lookup.py *"` to pass.
 - **Recommended Fix:** Require `rule.get("action") == "shell"` for shell-allowlist parity, reject any wildcard ending in `*` before an explicit script path or matching `CODE_EXECUTING_PROGRAMS` basenames/subcommands, and validate exact allowlisted resource prefixes rather than substring checks.
-- **Acceptance Criteria:** `opencode.json` containing `"bun run *"`, `"run *"`, `"/bin/sh *"`, or `"action": "edit"` on `"salary_lookup.py *"` fails `security_guards.py` (exit 1) with regression tests in `tests/test_security_guards.py`.
+- **Acceptance Criteria:** `opencode.json` containing `"bun run *"`, `"run *"`, `"/bin/sh *"`, or `"action": "edit"` on `"tools/salary_lookup.py *"` fails `security_guards.py` (exit 1) with regression tests in `tests/test_security_guards.py`.
 - **Status:** Open (verified defect).
 
 #### SEC-03 — Case-sensitive `defaultMode` guard in `tools/security_guards.py`

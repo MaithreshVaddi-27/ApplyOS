@@ -113,7 +113,7 @@ applied at its §11 default (see Risks).
 | TS engine `bun test` (applyos/) | **825 pass**, 0 fail (68 files) |
 | TS typecheck (`bun run --filter "*" typecheck`) | 9/9 exit 0 |
 | Portal CLIs (13 × typecheck+test, via check_contribution) | green (565 tests at Phase 0 recount; unchanged surface) |
-| Rust `cargo test --offline --locked --workspace` | **39 pass**, 0 fail |
+| Rust `cargo test --offline --locked --workspace` | **45 pass**, 0 fail |
 | Rust clippy `-D warnings` | clean |
 | `python tools/check_contribution.py` | **40/40** |
 | `spec_parity.py` / `lint_skills.py` / `security_guards.py` / `check_specs.py` / `check_links.py` | all OK |
@@ -125,7 +125,7 @@ Phase 1 test additions: TS +44 (liveness 11 + rank wiring 1 + answer-pack 15
 
 ## Deviations, limits, risks
 
-1. **D-A12 applied at default, flagged not silent.** The exact refusal list
+1. **D-A12 applied at default, flagged not silent; confirmed by maintainer 2026-12-11.** The exact refusal list
    (EEO/work-auth/salary/policy/gov-ID ⇒ always "yours") is the §11
    recommendation default; the maintainer's "implement Phase 1" instruction
    was taken as approving the defaults in §09. Exact wording of the patterns

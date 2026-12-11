@@ -20,7 +20,7 @@
 |---|---|---|---|
 | D6 | Eval corpus tiny (29 items; documents n=3) + baseline freezes defects; ±0.02 tolerance = exact-match at this n; improvements >tol fail CI | `evals/baselines/current.json`; subagent inventory | M (corpus growth is maintainer labour, label honestly) |
 | D7 | No coverage tooling (CI/Bun/Python/Cargo) → "80%" unenforceable; dead code invisible (CHANGELOG itself notes no coverage job) | §08/§07 inventory | M |
-| D8 | Rust thin tests: 35 tests/~8.4k LOC; providers/cli/tui no `tests/` dirs; `hybrid-smoke.sh` not in CI, no Windows twin | Cargo inventory (verified counts) | M |
+| D8 | Rust thin tests: 45 tests/~8.4k LOC; providers/cli/tui no `tests/` dirs; `hybrid-smoke.sh` not in CI, no Windows twin | Cargo inventory (verified counts) | M |
 | D9 | TS provider test holes: `ashby.ts`, `salesforce.ts` untested; `eightfold.ts` registry-only; `contract/errors/text` indirect only | Subagent inventory | S |
 | D10 | `check_contribution.py` omits portal `cli-checks` + `rust-checks` despite "same as CI" claim; itself untested | `tools/check_contribution.py` (verified green 12/12 locally — incompleteness is the debt) | S |
 | D11 | Gate-id drift (`notice`≠`notice-period`) masked by aliases; free-string schema | `gates.ts:258,272`; `seen_store.schema.json:47-50` | S (with D1) |

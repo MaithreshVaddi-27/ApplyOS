@@ -86,9 +86,9 @@
 - **Recommended Fix:** Guard read-modify-write cycles with cross-platform file locking (`fcntl.flock` / `msvcrt.locking`); track `eligible` as an integer counter and stop appending to `selected` once `len(selected) >= args.limit` (when `limit > 0`).
 - **Status:** Open (verified defect).
 
-#### PERF-10 — `salary_lookup.py` redundant regex passes in `match_score_optimized()`
+#### PERF-10 — `tools/salary_lookup.py` redundant regex passes in `match_score_optimized()`
 - **Severity:** Medium
-- **Evidence:** `salary_lookup.py:171-257` (`normalize`, `extract_core_words`, `match_score_optimized`).
+- **Evidence:** `tools/salary_lookup.py:171-257` (`normalize`, `extract_core_words`, `match_score_optimized`).
 - **Actual Impact:** For each candidate company row, `match_score_optimized` calls `normalize(entry_name)` (13 regex passes) and then calls `extract_core_words(entry_name)` (13 more regex passes) up to 3 separate times (`lines 210, 231, 237`), plus repeated `anglicize()` comprehensions.
 - **Recommended Fix:** Compute `n_words` and `n_words_ang` at most once lazily per entry.
 - **Status:** Open (verified defect).

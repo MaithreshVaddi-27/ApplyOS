@@ -9,7 +9,7 @@
 ## 1. Cross-Platform Audit (Evidence-Backed)
 
 ### 1.1 OS-Specific APIs & Native Commands
-- **Python tooling (`tools/*.py`, `salary_lookup.py`):** Mostly stdlib (`pathlib`, `json`, `csv`, `os.replace`, `tempfile.mkstemp`), **but**:
+- **Python tooling (`tools/*.py`, `tools/salary_lookup.py`):** Mostly stdlib (`pathlib`, `json`, `csv`, `os.replace`, `tempfile.mkstemp`), **but**:
   - `tools/robots_check.py:38-41` shells out directly to `curl` (absent or aliased differently on minimal Windows/containers; handled via `FileNotFoundError` catch, returning `UNCONFIRMED`).
   - `tools/verify_pdf.py:30-35, 72-77` shells out to `pdfinfo` / `pdftotext` when `pypdf` is absent. On Windows, Git for Windows bundles an older xpdf `pdftotext` lacking `-bbox` and sometimes `-enc UTF-8` priority on `PATH` (see `ai-job-search`'s `verify_layout.py` discovery).
   - No Python tool checks `sys.platform` or uses `fcntl`/`msvcrt` file locking (`tools/rank_state.py:71-108` has an unsynchronized read-modify-write race; `PERF-09`).
@@ -31,7 +31,7 @@
 - **CRLFs & Line Endings:** `.gitattributes` sets `* text=auto eol=lf`. `tools/lint_skills.py:37` and `tools/check_framework_version.py:59` check `text.startswith("---\n")` without `\r\n` normalization if a user edits files with a Windows editor producing CRLF.
 
 ### 1.4 Process Execution, Signal Handling & Terminal Encoding
-- **Windows `cp1252` stdout hazard:** None of the Python CLIs (`tools/rank_state.py:192,242,400`, `salary_lookup.py`, `tools/verify_pdf.py`) set `sys.stdout.reconfigure(encoding="utf-8")`. Printing `ensure_ascii=False` JSON containing `—` or `₹` to a piped stdout on Windows under `cp1252` risks `UnicodeEncodeError`.
+- **Windows `cp1252` stdout hazard:** None of the Python CLIs (`tools/rank_state.py:192,242,400`, `tools/salary_lookup.py`, `tools/verify_pdf.py`) set `sys.stdout.reconfigure(encoding="utf-8")`. Printing `ensure_ascii=False` JSON containing `—` or `₹` to a piped stdout on Windows under `cp1252` risks `UnicodeEncodeError`.
 - **Missing timeouts / cleanup:** `tools/verify_pdf.py:22-29` runs `subprocess.run` without a `timeout`, and `applyos/packages/core/src/robots.ts:42-44` clears its abort timer before `await res.text()` (`PERF-03`).
 - **Signals:** Neither `applyos/` nor `tools/*.py` registers `SIGINT`/`SIGTERM` handlers to clean up temporary compile files or release locks cleanly on interruption.
 

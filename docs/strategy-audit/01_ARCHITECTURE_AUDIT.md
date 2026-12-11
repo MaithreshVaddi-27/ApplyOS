@@ -17,8 +17,8 @@ ApplyOS is **four implementations of one workflow**, deliberately converged
 | **Spec layer (canonical)** | `.claude/commands/*.md` (12) + `.claude/skills/` (14, incl. `job-application-assistant/01–05,07–09`) + `CLAUDE.md` profile | The workflow *is* Markdown. `/setup→/scrape→/rank→/apply→/interview→/outcome` + `/expand /upskill /gmail-sync /notion-sync /html-report /add-portal /add-template /reset` | 40 files in `.claude/` |
 | **Portal CLIs** | `.agents/skills/*-search/cli/` (13) + `cli-shared/` | Bun+TS `search`/`detail`, `--format json\|table\|plain`, `{meta,results}` envelope, zero runtime deps | 234 files, ~24.6k lines incl. SKILL.md |
 | **TS engine (canonical core)** | `applyos/apps/{cli,tui}`, `applyos/packages/{core,provider,company-scraper,portals,matching,docgen}`, `applyos/evals/` | Deterministic engine: `applyos` CLI, provider SDK (one impl/board), matching, docgen, evals | 232 files excl. `node_modules`; 779 bun tests pass |
-| **Rust engine (front door)** | `applyos-rs/crates/{core,providers,docgen,tui,cli}` | Single binary `applyos-rs` (9.3 MB release, verified): CLI+TUI+MCP, SQLite+FTS5, 16 native providers, LaTeX compile, mirror scoring | 27 files, ~8.6k lines, 35 cargo tests pass, clippy clean |
-| **Python tooling** | `tools/*.py` (15) + `salary_lookup.py` | Guards/checks the other three layers: `rank_state.py`, `verify_pdf.py`, `security_guards.py`, `spec_parity.py`, `lint_skills.py`, `check_specs.py`, `check_links.py`, `check_contribution.py` | 679 unittest pass |
+| **Rust engine (front door)** | `applyos-rs/crates/{core,providers,docgen,tui,cli}` | Single binary `applyos-rs` (9.3 MB release, verified): CLI+TUI+MCP, SQLite+FTS5, 16 native providers, LaTeX compile, mirror scoring | 27 files, ~8.6k lines, 45 cargo tests pass, clippy clean |
+| **Python tooling** | `tools/*.py` (15) + `tools/salary_lookup.py` | Guards/checks the other three layers: `rank_state.py`, `verify_pdf.py`, `security_guards.py`, `spec_parity.py`, `lint_skills.py`, `check_specs.py`, `check_links.py`, `check_contribution.py` | 691 unittest pass |
 | **Thin adapters** | `.opencode/{command,agent}`, `.factory/droids`, `.codex/agents`, `.agents/skills/source-command-*`, `.agents/mcp.json` | Pointers to specs; never copies (CI-enforced) | `.opencode` 18 files |
 | **Shared truth tables** | `framework/scoring.json`, `framework/contract.json`, `framework/seen_store.schema.json`; `applyos/packages/provider/registry.yaml` | One scoring model, one contract, one provider registry | Verified by `spec_parity.py`: 0 known differences |
 
@@ -146,7 +146,7 @@ least-covered Rust files relative to size.
 | A4 | TS fetch core (`packages/core/src/fetch.ts`) lacks Rust's SSRF/private-IP validation; Rust validates literal IPs + redirect targets but neither resolves DNS (rebinding) | grep: no private-IP logic in TS core; `security.rs:66-86`, `providers/lib.rs:75-88` | Medium | M | P2 | Medium (Hypothesis for rebinding) |
 | A5 | Eval baseline freezes defects (`ungroundedRate 0.333` on n=3 documents; `falseAcceptRate 0.2`) — improvements that move metrics >tol *fail CI* until baseline regenerated | `applyos/evals/baselines/current.json`, `runners/*` | Medium | S | P1 | High |
 | A6 | No coverage measurement → cannot distinguish "tested" from "dead" in Rust providers/cli/tui or `cli-shared` (no tests dir, excluded from CI discovery) | Subagent inventory §07; `cli-shared/` has no `tests/` | Medium | M | P2 | High |
-| A7 | Bootstrap friction: 13 per-skill `bun install`s, Bun pin WARN (1.4.5 vs 1.4.3), doctor FAIL on template profile — all verified live today | `doctor` output 2026-12-10 | Medium | M | P1 | High |
+| A7 | Bootstrap friction: 13 per-skill `bun install`s, Bun pin WARN (1.4.5 vs 1.4.5), doctor FAIL on template profile — all verified live today | `doctor` output 2026-12-10 | Medium | M | P1 | High |
 
 ## 4. What to preserve (do not "fix")
 

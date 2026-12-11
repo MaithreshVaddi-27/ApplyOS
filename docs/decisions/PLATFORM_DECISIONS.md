@@ -21,7 +21,7 @@
   2. Rewrite in Go or Rust: high rewrite cost with zero reuse of existing `applyos/` packages.
 - **Trade-offs:** Reuses 100% of `applyos/` (`core`, `company-scraper`, `portals`, `matching`, `docgen`) with zero new runtime dependencies. Requires fixing `applyos/` defects (`ARCH-02`–`09`, `TEST-01`) and shipping compiled executables (`ADR-006`) so end users don't need Bun preinstalled.
 
-### ADR-002: Role of Python Tools (`tools/`, `salary_lookup.py`)
+### ADR-002: Role of Python Tools (`tools/`, `tools/salary_lookup.py`)
 - **Decision:** Keep existing Python tools (`security_guards.py`, `lint_skills.py`, `check_framework_version.py`, `convert_salary_excel.py`) as repo/CI/optional helper utilities (patching P1 bugs `SEC-02/03/05`, `PERF-09/10`, `TEST-04`, and adding `reconfigure(encoding="utf-8")`), while **not** requiring Python on the user's machine for core standalone `applyos` execution (`scrape`, `rank`, `apply`, `track`, `report`, `upskill`).
 - **Rationale:** Requiring both Bun *and* Python *and* LaTeX for core standalone CLI commands creates fragile multi-runtime failure modes on Windows. Python remains supported for repo CI guards and Excel salary conversion (`openpyxl`).
 

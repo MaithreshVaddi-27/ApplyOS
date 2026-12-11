@@ -28,7 +28,7 @@ effort (S/M/L), priority (P0–P3) and confidence where it matters.
 | Check (run 2026-12-10, this machine) | Result |
 |---|---|
 | `python3 -m unittest discover -s tests -t .` | **679 pass, 1 skipped**, ~10 s |
-| `bun test` in `applyos/` | **779 pass, 0 fail**, 63 files, ~14.5 s |
+| `bun test` in `applyos/` | **887 pass, 0 fail**, 63 files, ~14.5 s |
 | `cargo test --offline --locked --workspace` in `applyos-rs/` | **35 pass, 0 fail** |
 | `cargo clippy --offline --locked --workspace --all-targets -- -D warnings` | **clean** |
 | `python3 tools/check_contribution.py` | **12/12 green** |
@@ -36,7 +36,7 @@ effort (S/M/L), priority (P0–P3) and confidence where it matters.
 | `python3 tools/security_guards.py` | OK |
 | `bun run applyos/apps/cli/src/cli.ts eval` | gates/dedupe/documents/ranking suites run offline; metrics match committed baseline |
 | `applyos doctor` (TS) | LaTeX/poppler OK; **FAIL: profile still placeholders** (this checkout is the template, not personalised); **WARN: 13 provider CLIs "not installed"** (no per-skill `node_modules`); WARN git remote is public origin |
-| Machine | Apple M2, **8 GiB**, macOS 27.2.1, Rust 1.100.1, Bun 1.4.5 (pin says 1.4.3), Python 3.12.16, LuaHBTeX 1.24.0 (TeX Live 2026) |
+| Machine | Apple M2, **8 GiB**, macOS 27.2.1, Rust 1.100.1, Bun 1.4.5 (pin says 1.4.5), Python 3.12.16, LuaHBTeX 1.24.0 (TeX Live 2026) |
 
 819 tracked-source files (excluding `.git`, `target/`, `node_modules`):
 281 `.ts`, 256 `.md`, 116 `.json`, 72 `.py`, 16 `.rs`.
@@ -89,7 +89,7 @@ Weaknesses that matter (detail in §06):
 | F3 | **No last-mile autofill.** Application-form help is guidance prose (`.claude/skills/application-form-filler/`, 251 lines); no browser/extension exists. career-ops (`prepare-application.mjs`, stops before Submit) and OfferOS (Chrome side panel, per-field evidence) own this step today. | High (competitive) | P1 — needs your decision (Q-B) |
 | F4 | **No cover letter — deliberately.** `06-cover-letter-templates.md` deleted in `9eefe04`; tracker keeps legacy empty `cover_letter_file` column (`.claude/commands/apply.md:357-369`). Both benchmarks generate cover letters. This is a *positioning* choice to re-confirm, not a bug. | Medium | P1 — Q-C |
 | F5 | **Eval corpus is tiny.** 29 labelled items total (gates 12, dedupe 8, ranking 6, documents 3). Baseline encodes known defects as expected (`ungroundedRate=0.333`, `falseAcceptRate=0.2`); ±0.02 tolerance on n=3 is exact-match. It is a regression gate, not yet a quality measurement. | Medium | P1 |
-| F6 | **Rust surface is thinly tested.** 35 cargo tests for ~8.4k LOC; `providers`/`cli`/`tui` have no `tests/` dirs; the isolated binary smoke (`scripts/hybrid-smoke.sh`) is not in CI and has no Windows twin. TS (779) and Python (679) carry the weight. | Medium | P1 |
+| F6 | **Rust surface is thinly tested.** 45 cargo tests for ~8.4k LOC; `providers`/`cli`/`tui` have no `tests/` dirs; the isolated binary smoke (`scripts/hybrid-smoke.sh`) is not in CI and has no Windows twin. TS (887) and Python (691) carry the weight. | Medium | P1 |
 | F7 | **No coverage tooling anywhere.** No coverage job/config in CI, Bun, Python, or Cargo (repo CHANGELOG itself notes "CI still has no coverage job"). Dead code is invisible; the "80%" ambition in harness instructions is unenforceable here. | Medium | P2 |
 | F8 | **Documentation drift between layers.** `docs/architecture/current-state.md` (verified 2026-10-13/11-13) still describes the pre-convergence world ("engine not invoked by specs", 3-factor scoring) that ADR-0007/0009 and Phase 5 resolved. Counts in docs (666 Python tests, 492, 660 TS) lag today's verified 679/779. A reader trusting the wrong doc will misjudge the system. | Medium | P2 |
 | F9 | **Local one-command ≠ CI.** `tools/check_contribution.py` claims "same checks CI runs" but omits the 13 portal `cli-checks` and `rust-checks`. Green locally ≠ green CI. | Medium | P1 (cheap fix) |

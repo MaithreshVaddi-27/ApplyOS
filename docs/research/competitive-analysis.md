@@ -51,7 +51,7 @@ application tracker.
 | **Application autofill** | `prepare-application.mjs`, stops before Submit | Skill guidance only; no automation | **career-ops ahead** |
 | **Ghost-job / repost detection** | `detect-reposts.mjs`, `analyze-patterns.mjs`, `stats.mjs` | `/outcome` follow-up cadence plus a measured dedupe suite | **career-ops ahead**; ApplyOS's false-merge rate is measured (0.0000 on eight labelled pairs) |
 | **Contact discovery** | Finds the hiring manager, drafts a ≤300-character message | `/scrape` Step 4.5 generates referral contact links | Comparable |
-| **Portal coverage** | **55+ provider modules**; 100+ pre-seeded companies | 13 portal CLIs + 14 SDK boards + 7 seeded companies | **career-ops ahead by a wide margin** |
+| **Portal coverage** | **55+ provider modules**; 100+ pre-seeded companies | 13 portal CLIs + 16 SDK boards + 8 seeded companies | **career-ops ahead by a wide margin** |
 | **Dashboard** | Go TUI (10 filter tabs, 8 sort modes) + an experimental web UI | Self-contained HTML report + a read-only TUI (`apps/tui`) | **career-ops ahead on filters**; ApplyOS is local and dependency-free |
 | **Distribution** | `npx @santifer/career-ops init`; plugins for Claude Code, Codex, Cursor, and 10+ AI CLIs; 20+ README translations | Git clone + a one-command bootstrap; publishing deliberately deferred (Q6) | **career-ops ahead** |
 | **Evaluation infrastructure** | An `evals/` directory | `applyos/evals/`: redacted corpus, four offline runners, committed baseline, CI gate | Comparable; ApplyOS's corpus is labelled before, never by, the code it checks |

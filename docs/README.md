@@ -46,6 +46,6 @@ start at the top, and treat the historical section as an archive.
 
 ## Historical records (closed — not a live backlog)
 
-- [AUDIT_2026-10-09.md](./AUDIT_2026-10-09.md) — full re-audit: findings, deletion log, and recommended fix order. Its numeric baseline is superseded by the grown suite.
-- [UPGRADES_2026-10-11.md](./UPGRADES_2026-10-11.md) — deep audit and prioritized upgrades. Its items are shipped or declined with evidence; see [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md).
-- [EXTERNAL_SOURCES_2026-10-10.md](./EXTERNAL_SOURCES_2026-10-10.md) and [WEB_RESEARCH_2026-10-10.md](./WEB_RESEARCH_2026-10-10.md) — source research captured during the audit; kept for provenance.
+- [AUDIT_2026-10-09.md](./archive/AUDIT_2026-10-09.md) — full re-audit: findings, deletion log, and recommended fix order. Its numeric baseline is superseded by the grown suite.
+- [UPGRADES_2026-10-11.md](./archive/UPGRADES_2026-10-11.md) — deep audit and prioritized upgrades. Its items are shipped or declined with evidence; see [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md).
+- [EXTERNAL_SOURCES_2026-10-10.md](./archive/EXTERNAL_SOURCES_2026-10-10.md) and [WEB_RESEARCH_2026-10-10.md](./archive/WEB_RESEARCH_2026-10-10.md) — source research captured during the audit; kept for provenance.

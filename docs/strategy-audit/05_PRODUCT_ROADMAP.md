@@ -52,7 +52,7 @@ Whichever option: fix F9 (local check = CI check) and the 13×`bun install` loop
 - **Cover-letter mode (optional, default-off)**: governed 1-page LaTeX, same ATS/
   grounding pipeline, legacy `cover_letter_file` column reused. Default OFF for
   India mass-recruiter/student flows; ON suggestion for experienced/global (§02).
-- **Seeded-company breadth**: grow 7 seeded companies via `/add-portal` contract
+- **Seeded-company breadth**: grow 8 seeded companies via `/add-portal` contract
   + health-check cadence; quality over count (each board fixture-tested).
 - **Local-model tier (documented, not bundled)**: Ollama/OpenAI-compatible
   pre-screen command shape via existing external-plugin runner; M2/8 GiB guidance

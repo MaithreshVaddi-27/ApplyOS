@@ -2,7 +2,7 @@
 
 ## What is this?
 
-The salary lookup tool (`salary_lookup.py`) lets you benchmark company salaries against a baseline from your own data. It's used during the `/apply` workflow to show how a company's compensation compares to market rates.
+The salary lookup tool (`tools/salary_lookup.py`) lets you benchmark company salaries against a baseline from your own data. It's used during the `/apply` workflow to show how a company's compensation compares to market rates.
 
 **This tool is optional.** If you don't have salary data, the salary step is simply skipped during `/apply`.
 
@@ -148,16 +148,16 @@ Then add companies as you research them from Glassdoor, AmbitionBox, Levels.fyi,
 ## Usage
 
 ```bash
-python3 salary_lookup.py "Razorpay"
-python3 salary_lookup.py "Flipkart" --city "Bangalore"
-python3 salary_lookup.py "GitLab" --json
-python3 salary_lookup.py --list-all
-python3 salary_lookup.py --validate      # pre-flight check your salary_data.json
+python3 tools/salary_lookup.py "Razorpay"
+python3 tools/salary_lookup.py "Flipkart" --city "Bangalore"
+python3 tools/salary_lookup.py "GitLab" --json
+python3 tools/salary_lookup.py --list-all
+python3 tools/salary_lookup.py --validate      # pre-flight check your salary_data.json
 ```
 
 ## Important notes
 
 - The data file (`salary_data.json`) is **excluded from git** (see `.gitignore`). Your salary data may be proprietary or confidential.
-- If the data file is missing, `salary_lookup.py` exits with a helpful error message and the `/apply` workflow skips the salary benchmark step.
+- If the data file is missing, `tools/salary_lookup.py` exits with a helpful error message and the `/apply` workflow skips the salary benchmark step.
 - The fuzzy matcher handles company name variations: legal suffixes, anglicized spellings, and partial matches.
 - `--validate` checks your data file for malformed category values and duplicate company names and prints a report, without performing a lookup.

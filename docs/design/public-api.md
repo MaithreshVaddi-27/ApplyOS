@@ -18,7 +18,7 @@
 | `seen_jobs.json` shape | Internal — pinned by [`framework/seen_store.schema.json`](../../framework/seen_store.schema.json) | `/scrape`, `/rank`, `applyos-tui` |
 | `input/` and `output/` layout | Yes | The candidate, `/setup` |
 | Python tool CLIs (`tools/*.py`) | Internal, but stable in practice | The specs, CI |
-| `salary_lookup.py` | Partly public | `/setup`, `/apply` |
+| `tools/salary_lookup.py` | Partly public | `/setup`, `/apply` |
 
 ---
 

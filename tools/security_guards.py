@@ -65,8 +65,8 @@ ALLOWED_PERMISSIONS = {
     # cutshort-search: Cutshort public server-rendered listing pages
     # (India fresher-to-3yr startup band). See the skill's url-reference.md.
     "Bash(bun run .agents/skills/cutshort-search/cli/src/cli.ts:*)",
-    "Bash(python salary_lookup.py:*)",
-    "Bash(python3 salary_lookup.py:*)",
+    "Bash(python tools/salary_lookup.py:*)",
+    "Bash(python3 tools/salary_lookup.py:*)",
     "Bash(python tools/rank_state.py:*)",
     "Bash(python3 tools/rank_state.py:*)",
     "Bash(python tools/verify_pdf.py:*)",

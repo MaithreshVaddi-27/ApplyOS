@@ -64,7 +64,7 @@ resources, and must not be wired into the product without a threat-model update 
 ## 5. Engine-internal reusable resources (Verified)
 
 - `framework/scoring.json` + `contract.json` + `seen_store.schema.json` (shared truth).
-- `applyos/packages/provider/registry.yaml` — 16 boards, 7 seeded companies.
+- `applyos/packages/provider/registry.yaml` — 16 boards, 8 seeded companies.
 - `applyos/evals/` — corpus (29 items) + 4 runners + baseline (see §06 D6 for limits).
 - `tests/fixtures/parity/` — 9 shared Py/TS/Rust fixtures (gate 35, profile 20,
   dedupe 10, score 5, explain 4, weights, remoteok payload, tracker rows, smoke postings).
@@ -79,7 +79,7 @@ resources, and must not be wired into the product without a threat-model update 
 ## 6. Permission posture for reuse
 
 New work must stay inside existing allowlists (`.claude/settings.json` ↔ `opencode.json`,
-guard-enforced): portal CLIs, `rank_state.py`, `verify_pdf.py`, `salary_lookup.py`,
+guard-enforced): portal CLIs, `rank_state.py`, `verify_pdf.py`, `tools/salary_lookup.py`,
 `robots_check.py`, `pdftotext/pdfinfo`. Notably **not** allowlisted today (fail-safe
 prompting): `applyos`/`applyos-rs` binaries, `lualatex`, `cargo`, `bun test` at root.
 Any Phase 0–3 packet needing a new pre-approval must update both files + guards together.

@@ -14,7 +14,7 @@
 |---|---|---|---|---|
 | **Bun** | 1.4.5 (`applyos/.bun-version`) | The engine; the 13 provider CLIs | Single-file execution (`bun run src/cli.ts`), a built-in test runner, built-in TypeScript, and a workspace linker. One tool covers all four needs | The provider CLIs need a different TS runner and the engine's workspace resolution breaks |
 | **TypeScript** | 5.9.3 | Everywhere in TypeScript | Types are the provider contract; `tsc --noEmit` is a CI gate | JavaScript loses the contract check |
-| **Python** | 3.10+ (3.12 in CI) | `tools/`, `tests/`, `salary_lookup.py` | Stdlib-only means no install step and no dependency risk for the tooling | The tooling needs a rewrite. It is small enough that this is survivable |
+| **Python** | 3.10+ (3.12 in CI) | `tools/`, `tests/`, `tools/salary_lookup.py` | Stdlib-only means no install step and no dependency risk for the tooling | The tooling needs a rewrite. It is small enough that this is survivable |
 | **LaTeX** (`lualatex`) | TeX Live 2022+ and current | `/apply` Step 5 | Deterministic page counts; a machine-extractable text layer; a version-pinnable toolchain | The document pipeline needs replacing (ADR-0005). See §3 |
 | **moderncv** | 2.3.1 and 2.5+ | Both stock templates | The CV and resume share a class and a design system | The templates need a new class. The CI matrix deliberately spans both versions for this reason |
 | **Poppler** (`pdftotext`, `pdfinfo`) | any recent | `verify_pdf.py` — the fallback extractor | The reference text-layer extractor | `pypdf` is the primary path; Poppler is the fallback. Either alone suffices |
@@ -138,7 +138,7 @@ limited — dev dependencies do not ship — but it is real and Phase 11 should 
 | `tools/robots_check.py` | Yes | robots.txt evaluation |
 | `tools/check_framework_version.py` | Yes | Version drift |
 | `tools/convert_salary_excel.py` | Yes | Salary spreadsheet → JSON |
-| `salary_lookup.py` | Yes | Salary lookup |
+| `tools/salary_lookup.py` | Yes | Salary lookup |
 
 **The stdlib-only rule has a purpose.** CI runs `python -m unittest discover -s tests -t .` with
 **no `pip install`**. A contributor on any machine with Python 3.10+ can run the full suite. The

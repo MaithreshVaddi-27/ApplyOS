@@ -42,8 +42,7 @@ and the addenda of 2026-12-11 in `09`, `14_SECURITY_REAUDIT.md`, `16`, and
    unexecuted; remote CI on `main` is green, including all three
    `binary-smoke` legs, and the bookworm TeX leg completed successfully
    via `workflow_dispatch` (run 48728559232 on `107097d`).
-2. **D-A12 refusal-list confirmation** — applied at its §11 default,
-   awaiting explicit maintainer confirmation.
+2. **D-A12 refusal list** — confirmed by maintainer 2026-12-11 at its §11 default.
 3. **Eval corpus growth (D-A13)** — needs maintainer labelling; deliberately
    not automatable.
 4. **Bookworm TeX leg cadence** — verified by dispatch on 2026-12-11; on

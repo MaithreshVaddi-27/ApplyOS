@@ -59,7 +59,7 @@ Replaces blind PATH assumptions (`SETUP.md`, `verify_pdf.py`, `apply.md`):
 - **`detectPython()`:** Probes `["python3", "python", "py -3"]` in order and caches the first working Python `>= 3.10` executable.
 
 ### 1.5 `TerminalAndEncoding`
-- **Python scripts:** Every entrypoint (`tools/*.py`, `salary_lookup.py`) calls:
+- **Python scripts:** Every entrypoint (`tools/*.py`, `tools/salary_lookup.py`) calls:
   ```python
   if hasattr(sys.stdout, "reconfigure"):
       sys.stdout.reconfigure(encoding="utf-8", errors="replace")

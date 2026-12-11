@@ -54,7 +54,7 @@ ApplyOS combines two coexisting layers in a single repository:
 - **Contract:** `search` / `detail` subcommands, `--format json|table|plain`, zero runtime dependencies (`dependencies: {}`), `devDependencies` (`typescript: ^5.9.3`, `@types/bun: 1.4.2`). Note: individual `*-search/cli/bun.lock` files are gitignored by root `.gitignore` (`bun.lock`) and none are present on disk.
 
 ### C. Clean-Room Engine Monorepo (`applyos/`)
-- **Bun workspace monorepo** (`applyos/package.json`, `packageManager: "bun@1.4.3"`, `applyos/.bun-version`: `1.4.3`, tracked `applyos/bun.lock`, 55 `.ts` files):
+- **Bun workspace monorepo** (`applyos/package.json`, `packageManager: "bun@1.4.5"`, `applyos/.bun-version`: `1.4.5`, tracked `applyos/bun.lock`, 55 `.ts` files):
   - `apps/cli` (`applyos` binary): unified `scrape`, `rank`, `apply` (`--batch` supported).
   - `packages/core` (`@applyos/core`): `JobPosting` types, polite fetch (`fetchText`), RFC 9309 robots gate, URL/req-ID dedupe, fair-slice `interleave`, CLI arg helpers, stage filters, guards, formatters.
   - `packages/company-scraper` (`@applyos/company-scraper`): `company-scrape` CLI + connectors for Amazon, Greenhouse, Lever, Ashby, SmartRecruiters, Workday, Salesforce, plus `registry.yaml` (7 live-verified seeds: Amazon, Groww, CRED, Freshworks, Stripe, Figma, JioStar).
@@ -72,7 +72,7 @@ ApplyOS combines two coexisting layers in a single repository:
   - `tools/robots_check.py` (stdlib)
   - `tools/verify_pdf.py` (stdlib + optional `pypdf` or Poppler `pdftotext`/`pdfinfo` fallback)
   - `tools/convert_salary_excel.py` (requires `openpyxl`)
-  - `salary_lookup.py` (stdlib)
+  - `tools/salary_lookup.py` (stdlib)
   - `docs/generate_setup_guide.py` (requires `reportlab`, `pypdf`)
 - **Python test suite:** 36 test files under `tests/`.
 - **Document compilation:** `templates/cv-stock/main_example.tex` (2-page CV) and `templates/cv-stock/resume_example.tex` (1-page resume) using `moderncv` + `lualatex`.
@@ -104,13 +104,13 @@ All checks were run read-only against the current workspace without installing m
 ## 4. Execution Requirements and Installation Process
 
 ### Local Machine Environment Observed
-- **Installed & available:** `python`/`python3` `3.12.16`, `PyYAML` `6.0.3`, `bun` `1.4.5` (`applyos/.bun-version` pins `1.4.3`), `node` `v24.22.1`, `lualatex` (TeX Live 2026 at `/Library/TeX/texbin/lualatex`), `pdftotext` & `pdfinfo` (Poppler), `git`, `gh`.
+- **Installed & available:** `python`/`python3` `3.12.16`, `PyYAML` `6.0.3`, `bun` `1.4.5` (`applyos/.bun-version` pins `1.4.5`), `node` `v24.22.1`, `lualatex` (TeX Live 2026 at `/Library/TeX/texbin/lualatex`), `pdftotext` & `pdfinfo` (Poppler), `git`, `gh`.
 - **Missing locally:** `pypdf` (`ModuleNotFoundError`), `tsc` / `node_modules` (neither `applyos/node_modules` nor `.agents/skills/*-search/cli/node_modules` is installed), `actionlint` (not found). Optional tool dependencies (`openpyxl` for `tools/convert_salary_excel.py`, `reportlab` for `docs/generate_setup_guide.py`) were not checked/installed.
 
 ### Required Installation Steps (When Approved)
 1. **Engine monorepo deps (needed for `applyos` workspace resolution, tests, and `typecheck`):**
    - `cd applyos && bun install --frozen-lockfile`
-   - Note: local `bun` is `1.4.5`, whereas `applyos/.bun-version` and `applyos/package.json` (`packageManager`) pin `1.4.3`.
+   - Note: local `bun` is `1.4.5`, whereas `applyos/.bun-version` and `applyos/package.json` (`packageManager`) pin `1.4.5`.
 2. **Portal CLI TypeScript devDependencies (needed for `tsc --noEmit` in each CLI):**
    - `for d in .agents/skills/*-search/cli; do (cd "$d" && bun install); done`
 3. **Optional Python packages (for `test_setup_guide_pdf` / `verify_pdf.py` primary extractor / Excel conversion / PDF regen):**
@@ -128,7 +128,7 @@ All checks were run read-only against the current workspace without installing m
    - Any baseline work, rebase, or PR targeting `main` against stale local `main` instead of `origin/main` will conflict or miss 80–151 commits (including newer `tools/` scripts such as `check_specs.py`, `seen_schema.py`, `spec_parity.py`, and recent bug fixes on `origin/main`).
 2. **Uninstalled workspace & TypeScript toolchains (Medium):**
    - `applyos/` cannot pass `bun run test` (11 module-resolution failures) or `bun run --filter '*' typecheck` (`tsc` missing), and portal CLIs cannot pass `bun run typecheck`, until `bun install --frozen-lockfile` (in `applyos/`) and `bun install` (in `.agents/skills/*-search/cli`) are executed.
-   - Local Bun (`1.4.5`) is slightly newer than `applyos/.bun-version` (`1.4.3`).
+   - Local Bun (`1.4.5`) is slightly newer than `applyos/.bun-version` (`1.4.5`).
 3. **Minor Python / tooling gaps (Low):**
    - `pypdf` is missing locally, causing 1 skipped test in `tests/test_setup_guide_pdf.py` (runtime `verify_pdf.py` gracefully falls back to Poppler `pdftotext`).
    - `tests/test_setup_command.py:14` emits a Python 3.12 `SyntaxWarning` (`invalid escape sequence '\p'` in docstring).

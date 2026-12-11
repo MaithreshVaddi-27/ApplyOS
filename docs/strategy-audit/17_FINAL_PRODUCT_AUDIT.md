@@ -69,10 +69,10 @@ in §6 rather than silently trusted.
 | Suite | Result |
 |---|---|
 | Python unittest | 691 pass, 1 skipped (56 files) |
-| TS engine (bun test) | 884 pass, 0 fail (72 files, 15.1 s) |
+| TS engine (bun test) | 887 pass, 0 fail (72 files, 15.1 s) |
 | TS typecheck | 9/9 packages exit 0 |
 | Portal CLIs (13) | typecheck+test green via `check_contribution` (565 tests at last recount) |
-| Rust cargo test + clippy `-D warnings` | 39 pass, clean |
+| Rust cargo test + clippy `-D warnings` | 45 pass, clean |
 | `check_contribution.py` | 40/40 (Python + guards + TS + portals + Rust + example) |
 | Evals (`applyos eval`) | breaches `[]` (corpus: 29 items — gates/documents still small, D-A13) |
 | Offline perf (medians) | Rust doctor 124 ms, contract 6 ms; TS doctor 185 ms, contract/snapshot/patterns ~25 ms; RSS: Rust ≈18 MB, TS-via-Bun ≈39 MB; binary 9.3 MB |
@@ -119,7 +119,7 @@ pressure point by design. No measured regressions vs baseline.
 5. **Windows** lacks the smoke twin; release packaging for Windows is
    written but unexecuted.
 6. **Bun version pin drift** observed live (doctor WARN: 1.4.5 vs pinned
-   1.4.3) — first-run friction the doctor correctly surfaces.
+   1.4.5) — first-run friction the doctor correctly surfaces.
 7. **Single-maintainer bus factor** and four-carrier parity cost
    (spec/Python/TS/Rust) are structural maintenance risks no test removes.
 8. Docs beyond the corrected set (blueprint, older architecture notes)
@@ -129,7 +129,7 @@ pressure point by design. No measured regressions vs baseline.
 ## 7. Release blockers (from §16, restated)
 
 Commit by packet → remote CI green incl. both LaTeX legs + new
-`binary-smoke` → confirm D-A12/D-A4/Q-A defaults → dry-run or first tag →
+`binary-smoke` → D-A12 confirmed 2026-12-11, D-A4/Q-A defaults stand → first tag →
 verify assets (`SHA256SUMS` + clean-dir smoke from the downloaded
 artefact on each OS). Until then: **not production-ready**, and no
 superiority claim to any benchmark is supported.

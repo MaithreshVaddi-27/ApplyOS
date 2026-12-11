@@ -12,8 +12,8 @@
 | 1.1 | `scripts/bootstrap.sh`, `scripts/bootstrap.ps1` | Done — both idempotent, both verified by running them |
 | 1.2 | `applyos/apps/cli/src/doctor.ts` + `applyos/apps/cli/tests/doctor.test.ts` | Done — 28 tests |
 | 1.3 | `tools/check_links.py` + `tests/test_check_links.py` + the CI `docs` job | Done — 23 tests |
-| 1.4 | Documentation corrections | Done — `PROJECT_MAP.md`, `docs/AUDIT_2026-10-09.md`, `README.md`, `SETUP.md`, `CLAUDE.md`, `CHANGELOG.md`, `docs/README.md` |
-| 1.5 | Toolchain alignment | Done — `@types/bun` 1.4.3 and `bun-types` ^1.4.3 across all six engine packages; `applyos/bun.lock` regenerated |
+| 1.4 | Documentation corrections | Done — `PROJECT_MAP.md`, `docs/archive/AUDIT_2026-10-09.md`, `README.md`, `SETUP.md`, `CLAUDE.md`, `CHANGELOG.md`, `docs/README.md` |
+| 1.5 | Toolchain alignment | Done — `@types/bun` 1.4.5 and `bun-types` ^1.4.5 across all six engine packages; `applyos/bun.lock` regenerated |
 | 1.6 | Blueprint linked from the documentation index | Done |
 
 **Verification after the phase.** 526 Python tests pass (1 skipped), 196 engine tests pass, 6/6
@@ -144,7 +144,7 @@ is red on day one and stays red gets ignored.
 | `PROJECT_MAP.md:78` | "the three methodology skills" → the actual set, or "the methodology skills" |
 | `PROJECT_MAP.md:82` | Remove the `.zcode/` row, or create the directory. **Decision:** the evidence (`AGENTS.md` routes ZCode through the routing table; no `.zcode/` exists) says remove the row. Record it in Q4's resolution. |
 | `PROJECT_MAP.md:83` | ".github/ — Lint + security guards + 456 tests" → the command |
-| `docs/AUDIT_2026-10-09.md` | Add a header note: *"Superseded in part by `add2c23`; see `docs/IMPLEMENTATION_STATUS.md` for the current ledger."* **Do not rewrite the audit** — it is a historical record |
+| `docs/archive/AUDIT_2026-10-09.md` | Add a header note: *"Superseded in part by `add2c23`; see `docs/IMPLEMENTATION_STATUS.md` for the current ledger."* **Do not rewrite the audit** — it is a historical record |
 | `README.md` | Add `applyos/` to the install loop; add the bootstrap command |
 | `SETUP.md` | Same; document the `lualatex` minimal package set |
 | `CLAUDE.md` | Cross-link the blueprint; no workflow changes |
@@ -154,11 +154,11 @@ is red on day one and stays red gets ignored.
 
 ### 1.5 — Align the toolchain version story
 
-**Deliverable.** The `.bun-version` pin (1.4.3), the `@types/bun` devDependency (1.4.2), and the
+**Deliverable.** The `.bun-version` pin (1.4.5), the `@types/bun` devDependency (1.4.2), and the
 `bun.lock` are reconciled, and `doctor` reports the difference.
 
 **Requirement.** Do **not** bump to a version the CI matrix has not exercised. The safe move is
-to align the *devDependency* to the pinned runtime (1.4.3) and let CI verify — not to change the
+to align the *devDependency* to the pinned runtime (1.4.5) and let CI verify — not to change the
 runtime pin.
 
 ### 1.6 — Add the blueprint to the documentation index
@@ -201,7 +201,7 @@ for d in .agents/skills/*/cli; do (cd "$d" && bun run test); done
 - [x] `tools/check_links.py` runs in CI and is green. — The `docs` job.
 - [x] `PROJECT_MAP.md` contains no count that CI computes and no path that does not exist. —
       Enforced by `check_links.py`; counts refreshed in the post-blueprint sweep.
-- [x] `docs/AUDIT_2026-10-09.md` carries a supersession note and is otherwise unmodified. — Last
+- [x] `docs/archive/AUDIT_2026-10-09.md` carries a supersession note and is otherwise unmodified. — Last
       touched by `0258b2d`, which added the note.
 - [x] Every relative link in `docs/`, `.claude/`, and the root markdown files resolves.
 - [x] Every Mermaid block in the blueprint renders. — Checked by `check_links.py`.

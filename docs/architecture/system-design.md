@@ -29,7 +29,7 @@ Every component in the repository, what it owns, and what it must not do.
 | C15 | Security guard | `tools/security_guards.py` | Repository policy enforcement | Fetch anything |
 | C16 | Skill/command linter | `tools/lint_skills.py` | Spec structure | Interpret spec content |
 | C17 | Robots checker | `tools/robots_check.py` | robots.txt evaluation | Fetch job postings |
-| C18 | Salary tool | `salary_lookup.py` | Salary lookup against local data | Fetch postings |
+| C18 | Salary tool | `tools/salary_lookup.py` | Salary lookup against local data | Fetch postings |
 | C19 | Document templates | `templates/cv-stock/*.tex` | The stock moderncv CV and resume | Contain personal data (CI-enforced) |
 | C20 | Personal data zones | `input/`, `output/`, `workspace/` | The candidate's data | Be committed (CI-enforced) |
 

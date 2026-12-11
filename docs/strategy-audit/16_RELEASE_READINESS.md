@@ -32,8 +32,8 @@
    specifically: `binary-smoke` (new), `latex-smoke` + weekly
    `latex-smoke-bookworm` (cover template first bookworm compile),
    `spec-conformance`, `security-guards`, `eval`.
-3. **Confirm the three defaults** that shape the release: D-A12 refusal
-   list, D-A4 robots posture for the Rust binary being shipped, and the
+3. **Confirm the remaining defaults** that shape the release (D-A12 confirmed
+   2026-12-11; D-A4 robots gate now implemented): D-A4 robots posture for the Rust binary being shipped, and the
    Q-A binary-first interpretation. Amend workflow/spec in the same
    commit if any answer differs.
 4. **Dry-run the release path** if possible (dispatch from a throwaway

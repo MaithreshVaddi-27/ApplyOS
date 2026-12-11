@@ -1,4 +1,4 @@
-"""Tests for salary_lookup.py — match_score and search_company matching."""
+"""Tests for tools/salary_lookup.py — match_score and search_company matching."""
 
 import io
 import tempfile
@@ -6,6 +6,10 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
+
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 import salary_lookup
 from salary_lookup import (

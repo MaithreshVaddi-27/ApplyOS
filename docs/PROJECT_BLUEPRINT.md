@@ -232,10 +232,10 @@ docs/
 
 Pre-existing documents that remain authoritative and are **not** superseded by this blueprint:
 
-- [`AUDIT_2026-10-09.md`](./AUDIT_2026-10-09.md) — the 2026-10-09 four-worker re-audit
-- [`UPGRADES_2026-10-11.md`](./UPGRADES_2026-10-11.md) — the 2026-10-11 deep audit and upgrade backlog
+- [`AUDIT_2026-10-09.md`](./archive/AUDIT_2026-10-09.md) — the 2026-10-09 four-worker re-audit
+- [`UPGRADES_2026-10-11.md`](./archive/UPGRADES_2026-10-11.md) — the 2026-10-11 deep audit and upgrade backlog
 - [`COMPANY_PORTAL_SCRAPER.md`](./COMPANY_PORTAL_SCRAPER.md) — verified ATS endpoints and the company-portal scraper design
-- [`EXTERNAL_SOURCES_2026-10-10.md`](./EXTERNAL_SOURCES_2026-10-10.md), [`WEB_RESEARCH_2026-10-10.md`](./WEB_RESEARCH_2026-10-10.md)
+- [`EXTERNAL_SOURCES_2026-10-10.md`](./archive/EXTERNAL_SOURCES_2026-10-10.md), [`WEB_RESEARCH_2026-10-10.md`](./archive/WEB_RESEARCH_2026-10-10.md)
 - [`examples/`](./examples/) — shareable sample outputs
 - [`../applyos/PROVENANCE.md`](../applyos/PROVENANCE.md) — clean-room origin log
 

@@ -9,7 +9,15 @@ methodology files tell you which of your customized files a release touched.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-11
+
 ### Added
+
+- **Repository restructure + first release (2026-12-11).** `tools/salary_lookup.py` moved
+  from the repository root (every referencing spec, test, and permission allowlist updated;
+  `salary_data.json` still resolves at the repo root); the four dated root audits archived
+  under `docs/archive/`; stale numbers in the historical packs refreshed (Bun 1.4.5 pin,
+  eight seeded companies, current test counts); D-A12 refusal list confirmed by the maintainer.
 
 - **Phase 1 last mile + learning (2026-12-10/11; `docs/strategy-audit/13_IMPLEMENTATION_LOG.md`).**
   Zero-token liveness (`rank --liveness`, TS+Rust; closed gated out, could-not-tell noted);
@@ -564,7 +572,7 @@ methodology files tell you which of your customized files a release touched.
   differs), described three methodology skills where there are more, and listed a `.zcode/`
   directory that does not exist in the repository. The counts are gone in favour of the command
   that produces them, per the rule that a document never states a number CI computes.
-- **`docs/AUDIT_2026-10-09.md` now says it is superseded.** It remains as the historical record of
+- **`docs/archive/AUDIT_2026-10-09.md` now says it is superseded.** It remains as the historical record of
   that audit, with a pointer to the current status ledger.
 
 - **Security guards: three ways the personal-data guarantee could be defeated.**

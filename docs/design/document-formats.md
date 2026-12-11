@@ -383,7 +383,7 @@ this with a unified provider registry covering both the ATS boards and the job b
 ## 10. Salary data
 
 `salary_data.json` — created by the candidate from `salary_data.example.json`. Gitignored.
-Consumed by `salary_lookup.py`, which `/setup` Step 3.10 validates and `/apply` Step 1 queries.
+Consumed by `tools/salary_lookup.py`, which `/setup` Step 3.10 validates and `/apply` Step 1 queries.
 
 ---
 

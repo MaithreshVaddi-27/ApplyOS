@@ -397,7 +397,7 @@ The file ships with a working India + remote default, so personalize rather than
 
 ### 10. Salary data + environment pre-flight
 `/apply`'s salary step silently skips when `salary_data.json` is missing, and the first `/scrape` fails loudly when `bun` or `lualatex` is absent — catch both here, once:
-- **Salary data:** if `salary_data.json` does not exist in the repo root, copy `salary_data.example.json` to `salary_data.json` (gitignored — never commit the filled copy) and tell the user to replace every `0` placeholder with a researched figure (AmbitionBox for `market: india`, Glassdoor / Levels.fyi everywhere; figures in the market's currency — the example file's metadata names its scope). If it already exists, run `python salary_lookup.py --validate` and report the result; fix errors before finishing.
+- **Salary data:** if `salary_data.json` does not exist in the repo root, copy `salary_data.example.json` to `salary_data.json` (gitignored — never commit the filled copy) and tell the user to replace every `0` placeholder with a researched figure (AmbitionBox for `market: india`, Glassdoor / Levels.fyi everywhere; figures in the market's currency — the example file's metadata names its scope). If it already exists, run `python tools/salary_lookup.py --validate` and report the result; fix errors before finishing.
 - **Toolchain:** verify `lualatex --version` succeeds (the CV/resume compile step needs it; see SETUP.md for the minimal-TeX package list) and `bun --version` succeeds followed by one `bun install` per portal CLI — Bash: `for d in .agents/skills/*-search/cli; do (cd "$d" && bun install); done`; Windows PowerShell: `Get-ChildItem ".agents/skills/*-search/cli" | ForEach-Object { Push-Location $_.FullName; bun install; Pop-Location }` (same loop as README Quick start §2). Report anything missing with the install command — do not proceed to "Try it out" with a broken toolchain.
 
 ---
@@ -424,7 +424,7 @@ Present a summary:
 > repository instead - create an empty private repo and `git remote set-url origin <private-url>` (see SETUP.md section 2).
 >
 > **Try it out (pre-flight passed):**
-> - `salary_data.json` present and `python salary_lookup.py --validate` clean (or freshly copied from the example template)
+> - `salary_data.json` present and `python tools/salary_lookup.py --validate` clean (or freshly copied from the example template)
 > - `lualatex` and `bun` verified; portal CLIs installed
 > - Run `/scrape` to search for matching jobs right now
 > - Run `/apply` with a job posting URL to see the full application workflow

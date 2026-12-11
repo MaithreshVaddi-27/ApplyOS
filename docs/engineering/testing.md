@@ -150,7 +150,7 @@ URL while both claim to be polite.
 | `tools/robots_check.py` | `tests/test_robots_check.py`, `tests/test_robots_parity.py` | Directive parsing, orphan blocks, and the fixture corpus it shares with the engine's evaluator |
 | `tools/seen_schema.py` | `tests/test_seen_schema.py` | The store schema, replayed from `tests/fixtures/seen_store_cases.json` — the same corpus `schema.test.ts` runs, so the Python and TypeScript validators cannot drift |
 | `tools/check_dependencies.py` | `tests/test_dependency_hygiene.py` | Drift between declared workspace dependencies and what the source actually imports |
-| `salary_lookup.py` | `tests/test_salary_lookup.py`, `test_salary_match.py` | Lookup and matching |
+| `tools/salary_lookup.py` | `tests/test_tools/salary_lookup.py`, `test_salary_match.py` | Lookup and matching |
 
 ### 5.2 Spec conformance — `IMPLEMENTED`, Phase 8
 

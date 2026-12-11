@@ -192,7 +192,7 @@ export function buildReport(env: DoctorEnv): Check[] {
       ? { id: "salary-data", label: "salary data", status: "ok", detail: "salary_data.json present", required: false }
       : {
           id: "salary-data", label: "salary data", status: "warn",
-          detail: "salary_data.json missing — copy salary_data.example.json (salary_lookup.py needs it)",
+          detail: "salary_data.json missing — copy salary_data.example.json (tools/salary_lookup.py needs it)",
           required: false,
         },
   );

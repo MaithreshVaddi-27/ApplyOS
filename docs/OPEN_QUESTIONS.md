@@ -125,7 +125,7 @@ was never there.
 | freehire | `freehire-search/` | `portals/src/freehire.ts` | **MIGRATED (2026-11-16)** — the engine's endpoint answered 404 on every scrape; the SDK uses the board's working `/api/v1/agent/jobs/search` |
 | arbeitnow | `arbeitnow-search/` | `portals/src/arbeitnow.ts` | **MIGRATED (2026-11-22)** — Phase 4.6 gave the EU board a provider CLI; both surfaces are over `applyos/packages/provider/src/arbeitnow.ts` |
 | linkedin, naukri, internshala, wayup, wellfound, cutshort | ✅ | — | CLI-only |
-| careers (8 ATS boards) | ✅ | `packages/company-scraper/` (5 boards) | **MIGRATED (2026-11-24)** — all five shared boards and the three CLI-only ones (ashby, salesforce, eightfold) now have one implementation each in the SDK; both surfaces are thin adapters over it |
+| careers (10 ATS boards) | ✅ | `packages/company-scraper/` (5 boards) | **MIGRATED (2026-11-24)** — all five shared boards and the three CLI-only ones (ashby, salesforce, eightfold) now have one implementation each in the SDK; both surfaces are thin adapters over it |
 
 **Resolution (per ADR-0008).** Each board gets **exactly one implementation**, in the provider SDK,
 with two thin surfaces over it — the CLI and the engine. The SDK owns the board's facts (fetch,
@@ -133,7 +133,7 @@ parse, filter, url); each surface owns only its own output shape. The two interf
 the CLI exposes `search`/`detail` with a text contract, the engine exposes `JobPosting` rows —
 that is a surface difference, not a second implementation.
 
-All fourteen boards are migrated: the six aggregators plus the eight ATS boards. The unified
+All sixteen boards are migrated: the six aggregators plus the ten ATS boards. The unified
 registry (`applyos/packages/provider/registry.yaml`) is the single inventory, with one
 `implementation` per board and one `companies:` section holding the eight seeded employers. The
 count is enforced by both the SDK and the Python suite, so this question cannot reopen silently.

@@ -113,7 +113,7 @@ is what keeps them from coming back. See
 ### R-07 — A spec's prose drifts from the code's behaviour · **likelihood: high · impact: medium**
 
 **Evidence.** Realised at least twice: the `cd cv` path bug (audit D-B1) and the phantom-command
-list corrected in `CLAUDE.md:47-52`. `docs/AUDIT_2026-10-09.md` D-M1 through D-M9 are nine more
+list corrected in `CLAUDE.md:47-52`. `docs/archive/AUDIT_2026-10-09.md` D-M1 through D-M9 are nine more
 instances.
 
 **Impact.** A candidate follows a step that does not work, or an agent follows a step that
@@ -238,7 +238,7 @@ runtime-level containment for runtimes that support it.
 
 ### R-18 — The Bun version drifts · **likelihood: medium · impact: low**
 
-**Evidence.** `applyos/.bun-version` pins **1.4.3**; the local machine has **1.4.2**; the
+**Evidence.** `applyos/.bun-version` pins **1.4.5**; the local machine has **1.4.2**; the
 engine's devDependency pins `@types/bun 1.4.2`.
 
 **Mitigation.** `applyos doctor` reports the mismatch.

@@ -197,7 +197,7 @@ and [design/provider-sdk.md](./design/provider-sdk.md).
 | ~~Engine `apply` produces Markdown, not a PDF~~ | Partly closed in Phase 6: the pack now carries a Document Manifest cross-checked against the compiled PDF; the LaTeX compile itself stays in `/apply`. See [design/document-formats.md](design/document-formats.md) | — |
 | ~~Engine has no evaluation harness~~ | **Closed in Phase 9**: `applyos/evals/` with a redacted corpus, four offline runners, measured baselines, a CI gate and `applyos eval` | — |
 | `bun test` fails on a fresh clone until `bun install` runs | `Cannot find module '@applyos/core'` | 1 |
-| ~~Local Bun 1.4.2 vs pinned `applyos/.bun-version` 1.4.3~~ | **Closed 2026-12-11**: pin is 1.4.5 and the verifying machine installs 1.4.5 | — |
+| ~~Local Bun 1.4.2 vs pinned `applyos/.bun-version` 1.4.5~~ | **Closed 2026-12-11**: pin is 1.4.5 and the verifying machine installs 1.4.5 | — |
 | ~~Engine `profile.json` format is ad-hoc; `gates.ts:34` says "file wiring lands in Phase 5"~~ | **Closed in Phase 6**: `apply.ts` uses `docgen`'s shared reader; the error prefixes and codes are unchanged | — |
 
 ---
@@ -216,7 +216,7 @@ and [design/provider-sdk.md](./design/provider-sdk.md).
 | `tools/robots_check.py` | `IMPLEMENTED` | robots.txt evaluation; fail-closed on orphan blocks; pinned to the engine's evaluator by `tests/fixtures/robots_cases.json` and `tests/test_robots_parity.py` |
 | `tools/check_framework_version.py` | `IMPLEMENTED` | `framework_version` marker drift |
 | `tools/convert_salary_excel.py` | `IMPLEMENTED` | Salary spreadsheet → JSON |
-| `salary_lookup.py` | `PARTIAL` | Root-level. Requires `salary_data.json`, which **does not exist** in this checkout (only `salary_data.example.json`) |
+| `tools/salary_lookup.py` | `PARTIAL` | Lives in `tools/` (moved from the root 2026-12-11); data file resolves at the repo root. Requires `salary_data.json`, which **does not exist** in this checkout (only `salary_data.example.json`) |
 
 ### Phase 1 additions
 
@@ -329,7 +329,7 @@ locally on 2026-11-13 are closed.
 ## 9. Summary counts
 
 Counted from the tables above on 2026-12-03 and re-verified at the header on 2026-12-11 (Python 691 pass / 1 skipped; TS 887 pass; Rust 45 pass). A `PARTIAL` row is the one stated inline
-in those tables (`salary_lookup.py`); every other row reads `IMPLEMENTED` there.
+in those tables (`tools/salary_lookup.py`); every other row reads `IMPLEMENTED` there.
 
 | Category | `IMPLEMENTED` | `PARTIAL` | `PROPOSED` | `DEPRECATED` | `MISSING` |
 |---|---|---|---|---|---|

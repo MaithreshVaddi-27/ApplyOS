@@ -163,5 +163,5 @@
    (run on `93a9a44` after the `--offline` fix); the release workflow's own
    first execution is still pending the first tag.
 3. Eval-corpus growth (D-A13) still needs maintainer labelling labour.
-4. D-A12 refusal list still awaits explicit maintainer confirmation
+4. D-A12 refusal list confirmed by maintainer 2026-12-11
    (§13 risks). D-A4 (Rust robots) is closed — gate implemented 2026-12-11.

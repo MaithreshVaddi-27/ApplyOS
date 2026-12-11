@@ -52,9 +52,9 @@ worst ≈41 s".
 | Suite | 2026-12-10 audit baseline | 2026-12-11 (this audit) |
 |---|---:|---:|
 | Python unittest | 679 pass / 1 skip | **691 pass / 1 skip** (56 files) |
-| TS engine bun test | 779 pass | **884 pass** (72 files, 15.1 s wall) |
+| TS engine bun test | 887 pass | **887 pass** (72 files, 15.1 s wall) |
 | Portal CLIs | 525 tests (13 suites) | green via `check_contribution` (565 at Phase-0 recount) |
-| Rust cargo test | 35 pass | **39 pass**, clippy `-D warnings` clean |
+| Rust cargo test | 35 pass | **45 pass**, clippy `-D warnings` clean |
 | `check_contribution.py` | 12/12 (omitted portal+Rust) | **40/40** incl. portal typecheck/test + Rust |
 
 Suite growth is test count, not runtime risk: TS suite wall-clock

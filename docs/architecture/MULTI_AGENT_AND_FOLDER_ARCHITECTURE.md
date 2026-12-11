@@ -25,7 +25,7 @@ Moving from prototype to a professional open-source project exposes six concrete
    - Putting workflow specs inside `.claude/commands/` and `.claude/skills/` makes non-Claude users think `.claude/` is privileged, and forces [test_skill_mirrors.py](../../tests/test_skill_mirrors.py) to police 13 byte-identical directory copies under `.agents/skills/`.
    - **Worse (PII Mixing):** `/setup` historically wrote candidate PII (`01-candidate-profile.md`, [CLAUDE.md](../../CLAUDE.md)) into *tracked* agent config files, forcing every personal user to maintain a private fork rather than simply cloning/updating an open tool.
 2. **Dual-Engine Split (`applyos/` vs `applyos-rs/` + `tools/*.py` + root strays):**
-   - Business logic currently straddles TypeScript/Bun (`applyos/`), Rust (`applyos-rs/`), Python state scripts (`tools/rank_state.py`, `tools/verify_pdf.py`), and root-level helpers (`salary_lookup.py`, `salary_data.example.json`).
+   - Business logic currently straddles TypeScript/Bun (`applyos/`), Rust (`applyos-rs/`), Python state scripts (`tools/rank_state.py`, `tools/verify_pdf.py`), and root-level helpers (`tools/salary_lookup.py`, `salary_data.example.json`).
    - `.agents/skills/*-search/` holds 13 separate TypeScript CLIs alongside Rust native providers (`crates/providers`).
 3. **Top-Level `docs/` Sprawl:**
    - [docs/](../../docs/README.md) contains 30+ mixed files and directories (dated root snapshots like `AUDIT_2026-10-09.md`, `UPGRADES_2026-10-11.md`, `WEB_RESEARCH_2026-10-10.md`, generated PDFs, phase logs, and blueprints side-by-side).
@@ -162,7 +162,7 @@ flowchart TB
 | Phase | Target | Key Deliverables |
 |---|---|---|
 | **v0.2 — Agent Parity Now (Done / Current)** | No OpenCode-first bias | Equal-peer `AGENTS.md` + `README.md`; 14/14 workflows in `.agents/skills/`; `.factory/droids/`; global `--market`/`--country`, Lever EU, multi-currency scoring; fix sample-run docgen & scoring items in [GLOBAL_ARCHITECTURE_ROADMAP.md](GLOBAL_ARCHITECTURE_ROADMAP.md). |
-| **v0.3 — Neutral Specs & Generated Shims** | End mirror duplication | Introduce `sync_adapters.py` + `policy/allowlist.yaml`; retire manual byte-identical copying in `.agents/skills/`; move dated root files (`docs/AUDIT_*.md`, `salary_lookup.py`) into clean subdirectories; store candidate PII strictly outside tracked agent folders. |
+| **v0.3 — Neutral Specs & Generated Shims** | End mirror duplication | Introduce `sync_adapters.py` + `policy/allowlist.yaml`; retire manual byte-identical copying in `.agents/skills/`; move dated root files (`docs/AUDIT_*.md`, `tools/salary_lookup.py`) into clean subdirectories; store candidate PII strictly outside tracked agent folders. |
 | **v0.4 — Native `applyos mcp` + JSON Resume** | First-class MCP + portable resumes | Ship `crates/mcp` (`applyos mcp --stdio`) + `.agents/mcp.json`; full bidirectional `JSON Resume v1.0.0` import/export; offline-cached SQLite FX rates; single-column ATS-clean LaTeX/Typst templates verified by `pdfinfo` + `ClaimTrace` PDF text checks. |
 | **v0.5 — Global Provider Expansion** | Complete regional coverage | Add `Adzuna`, `Reed.co.uk`, `USAJOBS`, Ashby `?includeCompensation=true`, and pluggable `framework/regions/*.json` presets. |
 | **v1.0 — Single-Binary Consolidation** | One binary, one repo core | Archive redundant Bun scraping duplicates in `applyos/` once Rust covers 100% of `evals/`; distribute signed binaries (`macOS`, `Linux`, `Windows`) + Homebrew tap + `cargo install applyos-cli`. |

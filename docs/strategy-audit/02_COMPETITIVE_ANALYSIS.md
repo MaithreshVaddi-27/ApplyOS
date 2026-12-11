@@ -87,7 +87,7 @@ technically the most interesting per line: a **product**, not a prompt framework
 | Liveness / ghost | `check-liveness`, repost detector, Block G | Deadline/status handling in scrape | open/closed/could-not-tell via platform API | Partial: expired status, LinkedIn ghost rule; no repost detector |
 | Documents | HTML→PDF + LaTeX; CV + cover letter + email drafts | LaTeX CV (2pp) + cover letter (1pp) | Résumé tailor + cover letter workbench (diffs, versions) | **LaTeX only; CV/resume exact pages; no cover letter (deliberate); ATS-verified** |
 | Autofill | `prepare-application.mjs` — fills, stops before Submit (no POST) | Guidance only | **Chrome panel fills real ATS forms; per-field evidence; never submits** | Guidance prose only (`application-form-filler`) |
-| Portals | 55+ provider modules, 180+ companies | None shipped (community-portals) | ATS form adapters (5 platforms) | 13 CLIs + 16 SDK boards (TS) + 16 Rust providers; 7 seeded companies |
+| Portals | 55+ provider modules, 180+ companies | None shipped (community-portals) | ATS form adapters (5 platforms) | 13 CLIs + 16 SDK boards (TS) + 16 Rust providers; 8 seeded companies |
 | Dashboard | Go TUI (10 tabs/8 sorts) + alpha web UI | HTML report | Web UI (applications/documents/agent) | HTML report + Rust TUI + read-only TS TUI |
 | State | Files canonical, SQLite derived index | Files (tracker CSV, archives) | SQLite primary (`~/.offeros`) | Files canonical (spec layer); SQLite derived (Rust) |
 | Distribution | `npx … init`, npm global, 10+ plugins | Clone/fork a release tag | `npm install && dev:web`; unpacked extension | Clone + bootstrap; publish deferred (Q6) |
@@ -110,7 +110,7 @@ technically the most interesting per line: a **product**, not a prompt framework
    mass-recruiter reality may justify removal; EU/US experienced hiring usually
    still expects one. *Re-confirm, don't assume* (Q-C).
 4. **Portal/company breadth — career-ops.** 55+ modules/180+ companies vs
-   ApplyOS 16 boards/7 seeded companies. Quality-over-quantity is defensible
+   ApplyOS 16 boards/8 seeded companies. Quality-over-quantity is defensible
    (each ApplyOS board is contract-tested), but seeded-company breadth is ROS.
 5. **Liveness & pattern learning — career-ops.** Zero-token liveness before
    spending evaluation tokens; repost/ghost signals; per-ATS advance rates.

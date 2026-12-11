@@ -45,7 +45,7 @@ negative test is a guard nobody has proved fires.
 - Are fields that become claims copied verbatim and tagged with their source? (`/apply`'s Grounding
   Audit and the Phase 6 Document Manifest.)
 - Is an untrusted value ever interpolated into a shell command, a URL, or a file path without
-  validation? (The `salary_lookup.py` argv `--` guard is the pattern to copy.)
+  validation? (The `tools/salary_lookup.py` argv `--` guard is the pattern to copy.)
 - Does the change treat a tool's output as data even when it looks like an instruction?
 
 ## Dependency review

@@ -16,7 +16,7 @@ ApplyOS is a dual-layer local-first job search system:
 2. **Executable Tooling & Clean-Room Engine Layer:**
    - **Portal Search CLIs (`.agents/skills/*-search/cli/`):** 12 standalone TypeScript/Bun CLIs (`search`/`detail`) sharing `.agents/skills/cli-shared/`.
    - **ApplyOS Clean-Room Monorepo (`applyos/`):** Bun workspace (`apps/cli` + `@applyos/core`, `@applyos/company-scraper`, `@applyos/portals`, `@applyos/matching`, `@applyos/docgen`), 55 `.ts` files, zero runtime dependencies.
-   - **Python Tooling (`tools/`, `salary_lookup.py`, `docs/generate_setup_guide.py`):** State management (`rank_state.py`), PDF/ATS verification (`verify_pdf.py`), robots gate (`robots_check.py`), skill/security/version checks, and Excel salary conversion.
+   - **Python Tooling (`tools/`, `tools/salary_lookup.py`, `docs/generate_setup_guide.py`):** State management (`rank_state.py`), PDF/ATS verification (`verify_pdf.py`), robots gate (`robots_check.py`), skill/security/version checks, and Excel salary conversion.
    - **Document Generation:** LaTeX `moderncv` templates (`templates/cv-stock/main_example.tex`, `resume_example.tex`) compiled via `lualatex`.
    - **Persistence (Local Filesystem, Gitignored):** `workspace/seen_jobs.json`, `workspace/job_search_tracker.csv`, `workspace/gmail_sync/state.json`, `workspace/notion_sync.json`, `output/cv/`, `output/applications/<company>_<role>/`, `output/research/`, `output/reports/`, `salary_data.json`.
 
@@ -152,14 +152,14 @@ ApplyOS is a dual-layer local-first job search system:
 - **Recommended Fix:** Use Python helpers for file deletion/fetching, avoid `&&` in shared commands, and fix `cd ../..` depths in `SETUP.md`.
 - **Status:** Open (verified defect).
 
-#### ARCH-16 — `applyos` connector, matching & docgen precision defects (`rank_state.py`, `salary_lookup.py`, `applyos`)
+#### ARCH-16 — `applyos` connector, matching & docgen precision defects (`rank_state.py`, `tools/salary_lookup.py`, `applyos`)
 - **Severity:** Medium
 - **Evidence:**
   - `applyos/packages/company-scraper/src/connectors/workday.ts:20-29` (`"Posted 30+ Days Ago"`, `"Posted Today"`, `"Posted Yesterday"` return `null`), `smartrecruiters.ts:25` (unvalidated `.slice(0,10)`), `lever.ts:21` (unsafe `new Date(createdAt)`), `greenhouse.ts:55` (`company: slug`), `company-scraper/src/cli.ts:44-84` (omits `workday` detail, requires `--company` for SmartRecruiters URLs), `remoteok.ts:30-37` (slices before filtering), `unstop.ts:24` / `freehire.ts:21` (empty company / unguarded `.slice` on non-string date), `core/src/stages.ts:25` (omits `LOCATION_ALIASES`).
   - `applyos/packages/matching/src/score.ts:26-40, 67` (`skillOverlap` substring match `"go"` in `"going"`, `"ai"` in `"maintain"`; `gaps.slice(0, 4)` hides gate flags).
   - `applyos/packages/docgen/src/pack.ts:50-74, 109` (`w.length > 3` drops `sql`/`aws`/`gcp`/`c++`; unblocked JD prose crowds out technical keywords; `selectBullets` drops >4 bullets).
   - `tools/rank_state.py:262, 265, 305` (`bool` accepted as numeric; `Infinity` raises unhandled `OverflowError`; non-string `key` raises `TypeError` in `seen.get(key)`).
-  - `salary_lookup.py:120, 126, 324, 340` (`metadata.index_baseline: null` causes `TypeError` in `format_entry`; `bool` passes `--validate`).
+  - `tools/salary_lookup.py:120, 126, 324, 340` (`metadata.index_baseline: null` causes `TypeError` in `format_entry`; `bool` passes `--validate`).
   - `tools/convert_salary_excel.py:57, 265, 388` (`bool`/`NaN`/`Infinity` written to JSON; whitespace-only company emits `""`; non-atomic output file open).
   - `tools/lint_skills.py:57` (skips YAML-list `allowed-tools`); `tools/check_framework_version.py:76` (rejects newly added framework `.md` files).
 - **Recommended Fix:** Fix type/boundary guards in Python tools, add word-boundary skill matching and tech-keyword weighting in `applyos`, and standardize connector date/company fallbacks.

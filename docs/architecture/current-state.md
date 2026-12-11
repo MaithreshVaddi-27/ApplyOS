@@ -32,7 +32,7 @@ ApplyOS/
 ├── output/           ← generated artifacts (gitignored, empty here)
 ├── workspace/        ← pipeline state (gitignored, empty here)
 ├── docs/             ← this blueprint + prior audits
-├── salary_lookup.py  ← root-level salary benchmarking
+├── tools/salary_lookup.py  ← root-level salary benchmarking
 └── opencode.json     ← OpenCode permission allowlist
 ```
 

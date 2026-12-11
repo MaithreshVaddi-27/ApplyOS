@@ -106,7 +106,7 @@ holds the runnable Bun CLIs that touch the job boards.
 | `tests/` | The Python test suite pinning the contracts above |
 | `scripts/` | `bootstrap.sh` / `bootstrap.ps1` (one-command setup), `check.sh` / `check.ps1` (one-command verification), `hybrid-smoke.sh` / `hybrid-smoke.ps1` (isolated binary smoke, mirrored) |
 | `docs/` | Design docs, audits, the engineering blueprint, and `examples/` (shareable sample outputs) |
-| `salary_lookup.py` (root, on purpose) + `salary_data.json` (you create) | Salary benchmarking; `salary_data.example.json` is the starter. Root placement is a public contract (`/setup`, `/apply`, permission allowlists) — do not move without updating them |
+| `tools/salary_lookup.py` + `salary_data.json` (you create, at the repo root) | Salary benchmarking; `salary_data.example.json` at the root is the starter. Invocation is `python tools/salary_lookup.py …` (`/setup`, `/apply`, permission allowlists pin this path) |
 
 ## Who writes where (quick reference)
 

@@ -9,7 +9,7 @@
 
 | Tool | Version | Needed for | If missing |
 |---|---|---|---|
-| **Python** | 3.10+ (3.12 in CI) | `tools/`, `tests/`, `salary_lookup.py` | The whole framework |
+| **Python** | 3.10+ (3.12 in CI) | `tools/`, `tests/`, `tools/salary_lookup.py` | The whole framework |
 | **Bun** | 1.4.5 (`applyos/.bun-version`) | The engine and the 13 provider CLIs | `/scrape` fails loudly at its tool check |
 | **LaTeX** with `lualatex` | TeX Live / MacTeX / TinyTeX / MiKTeX | `/apply` Step 5 | `/apply` fails loudly in `/setup`'s toolchain pre-flight |
 | **Poppler** (`pdftotext`, `pdfinfo`) | any recent | The PDF text layer | Use `pip install pypdf` instead — `verify_pdf.py` tries it first |

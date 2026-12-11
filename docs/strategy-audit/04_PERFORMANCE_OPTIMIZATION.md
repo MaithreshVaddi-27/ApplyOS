@@ -26,7 +26,7 @@
 | P2 | Standalone portal CLIs lack total deadlines (retries × 15 s worst-case minutes/page). Engine fixed this (P-M12); CLIs not yet. | Medium | M | P1 | High |
 | P3 | **No token/cost budget** for agent workflows. `/rank` + `/apply` reviewer loops are the spend; career-ops publishes a zero-token scan + budget tiers (`RUNNING_ON_A_BUDGET.md`, free-tier guides); ApplyOS has count caps (~20/scrape) but no per-run token accounting. | Medium (cost) | M | P1 | High |
 | P4 | Doctor/TS startup probes toolchain serially (~1 s measured). Fine; do not optimise prematurely. | Low | — | P3 | High |
-| P5 | Bun pin drift (installed 1.4.5 vs pinned 1.4.3) causes WARN noise; CI pins via `.bun-version`. Align local pin or relax doctor to advisory. | Low | S | P2 | High |
+| P5 | Bun pin drift (installed 1.4.5 vs pinned 1.4.5) causes WARN noise; CI pins via `.bun-version`. Align local pin or relax doctor to advisory. | Low | S | P2 | High |
 | P6 | `seen_jobs.json` append-only growth: `compact` (dry-run default, Q9) + `candidates` projection mitigate tokens; raw-file reads in any spec would scale with history (Hypothesis H-A2). | Low | S | P2 | Medium |
 | P7 | No memory ceiling defined for parallel `/scrape` (13 Bun CLIs). On 8 GiB with browser+IDE resident, marginal. Mitigation exists in prose (sequential company boards); portal fan-out is spec-driven, unmeasured. | Low | S | P2 | Medium |
 

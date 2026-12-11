@@ -102,8 +102,8 @@ remote-only Ashby job, CLI detail strings) stay at the surface for the same reas
 | `tools/lint_skills.py` | CI `lint` job | medium | `tests/test_lint_skills.py` |
 | `tools/robots_check.py` | Portal research (`/add-portal` Step 2) | medium | `tests/test_robots_check.py` |
 | `tools/check_framework_version.py` | CI `lint` job (template repo only) | loose | `tests/test_check_framework_version.py` |
-| `salary_lookup.py` | `/setup` Step 3.10, `/apply` Step 1 | medium | `tests/test_salary_lookup.py`, `tests/test_salary_match.py` |
-| `salary_data.json` | `salary_lookup.py` | medium | Not tracked; created from `salary_data.example.json` |
+| `tools/salary_lookup.py` | `/setup` Step 3.10, `/apply` Step 1 | medium | `tests/test_tools/salary_lookup.py`, `tests/test_salary_match.py` |
+| `salary_data.json` | `tools/salary_lookup.py` | medium | Not tracked; created from `salary_data.example.json` |
 
 ---
 
@@ -162,4 +162,4 @@ Before opening a pull request, confirm:
    `docs/design/public-api.md` and the README's engine/command reference? The surface is
    additive-only within a major version since Phase 10.
 10. **New profile/salary doc path** → did you update every reference? `tools/salary_tool.md`
-    is the canonical name; `CLAUDE.md`, `salary_lookup.py` and its tests name it.
+    is the canonical name; `CLAUDE.md`, `tools/salary_lookup.py` and its tests name it.

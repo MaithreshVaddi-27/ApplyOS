@@ -420,7 +420,7 @@ markets do they serve, are they enabled".
 
 `applyos/packages/provider/registry.yaml` is now that single answer. It carries fourteen boards —
 six aggregators and eight ATS boards — each with exactly one `implementation` (its SDK module), its
-`surfaces` (the thin CLI/engine adapters), `markets` and an `enabled` flag. The seven seeded company
+`surfaces` (the thin CLI/engine adapters), `markets` and an `enabled` flag. The eight seeded company
 boards moved into the same file's `companies:` section. `company-scraper/src/registry.ts` reads that
 section through a re-export, keeps its `CompanyEntry` surface and its seven entries, and the old
 `company-scraper/registry.yaml` is a redirect stub.

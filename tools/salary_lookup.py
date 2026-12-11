@@ -11,10 +11,10 @@ from your own salary data. See tools/salary_tool.md for
 instructions on the expected format and how to convert from Excel.
 
 Usage:
-    python salary_lookup.py "Company Name"
-    python salary_lookup.py "Company Name" --city "Bengaluru"
-    python salary_lookup.py "Company Name" --json
-    python salary_lookup.py --list-all
+    python tools/salary_lookup.py "Company Name"
+    python tools/salary_lookup.py "Company Name" --city "Bengaluru"
+    python tools/salary_lookup.py "Company Name" --json
+    python tools/salary_lookup.py --list-all
 """
 
 import json
@@ -25,7 +25,9 @@ import unicodedata
 import functools
 from pathlib import Path
 
-DATA_FILE = Path(__file__).parent / "salary_data.json"
+# salary_data.json lives at the repository root (user-created, gitignored);
+# this tool lives in tools/, so resolve two levels up.
+DATA_FILE = Path(__file__).resolve().parent.parent / "salary_data.json"
 
 # Common anglicized spelling variants (kept for backward compatibility
 # with datasets containing Nordic characters)

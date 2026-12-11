@@ -78,6 +78,6 @@ A release cannot be "unreleased" from a candidate's fork. If a published tag is 
 
 1. Do not delete the tag. Add a `## [X.Y.Z+1]` patch release with the fix.
 2. If the break is severe, mark the GitHub Release as a pre-release with a prominent warning
-   pointing to the fix, and document it in `docs/UPGRADES_YYYY-MM-DD.md`.
+   pointing to the fix, and document it in `docs/archive/UPGRADES_YYYY-MM-DD.md`.
 3. The in-repo path never changes: `main` stays the source of truth, so a candidate who has not
    pulled the bad tag is unaffected.

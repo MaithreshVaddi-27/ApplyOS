@@ -1,4 +1,4 @@
-"""Tests for salary_lookup.py — format_entry, validation, and the example template."""
+"""Tests for tools/salary_lookup.py — format_entry, validation, and the example template."""
 
 import io
 import tempfile
@@ -6,6 +6,10 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
+
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 
 import salary_lookup
 from salary_lookup import (
@@ -238,7 +242,7 @@ class ValidateFlagTests(unittest.TestCase):
             data_file.write_text(payload, encoding="utf-8")
             original_data_file = salary_lookup.DATA_FILE
             salary_lookup.DATA_FILE = data_file
-            argv_patch = mock.patch("sys.argv", ["salary_lookup.py", "--validate"])
+            argv_patch = mock.patch("sys.argv", ["tools/salary_lookup.py", "--validate"])
             argv_patch.start()
             try:
                 stdout = io.StringIO()
@@ -289,7 +293,7 @@ class NullShapeEndToEndTests(unittest.TestCase):
             data_file.write_text(payload, encoding="utf-8")
             original_data_file = salary_lookup.DATA_FILE
             salary_lookup.DATA_FILE = data_file
-            argv_patch = mock.patch("sys.argv", ["salary_lookup.py", *argv_tail])
+            argv_patch = mock.patch("sys.argv", ["tools/salary_lookup.py", *argv_tail])
             argv_patch.start()
             try:
                 stdout = io.StringIO()

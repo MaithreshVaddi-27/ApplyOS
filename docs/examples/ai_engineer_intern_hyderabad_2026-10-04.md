@@ -8,7 +8,7 @@ Output contract: title, company, location, date, URL + full detail where fetched
 ## TL;DR
 
 - **Direct AI/ML internships found: 10 on Unstop** (5 with full details below). Most are remote/WFH, open to Hyderabad applicants; only one lists a city (Mumbai, hybrid).
-- **Company career portals (17 seeded boards): zero AI-engineer internships right now.** Boards are live and returned 142 intern postings for `-q "intern"`, but they are finance, talent-acquisition, and content roles — no AI/ML reqs on the seeded boards today.
+- **Company career portals (18 seeded boards): zero AI-engineer internships right now.** Boards are live and returned 142 intern postings for `-q "intern"`, but they are finance, talent-acquisition, and content roles — no AI/ML reqs on the seeded boards today.
 - **Internshala Hyderabad returns no AI roles** for `-q "AI"` / `-q "machine learning"` — its Hyderabad results are sales/marketing roles (location-driven matching). Use Unstop for AI internships; use Internshala with broader keywords and manual filtering.
 
 ## 1. Unstop — AI internships (10 results, 2026-10-04)

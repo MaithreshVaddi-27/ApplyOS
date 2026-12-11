@@ -75,20 +75,15 @@ pub struct PluginRawRow {
     pub url: String,
 }
 
-/// Shared polite HTTP client enforcing timeouts, redirect hop caps, and SSRF checks on every redirect.
+/// Shared polite HTTP client (retained for API compatibility).
+/// Transport is always `gated_send` (per-hop DNS-gated + IP-pinned manual
+/// redirects); this client must never follow redirects itself, so the policy
+/// is `none` — a redirect response returned to a caller is visible, never
+/// silently followed to an ungated target.
 pub fn build_http_client() -> Result<Client> {
-    let policy = reqwest::redirect::Policy::custom(|attempt| {
-        if attempt.previous().len() >= 5 {
-            return attempt.error("too many HTTP redirects");
-        }
-        if let Err(reason) = validate_public_url(attempt.url().as_str()) {
-            return attempt.error(format!("blocked SSRF redirect target: {reason}"));
-        }
-        attempt.follow()
-    });
     Ok(Client::builder()
         .timeout(Duration::from_secs(15))
-        .redirect(policy)
+        .redirect(reqwest::redirect::Policy::none())
         .user_agent(CANONICAL_USER_AGENT)
         .build()?)
 }
@@ -103,6 +98,30 @@ pub async fn dns_gate(raw_url: &str) -> std::result::Result<Vec<std::net::IpAddr
     let host = u.host_str().ok_or_else(|| "missing hostname".to_string())?;
     if let Ok(ip) = host.trim_matches(|c| c == '[' || c == ']').parse::<std::net::IpAddr>() {
         return Ok(vec![ip]);
+    }
+    // Test seam (compiled out of release builds): fake `.ssrf-test.invalid`
+    // origins resolve to loopback so integration tests can exercise the real
+    // gated+pinned transport against a local server. `priv.` simulates a
+    // public hostname resolving into private space; `v6.` simulates IPv6.
+    #[cfg(test)]
+    {
+        let h = host.trim_end_matches('.');
+        if h.ends_with(".ssrf-test.invalid") {
+            // `priv.` simulates a hostname resolving into private space and
+            // stays blocked; the others simulate PUBLIC resolutions whose
+            // IPs are loopback only because the test server is local — the
+            // IP classifier itself is pinned by core unit tests and the
+            // real-resolver cases in `dns_gate_fails_closed_and_skips_literal_ips`.
+            if h.starts_with("priv.") {
+                return Err(format!("blocked SSRF dns-gate: {host} resolves to a private/metadata IP"));
+            }
+            let ip: std::net::IpAddr = if h.starts_with("v6.") {
+                "::1".parse().unwrap()
+            } else {
+                "127.0.0.1".parse().unwrap()
+            };
+            return Ok(vec![ip]);
+        }
     }
     let host_clean = host.trim_matches(|c| c == '[' || c == ']').to_string();
     let port = u.port().unwrap_or(if u.scheme() == "https" { 443 } else { 80 });
@@ -133,9 +152,11 @@ fn url_port(u: &reqwest::Url) -> u16 {
 }
 
 fn host_clean(u: &reqwest::Url) -> String {
+    // Pin key must match reqwest's authority host verbatim (incl. trailing
+    // dot): trimming here made `resolve_to_addrs` miss, silently falling
+    // back to a fresh system DNS resolution at connect time.
     u.host_str()
         .unwrap_or("")
-        .trim_end_matches('.')
         .trim_matches(|c| c == '[' || c == ']')
         .to_string()
 }
@@ -176,6 +197,9 @@ fn redirect_decision(
     }
     let joined = current.join(loc).map_err(|e| format!("bad redirect location: {e}"))?;
     let valid = validate_public_url(joined.as_str())?;
+    if current.scheme() == "https" && valid.scheme() == "http" {
+        return Err("blocked SSRF redirect downgrade: https -> http".to_string());
+    }
     Ok(Some((valid, redirect_preserves_method(status))))
 }
 
@@ -187,6 +211,7 @@ async fn gated_send<F>(
     raw_url: &str,
     timeout: Duration,
     as_get: bool,
+    robots_hop_check: bool,
     mut build: F,
 ) -> std::result::Result<reqwest::Response, SendFail>
 where
@@ -210,6 +235,16 @@ where
             .map(str::to_string);
         match redirect_decision(status, location.as_deref(), &current, hop) {
             Ok(Some((next, preserved))) => {
+                // Provider fetches re-check robots policy at every redirect
+                // hop (new origin and/or new path); liveness probes and the
+                // robots fetch itself pass `false` (no recursion).
+                if robots_hop_check {
+                    // Box::pin: gated_send -> check_robots -> gated_get -> gated_send
+                    // is a recursive async cycle; boxing breaks the sized future.
+                    Box::pin(check_robots(&client, next.as_str()))
+                        .await
+                        .map_err(SendFail::Blocked)?;
+                }
                 if !preserved {
                     as_get = true;
                 }
@@ -224,7 +259,7 @@ where
 
 /// GET-only gated fetch used by the robots gate (same hop rules).
 pub(crate) async fn gated_get(raw_url: &str, timeout: Duration) -> std::result::Result<reqwest::Response, String> {
-    gated_send(raw_url, timeout, true, |c, u, _| c.get(u.clone()))
+    gated_send(raw_url, timeout, true, false, |c, u, _| c.get(u.clone()))
         .await
         .map_err(|f| match f {
             SendFail::Blocked(m) => m,
@@ -241,7 +276,7 @@ pub async fn check_liveness(_client: &Client, raw_url: &str) -> LivenessResult {
     if let Err(e) = validate_public_url(raw_url) {
         return classify_liveness(raw_url, None, None, None, Some(&e));
     }
-    match gated_send(raw_url, Duration::from_secs(10), true, |c, u, _| c.get(u.clone())).await {
+    match gated_send(raw_url, Duration::from_secs(10), true, false, |c, u, _| c.get(u.clone())).await {
         Ok(mut resp) => {
             let status = resp.status().as_u16();
             let final_url = resp.url().to_string();
@@ -262,20 +297,12 @@ pub async fn check_liveness(_client: &Client, raw_url: &str) -> LivenessResult {
     }
 }
 
-/// Client for liveness probes: same SSRF redirect policy, 10 s timeout.
+/// Client for liveness probes (retained for API compatibility): transport
+/// is `gated_send` with `Policy::none()` here — never follow redirects itself.
 pub fn build_liveness_client() -> Result<Client> {
-    let policy = reqwest::redirect::Policy::custom(|attempt| {
-        if attempt.previous().len() >= 5 {
-            return attempt.error("too many HTTP redirects");
-        }
-        if let Err(reason) = validate_public_url(attempt.url().as_str()) {
-            return attempt.error(format!("blocked SSRF redirect target: {reason}"));
-        }
-        attempt.follow()
-    });
     Ok(Client::builder()
         .timeout(Duration::from_secs(10))
-        .redirect(policy)
+        .redirect(reqwest::redirect::Policy::none())
         .user_agent(CANONICAL_USER_AGENT)
         .build()?)
 }
@@ -308,7 +335,7 @@ where
     for attempt in 0..MAX_HTTP_ATTEMPTS {
         // gated_send re-validates + DNS-gates + pins every hop (incl. first),
         // so retries never reuse a stale validation.
-        let resp = gated_send(raw_url, Duration::from_secs(15), initial_as_get, &mut build).await;
+        let resp = gated_send(raw_url, Duration::from_secs(15), initial_as_get, true, &mut build).await;
         match resp {
             Ok(r) => {
                 let status = r.status();
@@ -589,6 +616,12 @@ mod tests {
         assert!(redirect_decision(302, Some("ftp://example.com/x"), &cur, 0).is_err());
         // Hop cap.
         assert!(redirect_decision(302, Some("/loop"), &cur, 5).is_err());
+        // https -> http downgrade is blocked even to a public target.
+        assert!(redirect_decision(302, Some("http://other.example.com/x"), &cur, 0).unwrap_err().contains("downgrade"));
+        assert!(redirect_decision(308, Some("http://other.example.com/x"), &cur, 0).is_err());
+        // http -> https upgrade is fine.
+        let http_cur: reqwest::Url = "http://boards.example.com/jobs/1".parse().unwrap();
+        assert!(redirect_decision(301, Some("https://other.example.com/x"), &http_cur, 0).is_ok());
         // Cross-host public target passes string stage (DNS gate runs in loop).
         let (next, _) = redirect_decision(301, Some("https://other.example.com/x"), &cur, 0).unwrap().unwrap();
         assert_eq!(next.host_str(), Some("other.example.com"));
@@ -622,5 +655,372 @@ mod tests {
         }
         let bad = check_liveness(&client, "not a url").await;
         assert_eq!(bad.status.as_str(), "could-not-tell");
+    }
+
+    // --- Integration: real gated+pinned transport vs a local HTTP server ---
+    // Fake origins (`*.ssrf-test.invalid`) exist only via the cfg(test) DNS
+    // seam in `dns_gate`; they never resolve publicly, so a successful fetch
+    // proves `resolve_to_addrs` pinning dials the validated IP. Blocked
+    // targets must never be contacted (hit counters on the admin listener).
+
+    type HitLog = std::sync::Arc<std::sync::Mutex<Vec<String>>>;
+
+    fn test_response(status: u16, body: &str, location: Option<&str>) -> Vec<u8> {
+        let reason = match status {
+            200 => "OK",
+            404 => "Not Found",
+            _ => "Found",
+        };
+        let mut head = format!("HTTP/1.1 {status} {reason}\r\nContent-Length: {}\r\nConnection: close\r\n", body.len());
+        if let Some(loc) = location {
+            head.push_str(&format!("Location: {loc}\r\n"));
+        }
+        head.push_str("\r\n");
+        let mut bytes = head.into_bytes();
+        bytes.extend_from_slice(body.as_bytes());
+        bytes
+    }
+
+    async fn handle_test_conn(mut sock: tokio::net::TcpStream, port: u16, admin_port: u16, hits: &HitLog) {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mut buf = Vec::new();
+        let mut chunk = [0u8; 4096];
+        let header_end = loop {
+            match sock.read(&mut chunk).await {
+                Ok(0) | Err(_) => return,
+                Ok(n) => {
+                    buf.extend_from_slice(&chunk[..n]);
+                    if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                        break pos + 4;
+                    }
+                    if buf.len() > 64 * 1024 {
+                        return;
+                    }
+                }
+            }
+        };
+        let head = String::from_utf8_lossy(&buf[..header_end]).into_owned();
+        let mut content_length = 0usize;
+        let mut host = String::new();
+        for line in head.lines().skip(1) {
+            let mut kv = line.splitn(2, ':');
+            let (k, v) = (kv.next().unwrap_or("").trim().to_lowercase(), kv.next().unwrap_or("").trim());
+            match k.as_str() {
+                "content-length" => content_length = v.parse().unwrap_or(0),
+                "host" => host = v.to_string(),
+                _ => {}
+            }
+        }
+        while buf.len() < header_end + content_length {
+            match sock.read(&mut chunk).await {
+                Ok(0) | Err(_) => break,
+                Ok(n) => buf.extend_from_slice(&chunk[..n]),
+            }
+        }
+        let body = String::from_utf8_lossy(&buf[header_end..]).into_owned();
+        let mut first = head.lines().next().unwrap_or("").split_whitespace();
+        let method = first.next().unwrap_or("").to_string();
+        let path = first.next().unwrap_or("").to_string();
+        hits.lock().unwrap().push(format!("{method} {path} host={host}"));
+        let out = if path == "/robots.txt" && host.contains("robotsdeny") {
+            test_response(200, "User-agent: *\nDisallow: /ok\n", None)
+        } else if path == "/robots.txt" && host.contains("robotsredir") {
+            test_response(302, "", Some(&format!("http://127.0.0.1:{admin_port}/admin")))
+        } else if path == "/robots.txt" {
+            test_response(404, "", None)
+        } else if path == "/ok" {
+            test_response(200, "{\"ok\":true}", None)
+        } else if path == "/echo" {
+            test_response(200, &format!("{{\"method\":\"{method}\",\"body\":\"{}\"}}", body.replace('\\', "\\\\").replace('"', "\\\"")), None)
+        } else if path == "/redir/pubdeny" {
+            test_response(302, "", Some(&format!("http://robotsdeny.ssrf-test.invalid:{port}/ok")))
+        } else if path == "/redir/pub" {
+            test_response(302, "", Some(&format!("http://pub-b.ssrf-test.invalid:{port}/ok")))
+        } else if path == "/redir/relative" {
+            test_response(302, "", Some("/ok"))
+        } else if path == "/redir/private-literal" {
+            test_response(302, "", Some(&format!("http://127.0.0.1:{admin_port}/admin")))
+        } else if path == "/redir/metadata" {
+            test_response(302, "", Some("http://169.254.169.254/latest/meta-data/"))
+        } else if path == "/redir/privhost" {
+            test_response(302, "", Some(&format!("http://priv.ssrf-test.invalid:{port}/ok")))
+        } else if path == "/redir/ftp" {
+            test_response(302, "", Some("ftp://example.com/x"))
+        } else if path == "/redir/badloc" {
+            test_response(302, "", Some("://not a url"))
+        } else if path == "/redir/loop" {
+            test_response(302, "", Some("/redir/loop"))
+        } else if path == "/slow" {
+            tokio::time::sleep(Duration::from_secs(12)).await;
+            test_response(200, "{\"ok\":true}", None)
+        } else if let Some(code) = ["301", "302", "303", "307", "308"].iter().find(|c| path == format!("/m{}", c).as_str()) {
+            test_response(code.parse().unwrap(), "", Some("/echo"))
+        } else {
+            test_response(404, "nope", None)
+        };
+        let _ = sock.write_all(&out).await;
+    }
+
+    async fn spawn_test_server(admin_port: u16) -> (u16, HitLog) {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let hits: HitLog = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let hits2 = hits.clone();
+        tokio::spawn(async move {
+            loop {
+                let Ok((sock, _)) = listener.accept().await else { break };
+                let h = hits2.clone();
+                tokio::spawn(async move { handle_test_conn(sock, port, admin_port, &h).await });
+            }
+        });
+        (port, hits)
+    }
+
+    async fn spawn_admin_server() -> (u16, std::sync::Arc<std::sync::atomic::AtomicUsize>) {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let count = std::sync::Arc::new(AtomicUsize::new(0));
+        let count2 = count.clone();
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut sock, _)) = listener.accept().await else { break };
+                count2.fetch_add(1, Ordering::SeqCst);
+                tokio::spawn(async move {
+                    let mut buf = [0u8; 2048];
+                    let _ = sock.read(&mut buf).await;
+                    let _ = sock.write_all(&test_response(200, "INTERNAL-SECRET", None)).await;
+                });
+            }
+        });
+        (port, count)
+    }
+
+    fn hit_count(hits: &HitLog, needle: &str) -> usize {
+        hits.lock().unwrap().iter().filter(|h| h.contains(needle)).count()
+    }
+
+    #[tokio::test]
+    async fn gated_fetch_pins_and_never_contacts_blocked_targets() {
+        use std::sync::atomic::Ordering;
+        let (admin_port, admin_hits) = spawn_admin_server().await;
+        let (port, hits) = spawn_test_server(admin_port).await;
+        let client = build_http_client().expect("client");
+        let base = format!("http://pub-a.ssrf-test.invalid:{port}");
+
+        // Public origin via pinning only: this hostname does not resolve in
+        // public DNS; the unpinned client must fail where gated fetch works.
+        let unpinned = client.get(format!("{base}/ok")).send().await;
+        assert!(unpinned.is_err(), "unpinned fetch of a .invalid host must fail DNS");
+
+        let ok = fetch_public_json_text(&client, &format!("{base}/ok")).await.expect("pinned public fetch");
+        assert!(ok.contains("\"ok\":true}"), "{ok}");
+
+        // Public -> public redirect (cross-host, pinned per hop).
+        let via = fetch_public_json_text(&client, &format!("{base}/redir/pub")).await.expect("public redirect");
+        assert!(via.contains("\"ok\":true}"), "{via}");
+        assert_eq!(hit_count(&hits, "/ok host=pub-b.ssrf-test.invalid"), 1);
+        assert_eq!(hit_count(&hits, "/robots.txt host=pub-b.ssrf-test.invalid"), 1, "redirect target origin's robots.txt is checked per hop");
+
+        // Relative redirect.
+        let rel = fetch_public_json_text(&client, &format!("{base}/redir/relative")).await.expect("relative redirect");
+        assert!(rel.contains("\"ok\":true}"), "{rel}");
+
+        // Public -> private-resolving hostname: blocked at hop-2 DNS gate.
+        let err = fetch_public_json_text(&client, &format!("{base}/redir/privhost")).await.unwrap_err();
+        assert!(err.to_string().contains("dns-gate"), "{err}");
+
+        // Public -> metadata literal: blocked at string stage.
+        let err = fetch_public_json_text(&client, &format!("{base}/redir/metadata")).await.unwrap_err();
+        assert!(err.to_string().contains("private/metadata"), "{err}");
+
+        // Unsupported scheme / malformed location: blocked, never followed.
+        let err = fetch_public_json_text(&client, &format!("{base}/redir/ftp")).await.unwrap_err();
+        assert!(err.to_string().contains("unsupported scheme"), "{err}");
+        let err = fetch_public_json_text(&client, &format!("{base}/redir/badloc")).await.unwrap_err();
+        assert!(!err.to_string().is_empty());
+
+        // Loop: 1 initial + 5 follows, then blocked.
+        let before = hit_count(&hits, "/redir/loop");
+        let err = fetch_public_json_text(&client, &format!("{base}/redir/loop")).await.unwrap_err();
+        assert!(err.to_string().contains("too many"), "{err}");
+        assert_eq!(hit_count(&hits, "/redir/loop") - before, 6);
+
+        // Connection failure: closed port fails closed after retries.
+        let err = fetch_public_json_text(&client, "http://pub-a.ssrf-test.invalid:1/ok").await.unwrap_err();
+        assert!(!err.to_string().is_empty());
+
+        assert_eq!(admin_hits.load(Ordering::SeqCst), 0, "admin listener must never be contacted");
+    }
+
+    #[tokio::test]
+    async fn gated_redirect_never_contacts_private_literal_target() {
+        use std::sync::atomic::Ordering;
+        let (admin_port, admin_hits) = spawn_admin_server().await;
+        let (port, hits) = spawn_test_server(admin_port).await;
+        let client = build_http_client().expect("client");
+        // The redirect target IS the real admin listener (loopback): the
+        // gate must block before any connection reaches it.
+        let url = format!("http://pub-a.ssrf-test.invalid:{port}/redir/private-literal");
+        let err = fetch_public_json_text(&client, &url).await.unwrap_err();
+        assert!(err.to_string().contains("private/metadata"), "{err}");
+        assert_eq!(hit_count(&hits, "/admin"), 0);
+        assert_eq!(admin_hits.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn gated_post_method_semantics_across_redirects() {
+        let (admin_port, _ah) = spawn_admin_server().await;
+        let (port, _hits) = spawn_test_server(admin_port).await;
+        let client = build_http_client().expect("client");
+        let base = format!("http://pub-a.ssrf-test.invalid:{port}");
+        for code in [301, 302, 303] {
+            let out = post_public_json_text(&client, &format!("{base}/m{code}"), "{\"a\":1}", None)
+                .await
+                .expect("downgraded fetch");
+            assert!(out.contains("\"method\":\"GET\""), "{code}: {out}");
+            assert!(out.contains("\"body\":\"\""), "{code}: {out}");
+        }
+        for code in [307, 308] {
+            let out = post_public_json_text(&client, &format!("{base}/m{code}"), "{\"a\":1}", None)
+                .await
+                .expect("preserved fetch");
+            assert!(out.contains("\"method\":\"POST\""), "{code}: {out}");
+            assert!(out.contains("{\\\"a\\\":1}"), "{code}: {out}");
+        }
+    }
+
+    #[tokio::test]
+    async fn gated_robots_redirect_to_private_is_blocked() {
+        use std::sync::atomic::Ordering;
+        let (admin_port, admin_hits) = spawn_admin_server().await;
+        let (port, _hits) = spawn_test_server(admin_port).await;
+        let client = build_http_client().expect("client");
+        let url = format!("http://pub-robotsredir.ssrf-test.invalid:{port}/ok");
+        let err = fetch_public_json_text(&client, &url).await.unwrap_err();
+        assert!(err.to_string().contains("robots"), "{err}");
+        assert_eq!(admin_hits.load(Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn gated_liveness_paths_and_timeout() {
+        let (admin_port, _ah) = spawn_admin_server().await;
+        let (port, _hits) = spawn_test_server(admin_port).await;
+        let client = build_liveness_client().expect("client");
+        let base = format!("http://pub-a.ssrf-test.invalid:{port}");
+        let live = check_liveness(&client, &format!("{base}/ok")).await;
+        assert_eq!(live.status.as_str(), "open", "{}", live.reason);
+        let blocked = check_liveness(&client, &format!("{base}/redir/private-literal")).await;
+        assert_eq!(blocked.status.as_str(), "could-not-tell");
+        assert!(blocked.reason.contains("private/metadata"), "{}", blocked.reason);
+        let started = std::time::Instant::now();
+        let slow = check_liveness(&client, &format!("{base}/slow")).await;
+        assert_eq!(slow.status.as_str(), "could-not-tell");
+        let elapsed = started.elapsed();
+        assert!(elapsed >= Duration::from_secs(9) && elapsed < Duration::from_secs(25), "elapsed {elapsed:?}");
+    }
+
+    #[tokio::test]
+    async fn gated_fetch_ipv6_and_trailing_dot() {
+        let client = build_http_client().expect("client");
+        // IPv6 loopback server behind the v6 seam host.
+        let listener = tokio::net::TcpListener::bind("[::1]:0").await.unwrap();
+        let v6port = listener.local_addr().unwrap().port();
+        let hits: HitLog = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let hits2 = hits.clone();
+        tokio::spawn(async move {
+            loop {
+                let Ok((sock, _)) = listener.accept().await else { break };
+                let h = hits2.clone();
+                tokio::spawn(async move { handle_test_conn(sock, v6port, v6port, &h).await });
+            }
+        });
+        let out = fetch_public_json_text(&client, &format!("http://v6.ssrf-test.invalid:{v6port}/ok"))
+            .await
+            .expect("ipv6 pinned fetch");
+        assert!(out.contains("\"ok\":true}"), "{out}");
+
+        // Trailing-dot FQDN form of a pinned host must still pin (no DNS fallback).
+        let (admin_port, _ah) = spawn_admin_server().await;
+        let (port, _hits) = spawn_test_server(admin_port).await;
+        let out = fetch_public_json_text(&client, &format!("http://pub-a.ssrf-test.invalid.:{port}/ok")).await;
+        assert!(out.is_ok(), "trailing-dot pinned fetch failed: {out:?}");
+    }
+
+    #[tokio::test]
+    async fn unusual_url_representations_fail_closed() {
+        // String/gate stage only (no successful connection expected for any).
+        let blocked = [
+            "http://2130706433/admin",
+            "http://0x7f000001/admin",
+            "http://0177.0.0.1/admin",
+            "http://127.1/admin",
+            "http://0x7f.1/admin",
+            "http://2852039166/latest/meta-data/",
+            "http://169.254.169.254./latest/meta-data/",
+            "http://[::ffff:7f00:1]/admin",
+            "http://[0:0:0:0:0:ffff:127.0.0.1]/admin",
+            "http://user:pass@127.0.0.1/admin",
+            "http://example.com@127.0.0.1/admin",
+            "http://example.com%09@127.0.0.1/admin",
+            "http://0.0.0.0/",
+            "http://[::]/",
+            "http://[fe80::1]/",
+            "ftp://example.com/x",
+            "http://256.256.256.256/",
+            "",
+            "not a url",
+            "http://exa mple.com/",
+            "http://[::1",
+        ];
+        for url in blocked {
+            assert!(dns_gate(url).await.is_err(), "must fail closed: {url}");
+        }
+        // Userinfo before a PUBLIC host is not a bypass: string stage passes
+        // (public DNS gate decides), proving host extraction is not fooled.
+        assert!(validate_public_url("http://127.0.0.1%09@example.com/x").is_ok());
+        let _ = validate_public_url;
+    }
+
+    #[tokio::test]
+    async fn gated_robots_rechecked_at_each_redirect_hop() {
+        let (admin_port, _ah) = spawn_admin_server().await;
+        let (port, hits) = spawn_test_server(admin_port).await;
+        let client = build_http_client().expect("client");
+        let base = format!("http://pub-a.ssrf-test.invalid:{port}");
+        // Provider fetch: redirect target origin's robots.txt disallows /ok.
+        let err = fetch_public_json_text(&client, &format!("{base}/redir/pubdeny")).await.unwrap_err();
+        assert!(err.to_string().contains("robots"), "{err}");
+        assert_eq!(hit_count(&hits, "host=robotsdeny.ssrf-test.invalid"), 1, "only its robots.txt may be fetched, never /ok");
+        // Liveness probe intentionally does not consult robots (user-supplied URL check).
+        let live_client = build_liveness_client().expect("client");
+        let live = check_liveness(&live_client, &format!("{base}/redir/pubdeny")).await;
+        assert_eq!(live.status.as_str(), "open", "{}", live.reason);
+    }
+
+    /// Live public-origin corroboration (manual only; CI suites stay
+    /// network-free). Exercises real DNS gating + pinning + TLS through a
+    /// public redirector: public->public succeeds, public->metadata is
+    /// blocked before connecting.
+    #[tokio::test]
+    #[ignore = "live network corroboration: cargo test -p applyos-providers -- --ignored"]
+    async fn live_public_redirect_corroboration() {
+        let client = build_liveness_client().expect("client");
+        let pub_ok = check_liveness(
+            &client,
+            "https://postman-echo.com/redirect-to?url=https%3A%2F%2Fexample.com%2F",
+        )
+        .await;
+        assert_eq!(pub_ok.status.as_str(), "open", "{}", pub_ok.reason);
+        let started = std::time::Instant::now();
+        let blocked = check_liveness(
+            &client,
+            "https://postman-echo.com/redirect-to?url=http%3A%2F%2F169.254.169.254%2Flatest%2Fmeta-data%2F",
+        )
+        .await;
+        assert_eq!(blocked.status.as_str(), "could-not-tell");
+        assert!(blocked.reason.contains("blocked"), "{}", blocked.reason);
+        assert!(started.elapsed() < Duration::from_secs(10), "blocked hop must not dial");
     }
 }

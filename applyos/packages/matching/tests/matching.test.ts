@@ -116,7 +116,7 @@ describe("gates", () => {
     // not fabricate a 0.0 LPA figure.
     const p = ctcGate("Experience in 3 p.a. startups preferred.", c);
     expect(p.verdict).toBe("FLAG");
-    expect(p.note).toBe("no CTC stated");
+    expect(p.note).toBe("no CTC stated (not advertised)");
   });
   test("text gates report 'not evaluated' rather than a finding when there is no description", () => {
     // The rank search pass carries no description. Claiming "no stipend stated"

@@ -1393,10 +1393,11 @@ async fn main() -> Result<()> {
             let store = ApplyosStore::open(&paths.db_path)?;
             let rows = store.list_tracker(None)?;
             let stored_count = store.count_postings().unwrap_or(0);
-            let html = skills::render_html_report(
+            let html = skills::render_html_report_with_salary(
                 if paths.is_global { "global" } else { "project" },
                 &rows,
                 stored_count,
+                Some(cwd.join("salary_data.json").exists()),
             );
             let dest = out.unwrap_or_else(|| paths.output_dir.join("report.html"));
             atomic_write(&dest, html.as_bytes())?;
@@ -1416,6 +1417,7 @@ async fn main() -> Result<()> {
                 "latex": latex.selected.map(|l| format!("{:?}", l.kind)),
                 "moderncvAvailable": latex.moderncv_available,
                 "pdftotextAvailable": latex.pdftotext_available,
+                "salaryData": cwd.join("salary_data.json").exists(),
                 "today": today_iso(),
                 "runtimeTargets": runtimes.iter().map(|t| t.skills_dir.clone()).collect::<Vec<_>>(),
             });

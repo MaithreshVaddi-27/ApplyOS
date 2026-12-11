@@ -753,7 +753,7 @@ pub fn compensation_gate(description: &str, candidate: &Candidate) -> GateResult
             return GateResult {
                 gate: "compensation".into(),
                 verdict: GateVerdict::FLAG,
-                note: format!("fixed CTC ~{fixed_lpa:.1} LPA < floor {floor} LPA"),
+                note: format!("fixed CTC ~{fixed_lpa:.1} LPA < floor {floor} LPA (advertised in posting)"),
             };
         }
         return pass("compensation");
@@ -763,7 +763,7 @@ pub fn compensation_gate(description: &str, candidate: &Candidate) -> GateResult
             return GateResult {
                 gate: "compensation".into(),
                 verdict: GateVerdict::FLAG,
-                note: format!("CTC ~{lpa:.1} LPA < floor {floor} LPA"),
+                note: format!("CTC ~{lpa:.1} LPA < floor {floor} LPA (advertised in posting)"),
             };
         }
         return pass("compensation");
@@ -781,12 +781,12 @@ pub fn compensation_gate(description: &str, candidate: &Candidate) -> GateResult
             return GateResult {
                 gate: "compensation".into(),
                 verdict: GateVerdict::FLAG,
-                note: format!("compensation ~{normalized:.0} < floor {floor:.0}"),
+                note: format!("compensation ~{normalized:.0} < floor {floor:.0} (advertised in posting)"),
             };
         }
         return pass("compensation");
     }
-    GateResult { gate: "compensation".into(), verdict: GateVerdict::FLAG, note: "no compensation stated".into() }
+    GateResult { gate: "compensation".into(), verdict: GateVerdict::FLAG, note: "no compensation stated (not advertised)".into() }
 }
 
 pub fn bond_gate(description: &str) -> GateResult {

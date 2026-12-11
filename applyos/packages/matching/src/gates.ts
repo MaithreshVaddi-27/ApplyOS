@@ -277,7 +277,7 @@ export function compensationGate(description: string, candidate: Candidate): Gat
   if (fixed) {
     const lpaFixed = Number(fixed[1].replace(/,/g, ""));
     if (Number.isFinite(lpaFixed) && lpaFixed < candidate.ctcFloor) {
-      return { gate: "compensation", verdict: "FLAG", note: `fixed CTC ~${lpaFixed.toFixed(1)} LPA < floor ${candidate.ctcFloor} LPA` };
+      return { gate: "compensation", verdict: "FLAG", note: `fixed CTC ~${lpaFixed.toFixed(1)} LPA < floor ${candidate.ctcFloor} LPA (advertised in posting)` };
     }
     if (Number.isFinite(lpaFixed)) return pass("compensation");
   }
@@ -286,8 +286,8 @@ export function compensationGate(description: string, candidate: Candidate): Gat
   const lakhs = firstMoney(description, CTC_LAKHS);
   const rupees = lakhs === null ? firstMoney(description, CTC_RUPEES) : null;
   const lpa = lakhs !== null ? lakhs : rupees === null ? null : rupees / 100_000;
-  if (lpa === null) return { gate: "compensation", verdict: "FLAG", note: "no CTC stated" };
-  if (lpa < candidate.ctcFloor) return { gate: "compensation", verdict: "FLAG", note: `CTC ~${lpa.toFixed(1)} LPA < floor ${candidate.ctcFloor} LPA` };
+  if (lpa === null) return { gate: "compensation", verdict: "FLAG", note: "no CTC stated (not advertised)" };
+  if (lpa < candidate.ctcFloor) return { gate: "compensation", verdict: "FLAG", note: `CTC ~${lpa.toFixed(1)} LPA < floor ${candidate.ctcFloor} LPA (advertised in posting)` };
   return pass("compensation");
 }
 

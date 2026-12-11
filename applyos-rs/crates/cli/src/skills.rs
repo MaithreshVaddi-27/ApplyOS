@@ -257,7 +257,101 @@ fn escape_html(raw: &str) -> String {
         .replace('\'', "&#39;")
 }
 
-pub fn render_html_report(scope_label: &str, rows: &[TrackerEntry], stored_count: usize) -> String {
+/// Phase F outcome insights over existing tracker rows — deterministic
+/// counting only (mirrors TS `patterns.ts` semantics: submitted = not
+/// drafted/empty, advanced = interview/offer/hired, small-n < 8). No
+/// inferred joins, no causal language; every rate ships with its n.
+#[derive(Debug, Clone, PartialEq)]
+pub struct OutcomeInsights {
+    pub funnel: Vec<(String, usize)>,
+    pub submitted: usize,
+    pub advanced: usize,
+    pub conversion: Option<f64>,
+    pub small_n: bool,
+    pub by_portal: Vec<(String, usize, usize)>,
+    pub stale_followups: Vec<String>,
+}
+
+const CANONICAL_STATUSES: [&str; 9] = [
+    "drafted", "applied", "interview", "offer", "hired", "rejected", "no_response",
+    "offer_declined", "withdrawn",
+];
+const ADVANCED: [&str; 3] = ["interview", "offer", "hired"];
+
+fn portal_host(url: &str) -> String {
+    let s = url.trim();
+    if s.is_empty() {
+        return "unknown".into();
+    }
+    let rest = s.split("://").nth(1).unwrap_or(s);
+    let host = rest.split('/').next().unwrap_or(rest).split(':').next().unwrap_or(rest);
+    let host = host.strip_prefix("www.").unwrap_or(host);
+    if host.is_empty() { "unknown".into() } else { host.to_lowercase() }
+}
+
+pub fn outcome_insights(rows: &[TrackerEntry], today_iso: &str) -> OutcomeInsights {
+    let today = chrono::NaiveDate::parse_from_str(today_iso, "%Y-%m-%d").ok();
+    let mut funnel_map: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+    let (mut submitted, mut advanced) = (0usize, 0usize);
+    let mut portal_map: std::collections::BTreeMap<String, (usize, usize)> = std::collections::BTreeMap::new();
+    let mut stale: Vec<String> = Vec::new();
+    for r in rows {
+        let status = r.status.trim().to_lowercase();
+        *funnel_map.entry(status.clone()).or_default() += 1;
+        let is_submitted = !status.is_empty() && status != "drafted";
+        let is_advanced = ADVANCED.contains(&status.as_str());
+        if is_submitted {
+            submitted += 1;
+            if is_advanced {
+                advanced += 1;
+            }
+            let e = portal_map.entry(portal_host(&r.url)).or_default();
+            e.0 += 1;
+            if is_advanced {
+                e.1 += 1;
+            }
+        }
+        // Follow-up cadence mirrors /outcome's 7-day default (applied only).
+        if status == "applied" {
+            if let (Some(t), Ok(d)) = (today, chrono::NaiveDate::parse_from_str(r.date.trim(), "%Y-%m-%d")) {
+                let age = (t - d).num_days();
+                if age > 7 {
+                    stale.push(format!("{} — {} (applied {}, {}d ago)", r.company, r.role, r.date, age));
+                }
+            }
+        }
+    }
+    let mut funnel: Vec<(String, usize)> = CANONICAL_STATUSES
+        .iter()
+        .map(|s| (s.to_string(), funnel_map.get(*s).copied().unwrap_or(0)))
+        .collect();
+    for (k, v) in &funnel_map {
+        if !CANONICAL_STATUSES.contains(&k.as_str()) {
+            funnel.push((k.clone(), *v));
+        }
+    }
+    let mut by_portal: Vec<(String, usize, usize)> = portal_map.into_iter().map(|(h, (n, a))| (h, n, a)).collect();
+    by_portal.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    OutcomeInsights {
+        funnel,
+        submitted,
+        advanced,
+        conversion: if submitted == 0 { None } else { Some((advanced as f64 / submitted as f64 * 10000.0).round() / 10000.0) },
+        small_n: submitted < 8,
+        by_portal,
+        stale_followups: stale,
+    }
+}
+
+/// Phase F: `salary_data_present` distinguishes estimated-compensation
+/// availability honestly — estimates are never integrated into ranking.
+pub fn render_html_report_with_salary(
+    scope_label: &str,
+    rows: &[TrackerEntry],
+    stored_count: usize,
+    salary_data_present: Option<bool>,
+) -> String {
+    let insights = outcome_insights(rows, &chrono::Utc::now().format("%Y-%m-%d").to_string());
     let trs = if rows.is_empty() {
         "<tr><td colspan=\"5\">No applications tracked yet.</td></tr>".to_string()
     } else {
@@ -275,6 +369,59 @@ pub fn render_html_report(scope_label: &str, rows: &[TrackerEntry], stored_count
             .collect::<Vec<_>>()
             .join("\n")
     };
+    // Phase F outcome sections (deterministic counts; small-n caveated).
+    let funnel_rows = insights
+        .funnel
+        .iter()
+        .map(|(s, n)| format!("<tr><td>{}</td><td>{}</td></tr>", escape_html(s), n))
+        .collect::<Vec<_>>()
+        .join("\n");
+    let conversion_line = match insights.conversion {
+        Some(rate) => format!(
+            "Submitted: {} · Advanced (interview/offer/hired): {} · Conversion: {} (n={}){}",
+            insights.submitted,
+            insights.advanced,
+            rate,
+            insights.submitted,
+            if insights.small_n { " — small n, treat as indicative only" } else { "" }
+        ),
+        None => "Submitted: 0 · Advanced: 0 · Conversion: — (no submitted rows)".to_string(),
+    };
+    let portal_rows = if insights.by_portal.is_empty() {
+        "<tr><td colspan=\"3\">No submitted applications yet.</td></tr>".to_string()
+    } else {
+        insights
+            .by_portal
+            .iter()
+            .map(|(host, n, adv)| {
+                let rate = if *n == 0 { "—".to_string() } else { format!("{:.4}", *adv as f64 / *n as f64) };
+                format!(
+                    "<tr><td>{}</td><td>{}</td><td>{} / {} ({})</td></tr>",
+                    escape_html(host),
+                    n,
+                    adv,
+                    n,
+                    rate
+                )
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let stale_items = if insights.stale_followups.is_empty() {
+        "<li>None due (applied rows within 7 days).</li>".to_string()
+    } else {
+        insights
+            .stale_followups
+            .iter()
+            .map(|s| format!("<li>{}</li>", escape_html(s)))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let salary_line = match salary_data_present {
+        Some(true) => "Compensation: advertised figures come from posting text (see gate notes). salary_data.json is present — estimates are available via tools/salary_lookup.py and are NOT integrated into ranking.",
+        Some(false) => "Compensation: advertised figures come from posting text where stated (\"not advertised\" otherwise). No salary_data.json found — no estimates are shown.",
+        None => "Compensation: advertised figures come from posting text where stated (\"not advertised\" otherwise). No salary estimates are integrated into ranking.",
+    };
     format!(
         "<!doctype html>\n<html lang=\"en\">\n<head>\n\
 <meta charset=\"utf-8\">\n\
@@ -284,6 +431,17 @@ pub fn render_html_report(scope_label: &str, rows: &[TrackerEntry], stored_count
 </head>\n<body>\n\
 <h1>ApplyOS Pipeline Report</h1>\n\
 <p>Scope: {} · Tracked: {} · Stored SQLite postings: {}</p>\n\
+<h2>Outcome insights</h2>\n\
+<p>{conversion_line}</p>\n\
+<table><thead><tr><th>Status</th><th>Count</th></tr></thead>\n\
+<tbody>{funnel_rows}</tbody></table>\n\
+<h3>By portal (submitted only)</h3>\n\
+<table><thead><tr><th>Portal host</th><th>Submitted</th><th>Advanced</th></tr></thead>\n\
+<tbody>{portal_rows}</tbody></table>\n\
+<h3>Follow-ups due (applied &gt; 7 days ago)</h3>\n\
+<ul>{stale_items}</ul>\n\
+<p>{salary_line}</p>\n\
+<h2>Applications</h2>\n\
 <table><thead><tr><th>Date</th><th>Company</th><th>Role</th><th>Status</th><th>Notes</th></tr></thead>\n\
 <tbody>{trs}</tbody></table>\n</body>\n</html>\n",
         escape_html(scope_label),
@@ -298,7 +456,7 @@ mod tests {
 
     #[test]
     fn html_report_escapes_script_injection() {
-        let html = render_html_report(
+        let html = render_html_report_with_salary(
             "project",
             &[TrackerEntry {
                 date: "2026-12-06".into(),
@@ -310,11 +468,63 @@ mod tests {
                 ..Default::default()
             }],
             3,
+            None,
         );
         assert!(html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
         assert!(!html.contains("<script>alert(1)"));
         assert!(is_safe_manifest_entry("job-scraper"));
         assert!(!is_safe_manifest_entry("../outside"));
         assert!(!is_safe_manifest_entry("/etc/passwd"));
+    }
+
+    fn row(date: &str, company: &str, status: &str, url: &str) -> TrackerEntry {
+        TrackerEntry {
+            date: date.into(),
+            company: company.into(),
+            role: "Dev".into(),
+            status: status.into(),
+            notes: String::new(),
+            url: url.into(),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn outcome_insights_funnel_conversion_portal_and_stale() {
+        let rows = vec![
+            row("2026-12-10", "DraftCo", "drafted", "https://www.naukri.com/job/1"),
+            row("2026-12-01", "OldCo", "applied", "https://www.naukri.com/job/2"),
+            row("2026-12-09", "NewCo", "applied", "https://www.linkedin.com/jobs/3"),
+            row("2026-12-05", "WinCo", "offer", "https://www.naukri.com/job/4"),
+            row("2026-12-05", "NoCo", "rejected", "https://jobs.example.com/x"),
+            row("2026-12-05", "BlankCo", "", "https://jobs.example.com/y"),
+        ];
+        let ins = outcome_insights(&rows, "2026-12-11");
+        assert_eq!(ins.submitted, 4); // applied x2, offer, rejected (not drafted/blank)
+        assert_eq!(ins.advanced, 1);
+        assert_eq!(ins.conversion, Some(0.25));
+        assert!(ins.small_n);
+        let portal = |h: &str| ins.by_portal.iter().find(|(x, _, _)| x == h).map(|(_, n, a)| (*n, *a));
+        assert_eq!(portal("naukri.com"), Some((2, 1)));
+        assert_eq!(portal("linkedin.com"), Some((1, 0)));
+        assert_eq!(portal("jobs.example.com"), Some((1, 0)));
+        assert_eq!(ins.stale_followups.len(), 1);
+        assert!(ins.stale_followups[0].contains("OldCo") && ins.stale_followups[0].contains("10d ago"));
+        let funnel = |s: &str| ins.funnel.iter().find(|(x, _)| x == s).map(|(_, n)| *n);
+        assert_eq!(funnel("drafted"), Some(1));
+        assert_eq!(funnel("applied"), Some(2));
+        assert_eq!(funnel("offer"), Some(1));
+        assert_eq!(funnel("withdrawn"), Some(0));
+    }
+
+    #[test]
+    fn outcome_insights_empty_and_salary_lines() {
+        let ins = outcome_insights(&[], "2026-12-11");
+        assert_eq!(ins.conversion, None);
+        let html = render_html_report_with_salary("project", &[], 0, Some(false));
+        assert!(html.contains("No salary_data.json found"));
+        assert!(html.contains("no submitted rows"));
+        let html = render_html_report_with_salary("project", &[], 0, Some(true));
+        assert!(html.contains("NOT integrated into ranking"));
     }
 }

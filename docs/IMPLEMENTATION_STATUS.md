@@ -50,6 +50,11 @@
 > `tools/check_contribution.py` 40/40. All Phase A–G work committed locally
 > (`7b25b2d`…`4c34534`); remote CI + tagged release remain user-executed steps,
 > so the §16 verdict stands as **NOT READY for release** until push/CI/release run.
+> **2026-12-11 V1 follow-up (supersedes the pending steps above):** push + CI +
+> tag executed — `v1.0.0` published with checksum-verified 3-OS assets;
+> counts re-verified: Python 691 pass / 1 skipped; TS 916 pass / 74 files;
+> Rust 72 pass (+1 ignored live test); `check_contribution.py` 40/40.
+> See `docs/release-v1/` for the independent validation pack.
 > **Rule:** nothing is claimed here that was not read in source, exercised by a test, or
 > observed in a local run.
 

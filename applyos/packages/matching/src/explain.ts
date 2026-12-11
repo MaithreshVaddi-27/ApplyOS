@@ -13,8 +13,12 @@ import type { ScoringBand } from "./weights.js";
 
 export type DimensionStatus = "scored" | "not evaluated";
 
+export type DimensionSource = "deterministic" | "judgment" | "none";
+
 export interface ExplainedDimension {
   name: string;
+  /** Phase E: how this row was produced — deterministic core, agent judgment, or not evaluated. */
+  source: DimensionSource;
   /** Weight in the score sum. Always the canonical weight — never renormalized (ADR-0012). */
   weight: number;
   /** The weight from framework/scoring.json. Identical to `weight`. */
@@ -43,6 +47,7 @@ export interface ScoreExplanation {
 export function notEvaluated(name: string, canonicalWeight: number): ExplainedDimension {
   return {
     name,
+    source: "none",
     weight: canonicalWeight,
     canonicalWeight,
     raw: 0,
@@ -57,6 +62,8 @@ export interface DimensionInput {
   canonicalWeight: number;
   raw: number;
   evidence: string;
+  /** Defaults to "deterministic"; judgment-supplied dims pass "judgment". */
+  source?: DimensionSource;
 }
 
 /**
@@ -70,6 +77,7 @@ export function explainDimensions(inputs: DimensionInput[]): ExplainedDimension[
     if (d.evidence.trim().length === 0) return notEvaluated(d.name, d.canonicalWeight);
     return {
       name: d.name,
+      source: d.source ?? "deterministic",
       weight: d.canonicalWeight,
       canonicalWeight: d.canonicalWeight,
       raw: d.raw,

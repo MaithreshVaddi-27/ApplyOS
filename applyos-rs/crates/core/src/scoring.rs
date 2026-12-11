@@ -177,6 +177,44 @@ pub struct EvaluationResult {
     /// Non-dimension observations (e.g. liveness could-not-tell, Phase 1.3).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
+    /// Phase C: how this evaluation was verified (liveness observation,
+    /// evidence source, freshness). Absent on pre-Phase-C constructions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification: Option<VerificationInfo>,
+}
+
+/// Phase C verification labels. `verified` is true only when the posting was
+/// observed live this run (`liveness == "open"`) **and** the gates actually
+/// ran on non-empty text. Stored-snippet-only or not-checked rows are never
+/// presented as verified.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct VerificationInfo {
+    pub liveness: String,
+    pub evidence_source: String,
+    pub freshness: String,
+    pub verified: bool,
+}
+
+pub fn verification_info(
+    liveness: Option<&str>,
+    evidence_source: &str,
+    description: &str,
+    posted_date: Option<&str>,
+    max_age_days: i64,
+) -> VerificationInfo {
+    let sg = stale_gate(posted_date, max_age_days, chrono::Local::now().date_naive());
+    let freshness = match sg.verdict {
+        GateVerdict::PASS => "fresh",
+        GateVerdict::FLAG if sg.note.contains("unknown") => "unknown",
+        _ => "stale",
+    };
+    let has_text = !description.trim().is_empty();
+    VerificationInfo {
+        verified: liveness == Some("open") && has_text && evidence_source != "none",
+        liveness: liveness.unwrap_or("not-checked").into(),
+        evidence_source: evidence_source.into(),
+        freshness: freshness.into(),
+    }
 }
 
 /// One judged dimension (TS `JudgmentInput` mirror, ADR-0012).
@@ -243,6 +281,8 @@ pub fn parse_judgment_by_url(raw: &serde_json::Value) -> Result<std::collections
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct ExplainedDimension {
     pub name: String,
+    /// Phase E: "deterministic" | "judgment" | "none".
+    pub source: String,
     pub weight: f64,
     #[serde(rename = "canonicalWeight")]
     pub canonical_weight: f64,
@@ -259,12 +299,15 @@ pub struct DimensionInput {
     pub canonical_weight: f64,
     pub raw: f64,
     pub evidence: String,
+    /// Phase E: empty means "deterministic" (TS default); judgment dims pass "judgment".
+    pub source: String,
 }
 
 /// TS `notEvaluated`: a dimension the core did not evaluate. Canonical weight retained (ADR-0012).
 pub fn not_evaluated_dimension(name: &str, canonical_weight: f64) -> ExplainedDimension {
     ExplainedDimension {
         name: name.to_string(),
+        source: "none".to_string(),
         weight: canonical_weight,
         canonical_weight,
         raw: 0.0,
@@ -285,6 +328,7 @@ pub fn explain_dimensions(inputs: &[DimensionInput]) -> Vec<ExplainedDimension> 
             }
             ExplainedDimension {
                 name: d.name.clone(),
+                source: if d.source.is_empty() { "deterministic".to_string() } else { d.source.clone() },
                 weight: d.canonical_weight,
                 canonical_weight: d.canonical_weight,
                 raw: d.raw,
@@ -434,10 +478,26 @@ pub fn eligibility_gate(description: &str) -> GateResult {
     if description.trim().is_empty() {
         return not_evaluated("eligibility");
     }
+    // Phase A mirrors of the TS fixes (eval g-022/g-023): negated requirements
+    // ("no citizenship required") must not fail; "citizens may apply" /
+    // "citizens only" phrasing must. (TS regex negation inside the match has
+    // no substring equivalent here; the before-window guard covers the
+    // substring-visible negation forms.)
+    let lower = description.to_lowercase();
+    let negated_before = |pos: usize| -> bool {
+        let from = pos.saturating_sub(25);
+        let before = &lower[from..pos];
+        before
+            .split(|c: char| !c.is_alphabetic())
+            .any(|w| matches!(w, "no" | "not" | "never" | "without"))
+    };
     for pat in [
         "citizenship required",
         "citizenship mandatory",
         "must be a citizen",
+        "citizens may apply",
+        "citizens only",
+        "citizen only",
         "permanent residency required",
         "permanent resident of",
         "pr required",
@@ -445,6 +505,9 @@ pub fn eligibility_gate(description: &str) -> GateResult {
         "security clearance mandatory",
         "requires security clearance",
     ] {
+        if lower.find(pat).is_some_and(negated_before) {
+            continue;
+        }
         if let Some(snippet) = safe_snippet_around(description, pat, 60) {
             return GateResult {
                 gate: "eligibility".into(),
@@ -681,6 +744,20 @@ pub fn compensation_gate(description: &str, candidate: &Candidate) -> GateResult
         return not_evaluated("compensation");
     }
     let lower = description.to_lowercase();
+    // Phase A mirror (eval g-030): a named fixed component governs over the
+    // headline total ("12 LPA (3 LPA fixed, rest variable)").
+    if let Some(fixed_lpa) =
+        parse_first_amount_near(&lower, &["lpa fixed", "lakh fixed", "lakhs fixed", "lpa base", "lakh base"])
+    {
+        if fixed_lpa < floor {
+            return GateResult {
+                gate: "compensation".into(),
+                verdict: GateVerdict::FLAG,
+                note: format!("fixed CTC ~{fixed_lpa:.1} LPA < floor {floor} LPA"),
+            };
+        }
+        return pass("compensation");
+    }
     if let Some(lpa) = parse_first_amount_near(&lower, &["lpa", "lakh", "lakhs"]) {
         if lpa < floor {
             return GateResult {
@@ -716,7 +793,19 @@ pub fn bond_gate(description: &str) -> GateResult {
     if description.trim().is_empty() {
         return not_evaluated("bond");
     }
+    // Phase A mirror (eval g-020): "no service bond" is not a bond.
+    let lower_bond = description.to_lowercase();
     for term in ["service agreement", "service bond", "training bond", "bond of"] {
+        if let Some(pos) = lower_bond.find(term) {
+            let from = pos.saturating_sub(25);
+            let before = &lower_bond[from..pos];
+            if before
+                .split(|c: char| !c.is_alphabetic())
+                .any(|w| matches!(w, "no" | "not" | "without" | "never"))
+            {
+                continue;
+            }
+        }
         if let Some(snippet) = safe_snippet_around(description, term, 80) {
             let quoted = snippet.replace('|', "\\|");
             return GateResult { gate: "bond".into(), verdict: GateVerdict::FLAG, note: format!("bond terms: \"{quoted}\"") };
@@ -799,6 +888,16 @@ const TRACKING_PARAMS: [&str; 7] = [
     "source",
 ];
 
+/// Drop a leading `http://`/`https://` so scheme variants share one key.
+fn strip_scheme(s: &str) -> String {
+    for p in ["https://", "http://"] {
+        if let Some(rest) = s.strip_prefix(p) {
+            return rest.to_string();
+        }
+    }
+    s.to_string()
+}
+
 /// Mirror of `normalizeUrl` in `@applyos/core/dedupe`: trim, drop the fragment
 /// and tracking parameters (keep the rest, case preserved), strip one trailing
 /// `/`. Unparseable input falls back to lowercase with the fragment cut.
@@ -823,12 +922,14 @@ pub fn normalize_url(url: &str) -> String {
                 parsed.query_pairs_mut().append_pair(k, v);
             }
             let s = parsed.to_string();
-            s.strip_suffix('/').map(|x| x.to_string()).unwrap_or(s)
+            let s = s.strip_suffix('/').map(|x| x.to_string()).unwrap_or(s);
+            // Phase A mirror (eval d-009): scheme is not identity.
+            strip_scheme(&s)
         }
         Err(_) => {
             let lower = u.to_lowercase();
             let cut = lower.split('#').next().unwrap_or(&lower);
-            cut.strip_suffix('/').unwrap_or(cut).to_string()
+            strip_scheme(cut.strip_suffix('/').unwrap_or(cut))
         }
     }
 }
@@ -1029,7 +1130,9 @@ pub fn collapse_plan(rows: &[CollapseRow]) -> Vec<CollapsePlanEntry> {
         .collect()
 }
 
-const TECH_SKILL_LEXICON: &[(&str, &str)] = &[
+/// Skill lexicon for presence-based extraction (Phase D: resume import reuses
+/// the same word-boundary presence rule the ranker uses for JD skills).
+pub const TECH_SKILL_LEXICON: &[(&str, &str)] = &[
     ("rust", "Rust"),
     ("python", "Python"),
     ("golang", "Go"),
@@ -1262,7 +1365,19 @@ fn evaluate_inner(
     } else {
         cand_hit_skills.len() as f64 / candidate.skills.len() as f64
     };
-    let exp_raw = title_match(title, &candidate.skills);
+    // Phase E mirror of TS: senior-level title discounts (never vetoes) the
+    // experience raw score for student/fresher frames (eval r-011).
+    let exp_raw = {
+        let raw = title_match(title, &candidate.skills);
+        let senior_title = ["senior", "principal", "staff", "lead", "manager", "architect", "director", "sr"]
+            .iter()
+            .any(|w| contains_word_ascii(&title.to_lowercase(), w));
+        if (candidate.stage == "student" || candidate.stage == "fresher") && senior_title {
+            raw * 0.25
+        } else {
+            raw
+        }
+    };
 
     // TS weightsFor fallback chain: stage -> experienced -> remote-global -> {}.
     let weights = model
@@ -1285,10 +1400,10 @@ fn evaluate_inner(
         String::new()
     };
     let explanation = explain_dimensions(&[
-        DimensionInput { name: "technical".into(), canonical_weight: weights.technical, raw: tech_raw, evidence: technical_evidence },
-        DimensionInput { name: "experience".into(), canonical_weight: weights.experience, raw: exp_raw, evidence: experience_evidence },
-        DimensionInput { name: "behavioral".into(), canonical_weight: weights.behavioral, raw: judgment_dim(judgment, "behavioral").0, evidence: judgment_dim(judgment, "behavioral").1 },
-        DimensionInput { name: "career".into(), canonical_weight: weights.career, raw: judgment_dim(judgment, "career").0, evidence: judgment_dim(judgment, "career").1 },
+        DimensionInput { name: "technical".into(), canonical_weight: weights.technical, raw: tech_raw, evidence: technical_evidence, source: "deterministic".into() },
+        DimensionInput { name: "experience".into(), canonical_weight: weights.experience, raw: exp_raw, evidence: experience_evidence, source: "deterministic".into() },
+        DimensionInput { name: "behavioral".into(), canonical_weight: weights.behavioral, raw: judgment_dim(judgment, "behavioral").0, evidence: judgment_dim(judgment, "behavioral").1, source: "judgment".into() },
+        DimensionInput { name: "career".into(), canonical_weight: weights.career, raw: judgment_dim(judgment, "career").0, evidence: judgment_dim(judgment, "career").1, source: "judgment".into() },
     ]);
     let unevaluated: Vec<&str> = explanation.iter().filter(|d| d.status != "scored").map(|d| d.name.as_str()).collect();
     if !unevaluated.is_empty() {
@@ -1314,6 +1429,7 @@ fn evaluate_inner(
         explanation,
         judgment_version,
         notes: Vec::new(),
+        verification: None,
     }
 }
 
@@ -1366,6 +1482,100 @@ mod tests {
         assert_eq!(r.gates.iter().find(|g| g.gate == "batch").unwrap().verdict, GateVerdict::FAIL);
         assert_eq!(r.gates.iter().find(|g| g.gate == "compensation").unwrap().verdict, GateVerdict::FLAG);
         assert_eq!(r.gates.iter().find(|g| g.gate == "bond").unwrap().verdict, GateVerdict::FLAG);
+    }
+
+    #[test]
+    fn relevance_metrics_match_ts_over_shared_corpus() {
+        // Phase E: same ranking corpus + relevance labels as the TS eval
+        // runner (applyos/evals/corpus/ranking.json). Deterministic scores
+        // (no judgment) must reproduce the TS precision/recall@k exactly —
+        // score-order parity across engines, not just per-case scores.
+        let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../applyos/evals/corpus/ranking.json");
+        let raw = std::fs::read_to_string(&path).expect("ranking corpus readable");
+        let items: serde_json::Value = serde_json::from_str(&raw).expect("corpus parses");
+        let model = ScoringModel::from_embedded().expect("embedded scoring loads");
+        let mut scored: Vec<(f64, bool)> = Vec::new();
+        for item in items.as_array().expect("items array") {
+            let c = &item["candidate"];
+            let cand = Candidate {
+                stage: c["stage"].as_str().unwrap_or("experienced").to_string(),
+                skills: c["skills"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default(),
+                locations: c["locations"].as_array().map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect()).unwrap_or_default(),
+                grad_year: c.get("gradYear").and_then(|v| v.as_u64()).map(|v| v as u32),
+                stipend_floor: c.get("stipendFloor").and_then(|v| v.as_f64()),
+                ctc_floor: c.get("ctcFloor").and_then(|v| v.as_f64()),
+                ..Default::default()
+            };
+            let g = &item["gated"];
+            let eval = evaluate_posting_with_judgment(
+                g["posting"]["title"].as_str().unwrap_or(""),
+                g["description"].as_str().unwrap_or(""),
+                g["posting"]["location"].as_str(),
+                g["posting"]["postedDate"].as_str(),
+                Some(30),
+                &cand,
+                &model,
+                None,
+            );
+            scored.push((eval.score, item["labels"]["relevant"].as_bool().unwrap_or(false)));
+        }
+        let total_relevant = scored.iter().filter(|(_, r)| *r).count() as f64;
+        let mut order: Vec<usize> = (0..scored.len()).collect();
+        order.sort_by(|&a, &b| scored[b].0.partial_cmp(&scored[a].0).unwrap_or(std::cmp::Ordering::Equal));
+        let at_k = |k: usize| {
+            let hits = order.iter().take(k).filter(|&&i| scored[i].1).count() as f64;
+            (hits / k.min(scored.len()) as f64, hits / total_relevant)
+        };
+        let (p3, r3) = at_k(3);
+        let (p5, r5) = at_k(5);
+        assert!((p3 - 1.0).abs() < 1e-9, "P@3={p3}");
+        assert!((r3 - 3.0 / 11.0).abs() < 1e-9, "R@3={r3}");
+        assert!((p5 - 0.8).abs() < 1e-9, "P@5={p5}");
+        assert!((r5 - 4.0 / 11.0).abs() < 1e-9, "R@5={r5}");
+    }
+
+    #[test]
+    fn verification_labels_never_overclaim() {
+        // Stored snippet alone is never "verified".
+        let v = verification_info(None, "stored", "Python role", Some("2026-12-01"), 30);
+        assert!(!v.verified && v.liveness == "not-checked" && v.freshness == "fresh");
+        // Live-open + fetched text verifies.
+        let v = verification_info(Some("open"), "fetched", "Python role", Some("2026-12-01"), 30);
+        assert!(v.verified);
+        // Live-open but no text gated: still not verified.
+        let v = verification_info(Some("open"), "none", "", Some("2026-12-01"), 30);
+        assert!(!v.verified);
+        // Could-not-tell never verifies; stale/unknown freshness labelled.
+        let v = verification_info(Some("could-not-tell"), "stored", "Python role", Some("2020-01-01"), 30);
+        assert!(!v.verified && v.freshness == "stale");
+        let v = verification_info(None, "stored", "Python role", None, 30);
+        assert_eq!(v.freshness, "unknown");
+    }
+
+    #[test]
+    fn phase_a_negation_and_variant_gates_match_ts() {
+        // eval g-022/g-023: negated citizenship passes; citizens-only phrasing fails.
+        assert_eq!(eligibility_gate("No citizenship required.").verdict, GateVerdict::PASS);
+        assert_eq!(eligibility_gate("Only Indian citizens may apply.").verdict, GateVerdict::FAIL);
+        assert_eq!(eligibility_gate("Indian citizens only.").verdict, GateVerdict::FAIL);
+        // eval g-020: explicit no-bond statement is not a bond.
+        assert_eq!(bond_gate("No service bond is required for this position.").verdict, GateVerdict::PASS);
+        assert_eq!(bond_gate("A training bond of 18 months applies.").verdict, GateVerdict::FLAG);
+        // eval g-030: named fixed component governs over the headline total.
+        let cand = Candidate { stage: "fresher".into(), ctc_floor: Some(12.0), ..Default::default() };
+        assert_eq!(
+            compensation_gate("CTC up to 12 LPA (3 LPA fixed, rest variable).", &cand).verdict,
+            GateVerdict::FLAG
+        );
+        // eval g-014 (already correct via alphanumeric tokenisation): inclusive range passes.
+        let fresher = Candidate { stage: "fresher".into(), grad_year: Some(2026), ..Default::default() };
+        assert_eq!(batch_gate("2025/2026 batch graduates welcome.", &fresher).verdict, GateVerdict::PASS);
+        // eval d-009: scheme is not identity.
+        assert_eq!(
+            normalize_url("http://boards.example/jobs/kk11111"),
+            normalize_url("https://boards.example/jobs/kk11111")
+        );
     }
 
     #[test]
@@ -1464,6 +1674,7 @@ mod tests {
                 canonical_weight: d["canonicalWeight"].as_f64().unwrap(),
                 raw: d["raw"].as_f64().unwrap(),
                 evidence: d["evidence"].as_str().unwrap().to_string(),
+                source: d.get("source").and_then(|v| v.as_str()).unwrap_or("").to_string(),
             }).collect();
             let dims = explain_dimensions(&inputs);
             assert_eq!(explained_score(&dims), case["expected_score"].as_f64().unwrap(), "case {}", case["name"]);
@@ -1472,6 +1683,9 @@ mod tests {
                 assert_eq!(dim.status, exp["status"].as_str().unwrap(), "{} {}", case["name"], dim.name);
                 assert!((dim.weight - exp["weight"].as_f64().unwrap()).abs() < 1e-9, "{} weight", dim.name);
                 assert!((dim.contribution - exp["contribution"].as_f64().unwrap()).abs() < 1e-9, "{} contribution", dim.name);
+                if let Some(src) = exp.get("source").and_then(|v| v.as_str()) {
+                    assert_eq!(dim.source, src, "{} {} source", case["name"], dim.name);
+                }
             }
         }
     }

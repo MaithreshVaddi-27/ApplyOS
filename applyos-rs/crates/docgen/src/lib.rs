@@ -671,7 +671,9 @@ pub fn build_document_manifest(
 }
 
 /// Extract text layer via `pdftotext` when installed to confirm ATS readability.
-pub fn verify_pdf_ats(pdf_path: &Path, expected_name: &str) -> AtsCheckResult {
+/// Phase D: the candidate email must also survive as literal text — a PDF
+/// whose contact line garbles/mangles it must not pass on name+length alone.
+pub fn verify_pdf_ats(pdf_path: &Path, expected_name: &str, expected_email: &str) -> AtsCheckResult {
     let Ok(out) = Command::new("pdftotext").arg(pdf_path).arg("-").output() else {
         return AtsCheckResult { checked: false, ok: false, extracted_chars: 0, reason: "pdftotext not found".into() };
     };
@@ -680,13 +682,19 @@ pub fn verify_pdf_ats(pdf_path: &Path, expected_name: &str) -> AtsCheckResult {
     }
     let text = String::from_utf8_lossy(&out.stdout);
     let trimmed = text.trim();
-    let has_name = expected_name.trim().is_empty() || trimmed.to_lowercase().contains(&expected_name.trim().to_lowercase());
-    let ok = trimmed.len() >= 40 && has_name;
+    let lower = trimmed.to_lowercase();
+    let has_name = expected_name.trim().is_empty() || lower.contains(&expected_name.trim().to_lowercase());
+    let has_email = expected_email.trim().is_empty() || lower.contains(&expected_email.trim().to_lowercase());
+    let ok = trimmed.len() >= 40 && has_name && has_email;
     AtsCheckResult {
         checked: true,
         ok,
         extracted_chars: trimmed.len(),
-        reason: if ok { "extractable ATS text layer verified".into() } else { "extracted PDF text too short or missing candidate name".into() },
+        reason: if ok {
+            "extractable ATS text layer verified (name + email present)".into()
+        } else {
+            "extracted PDF text too short or missing candidate name/email".into()
+        },
     }
 }
 

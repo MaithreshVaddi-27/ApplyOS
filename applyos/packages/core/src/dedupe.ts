@@ -18,9 +18,11 @@ export function normalizeUrl(url: string): string {
     for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "ref", "source"]) {
       parsed.searchParams.delete(k);
     }
-    return parsed.toString().replace(/\/$/, "");
+    // Phase A (eval d-009): scheme is not identity — http and https URLs for
+    // the same posting are one requisition. Strip it from the canonical key.
+    return parsed.toString().replace(/\/$/, "").replace(/^https?:\/\//i, "");
   } catch {
-    return u.toLowerCase().replace(/#.*$/, "").replace(/\/$/, "");
+    return u.toLowerCase().replace(/#.*$/, "").replace(/\/$/, "").replace(/^https?:\/\//, "");
   }
 }
 

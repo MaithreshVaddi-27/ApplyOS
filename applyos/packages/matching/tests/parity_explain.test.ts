@@ -3,13 +3,13 @@
 // (applyos-rs/crates/core/src/scoring.rs `explain_dimensions_match_shared_fixture`).
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { explainDimensions, explainedScore, type ScoreExplanation } from "../src/explain";
+import { explainDimensions, explainedScore, type DimensionSource, type ScoreExplanation } from "../src/explain";
 
 interface ExplainCase {
   name: string;
-  inputs: { name: string; canonicalWeight: number; raw: number; evidence: string }[];
+  inputs: { name: string; canonicalWeight: number; raw: number; evidence: string; source?: DimensionSource }[];
   expected_score: number;
-  expected: { name: string; status: string; weight: number; contribution: number }[];
+  expected: { name: string; status: string; weight: number; contribution: number; source?: DimensionSource }[];
 }
 
 const fixture = JSON.parse(
@@ -27,6 +27,7 @@ describe("explain parity fixtures", () => {
         expect(dim.status as string).toBe(exp.status);
         expect(dim.weight).toBeCloseTo(exp.weight, 9);
         expect(dim.contribution).toBeCloseTo(exp.contribution, 9);
+        if (exp.source !== undefined) expect(dim.source).toBe(exp.source);
       }
     });
   }

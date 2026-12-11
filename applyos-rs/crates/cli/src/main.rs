@@ -1,17 +1,18 @@
 mod mcp;
 mod skills;
+mod wizard;
 
 use anyhow::Result;
 use applyos_core::{
     atomic_write, collapse_plan, compute_dedupe_key, CollapseRow, contains_word_ascii,
     detect_board_host, detect_latex_engines,
     evaluate_posting_with_judgment,
-    parse_judgment_by_url, resolve_paths, resolve_runtime_targets, ApplyosStore, Candidate,
+    parse_judgment_by_url, resolve_paths, resolve_runtime_targets, verification_info, ApplyosStore, Candidate,
     EvaluationResult, InstallScope, JudgmentInput, LatexEngineKind, ScoringModel,
     StoredPosting, TrackerEntry,
 };
 use applyos_docgen::{
-    build_application_pack, build_document_manifest, build_interview_prep, compile_with_existing_latex, verify_pdf_ats,
+    build_application_pack, build_document_manifest, build_interview_prep, compile_with_existing_latex, validate_profile_value, verify_pdf_ats,
     ApplicationPack, AtsCheckResult, CandidateProfile,
 };
 use applyos_providers::{
@@ -94,13 +95,16 @@ enum Commands {
         #[arg(long)]
         with_skills: bool,
     },
-    /// Standalone setup writing `profile.json` (or importing via `--from-profile`).
+    /// Guided setup (interactive terminal) or flag-based setup writing `profile.json`; `--from-profile <path>` imports one.
     Setup {
-        #[arg(long)]
+        #[arg(long, conflicts_with = "from_resume")]
         from_profile: Option<PathBuf>,
-        #[arg(long, required_unless_present = "from_profile")]
+        /// Import identity + skills from a PDF resume via local pdftotext (nothing is uploaded).
+        #[arg(long)]
+        from_resume: Option<PathBuf>,
+        #[arg(long)]
         name: Option<String>,
-        #[arg(long, required_unless_present = "from_profile")]
+        #[arg(long)]
         email: Option<String>,
         #[arg(long)]
         location: Option<String>,
@@ -169,6 +173,9 @@ enum Commands {
         /// Zero-token liveness pre-check (Phase 1.3): closed postings are excluded before scoring; could-not-tell is scored with a note.
         #[arg(long)]
         liveness: bool,
+        /// Phase C: fetch full live posting text for the top-N passing rows and re-run gates on it (0 = off).
+        #[arg(long, default_value_t = 0)]
+        verify: usize,
     },
     /// Build tailored `.md` + `.tex` packs (single posting or `--batch file.json`) and compile via installed LaTeX.
     Apply {
@@ -392,8 +399,9 @@ fn build_apply_json_entry(
     artifacts: &PackArtifactPaths<'_>,
     compiled: Option<&(LatexEngineKind, PathBuf)>,
     ats: Option<&AtsCheckResult>,
+    compile_note: Option<&str>,
 ) -> serde_json::Value {
-    serde_json::json!({
+    let mut entry = serde_json::json!({
         "ref": artifacts.ref_url,
         "company": artifacts.company,
         "title": artifacts.title,
@@ -412,7 +420,13 @@ fn build_apply_json_entry(
         // Top-level mirror so consumers need not dig into `compiled`.
         "pdfPath": compiled.map(|(_, p)| p),
         "ats": ats,
-    })
+    });
+    // Phase B: a requested-but-unavailable/failed compile is stated, never
+    // silent — the Markdown pack beside it is the deliverable.
+    if let Some(note) = compile_note {
+        entry["compileNote"] = serde_json::json!(note);
+    }
+    entry
 }
 
 fn load_judgment_single(path: &Path) -> Result<JudgmentInput> {
@@ -534,6 +548,7 @@ async fn main() -> Result<()> {
         }
         Commands::Setup {
             from_profile,
+            from_resume,
             name,
             email,
             location,
@@ -546,15 +561,52 @@ async fn main() -> Result<()> {
             timezone,
         } => {
             std::fs::create_dir_all(&paths.profile_dir)?;
+            let any_flags = name.is_some()
+                || email.is_some()
+                || location.is_some()
+                || stage.is_some()
+                || !skill_list.is_empty()
+                || grad_year.is_some()
+                || ctc_floor.is_some()
+                || stipend_floor.is_some()
+                || notice_period.is_some()
+                || timezone.is_some();
             let mut profile = if let Some(src_path) = from_profile {
                 CandidateProfile::from_file(&src_path)?
-            } else {
+            } else if let Some(resume_path) = from_resume {
+                // Phase D: conservative local extraction. Only fields the
+                // parser could evidence are set; the report printed below
+                // states exactly what was/was not extracted. Flags still
+                // override/fill via the block below.
+                let text = wizard::extract_pdf_text(&resume_path)?;
+                let parsed = wizard::parse_resume_text(&text);
+                for line in &parsed.report {
+                    println!("{line}");
+                }
+                CandidateProfile {
+                    schema_version: Some(1),
+                    name: parsed.name.unwrap_or_default(),
+                    email: parsed.email.unwrap_or_default(),
+                    phone: parsed.phone,
+                    grad_year: parsed.grad_year,
+                    graduation_year: parsed.grad_year,
+                    skills: parsed.skills,
+                    ..Default::default()
+                }
+            } else if any_flags {
                 CandidateProfile {
                     schema_version: Some(1),
                     name: name.clone().unwrap_or_default(),
                     email: email.clone().unwrap_or_default(),
                     ..Default::default()
                 }
+            } else if std::io::IsTerminal::is_terminal(&std::io::stdin()) {
+                let stdin_handle = std::io::stdin();
+                let mut input = stdin_handle.lock();
+                let mut output = std::io::stdout();
+                wizard::run_wizard(&mut input, &mut output)?
+            } else {
+                anyhow::bail!("setup: pass --name and --email (see --help), or run in a terminal for guided setup");
             };
             if let Some(n) = name {
                 profile.name = n;
@@ -590,6 +642,16 @@ async fn main() -> Result<()> {
             }
             if profile.schema_version.is_none() {
                 profile.schema_version = Some(1);
+            }
+            if profile.name.trim().is_empty() || profile.email.trim().is_empty() {
+                anyhow::bail!("setup: name and email are required — add --name/--email or complete guided setup (resume import could not evidence them)");
+            }
+            // Validate before writing (flags, import overrides, and wizard
+            // alike): an invalid profile must never reach disk to fail
+            // later at rank/apply time with a less actionable error.
+            let value = serde_json::to_value(&profile)?;
+            for w in validate_profile_value(&value)? {
+                eprintln!("warning: profile: {w}");
             }
             let dest = paths.profile_dir.join("profile.json");
             let json = serde_json::to_string_pretty(&profile)?;
@@ -702,6 +764,7 @@ async fn main() -> Result<()> {
             max_age,
             judgment,
             liveness,
+            verify,
         } => {
             let judgment_by_url = match &judgment {
                 Some(path) => load_judgment_by_url(path)?,
@@ -725,13 +788,37 @@ async fn main() -> Result<()> {
             } else {
                 store.search_fts(query.trim(), limit).unwrap_or_default()
             };
-            let live_client = if liveness { Some(build_liveness_client()?) } else { None };
-            let mut scored = Vec::with_capacity(rows.len());
-            let mut updated_rows = Vec::with_capacity(rows.len());
-            for mut p in rows {
+            // Phase C liveness: concurrent (chunks of 4), order-preserving.
+            // Each result stays indexed to its row; closed rows are excluded
+            // from scoring exactly as before.
+            let live_results: Vec<Option<applyos_core::LivenessResult>> = if liveness {
+                let client = build_liveness_client()?;
+                let mut out: Vec<Option<applyos_core::LivenessResult>> = vec![None; rows.len()];
+                for (chunk_start, chunk) in rows.chunks(4).enumerate() {
+                    let mut set = tokio::task::JoinSet::new();
+                    for (off, row) in chunk.iter().enumerate() {
+                        let c = client.clone();
+                        let idx = chunk_start * 4 + off;
+                        let url = row.url.clone();
+                        set.spawn(async move { (idx, check_liveness(&c, &url).await) });
+                    }
+                    while let Some(joined) = set.join_next().await {
+                        if let Ok((idx, res)) = joined {
+                            out[idx] = Some(res);
+                        }
+                    }
+                }
+                out
+            } else {
+                Vec::new()
+            };
+            let mut scored: Vec<(StoredPosting, EvaluationResult)> = Vec::with_capacity(rows.len());
+            for (idx, mut p) in rows.into_iter().enumerate() {
+                let live = live_results.get(idx).and_then(|o| o.as_ref());
                 let mut live_note: Option<String> = None;
-                if let Some(client) = &live_client {
-                    let live = check_liveness(client, &p.url).await;
+                let mut liveness_str: Option<&str> = None;
+                if let Some(live) = live {
+                    liveness_str = Some(live.status.as_str());
                     match live.status {
                         applyos_core::LivenessStatus::Closed => {
                             eprintln!("liveness closed: {} ({})", p.url, live.reason);
@@ -756,17 +843,109 @@ async fn main() -> Result<()> {
                 if let Some(note) = live_note {
                     eval.notes.push(note);
                 }
+                let evidence = if p.description.trim().is_empty() { "none" } else { "stored" };
+                eval.verification = Some(verification_info(
+                    liveness_str,
+                    evidence,
+                    &p.description,
+                    p.posted_date.as_deref(),
+                    max_age,
+                ));
                 p.rank_score = Some(eval.score);
                 p.verdict = Some(eval.verdict.as_str().to_string());
-                updated_rows.push(p.clone());
                 scored.push((p, eval));
             }
+            // Phase C top-N fetch verification: re-run gates on live posting
+            // text for the highest-scoring passing rows. A fetch that flips
+            // a row to FAIL keeps it visible with pass=false — never
+            // presented as verified-eligible.
+            if verify > 0 {
+                let mut order: Vec<usize> = scored
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, (_, e))| e.pass)
+                    .map(|(i, _)| i)
+                    .collect();
+                order.sort_by(|&a, &b| scored[b].1.score.partial_cmp(&scored[a].1.score).unwrap_or(std::cmp::Ordering::Equal));
+                let targets: Vec<usize> = order.into_iter().take(verify).collect();
+                if !targets.is_empty() {
+                    let client = build_http_client()?;
+                    // (description, location) pairs — PostingDetail itself is not nameable here.
+                    let mut fetched: std::collections::HashMap<usize, Result<(String, Option<String>), String>> =
+                        std::collections::HashMap::new();
+                    for chunk in targets.chunks(4) {
+                        let mut set = tokio::task::JoinSet::new();
+                        for &idx in chunk {
+                            let c = client.clone();
+                            let url = scored[idx].0.url.clone();
+                            set.spawn(async move {
+                                let r = fetch_posting_detail(&c, &url).await
+                                    .map(|d| (d.description, d.row.location))
+                                    .map_err(|e: anyhow::Error| e.to_string());
+                                (idx, r)
+                            });
+                        }
+                        while let Some(joined) = set.join_next().await {
+                            if let Ok((idx, r)) = joined {
+                                fetched.insert(idx, r);
+                            }
+                        }
+                    }
+                    for idx in targets {
+                        match fetched.remove(&idx) {
+                            Some(Ok((fetched_desc, fetched_loc))) if !fetched_desc.trim().is_empty() && fetched_desc.len() > scored[idx].0.description.len() => {
+                                let (row, old_eval) = &mut scored[idx];
+                                let was_pass = old_eval.pass;
+                                row.description = fetched_desc;
+                                if row.location.is_none() {
+                                    row.location = fetched_loc;
+                                }
+                                let mut new_eval = evaluate_posting_with_judgment(
+                                    &row.title,
+                                    &row.description,
+                                    row.location.as_deref(),
+                                    row.posted_date.as_deref(),
+                                    Some(max_age),
+                                    &cand,
+                                    &model,
+                                    judgment_by_url.get(&row.url),
+                                );
+                                new_eval.verification = Some(verification_info(
+                                    Some("open"),
+                                    "fetched",
+                                    &row.description,
+                                    row.posted_date.as_deref(),
+                                    max_age,
+                                ));
+                                if was_pass && !new_eval.pass {
+                                    let fails: Vec<String> = new_eval.gates.iter().filter(|g| g.verdict == applyos_core::GateVerdict::FAIL).map(|g| g.gate.clone()).collect();
+                                    new_eval.notes.push(format!("verification fetch changed evaluation: now FAIL ({})", fails.join(", ")));
+                                } else {
+                                    new_eval.notes.push("verified against live posting text (fetched this run)".into());
+                                }
+                                row.rank_score = Some(new_eval.score);
+                                row.verdict = Some(new_eval.verdict.as_str().to_string());
+                                *old_eval = new_eval;
+                            }
+                            Some(Ok(_)) => {
+                                scored[idx].1.notes.push("verify fetch returned no fuller description; stored evidence kept".into());
+                            }
+                            Some(Err(e)) => {
+                                let short: String = e.chars().take(160).collect();
+                                scored[idx].1.notes.push(format!("verify fetch failed: {short}"));
+                            }
+                            None => {}
+                        }
+                    }
+                }
+            }
+            let updated_rows: Vec<StoredPosting> = scored.iter().map(|(p, _)| p.clone()).collect();
             store.upsert_postings_batch(&updated_rows)?;
             if cli.format == "json" {
                 println!("{}", serde_json::to_string_pretty(&scored)?);
             } else {
                 for (p, ev) in scored {
-                    println!("[{:.0} · {} · pass={}] {} — {}", ev.score, ev.verdict.as_str(), ev.pass, p.title, p.company);
+                    println!("[{:.0} · {} · pass={} verified={}] {} — {}", ev.score, ev.verdict.as_str(), ev.pass, ev.verification.as_ref().map(|v| v.verified).unwrap_or(false), p.title, p.company);
                 }
             }
         }
@@ -838,11 +1017,13 @@ async fn main() -> Result<()> {
             let client = if fetch { Some(build_http_client()?) } else { None };
             let mut json_packs = Vec::with_capacity(entries.len());
             for mut item in entries {
+                let mut evidence_source = if item.description.trim().is_empty() { "none" } else { "provided" };
                 let detected = detect_board_host(&item.ref_url);
                 if item.description.trim().is_empty() {
                     if let Ok(Some(cached)) = store.find_posting_by_url(&item.ref_url) {
                         if !cached.description.is_empty() {
                             item.description = cached.description;
+                            evidence_source = "stored";
                         }
                         if item.title.is_none() {
                             item.title = Some(cached.title);
@@ -855,6 +1036,7 @@ async fn main() -> Result<()> {
                         }
                     } else if let Some(ref c) = client {
                         if let Ok(det) = fetch_posting_detail(c, &item.ref_url).await {
+                            evidence_source = "fetched";
                             item.description = det.description.clone();
                             if item.title.is_none() {
                                 item.title = Some(det.row.title.clone());
@@ -896,7 +1078,17 @@ async fn main() -> Result<()> {
                     timezone: timezone.clone().or_else(|| prof.timezone.clone()),
                 };
                 let item_judgment = judgment_single.as_ref().or_else(|| judgment_by_url.get(&item.ref_url));
-                let eval = evaluate_posting_with_judgment(&role_title, &item.description, item_loc.as_deref(), None, None, &cand, &model, item_judgment);
+                let mut eval = evaluate_posting_with_judgment(&role_title, &item.description, item_loc.as_deref(), None, None, &cand, &model, item_judgment);
+                // Phase C: same verification labels as rank. A successful
+                // --fetch is an open observation; pasted/stored text is not
+                // live-checked this run, so verified stays false there.
+                eval.verification = Some(verification_info(
+                    if evidence_source == "fetched" { Some("open") } else { None },
+                    evidence_source,
+                    &item.description,
+                    None,
+                    30,
+                ));
                 if !eval.pass && !force {
                     let veto_notes: Vec<String> = eval
                         .gates
@@ -929,12 +1121,21 @@ async fn main() -> Result<()> {
                 let pitch_body = format!("Pitch:\n{}\n\nFollow-up:\n{}\n", pack.pitch, pack.follow_up);
                 atomic_write(&pitch_path, pitch_body.as_bytes())?;
 
-                let compiled = if compile {
-                    compile_with_existing_latex(&tex_path, &target_dir, latex_engine.map(Into::into))?
+                // Phase B fallback: Markdown pack is written above regardless;
+                // a failed/unavailable compile is recorded, never fatal.
+                let (compiled, compile_note) = if compile {
+                    match compile_with_existing_latex(&tex_path, &target_dir, latex_engine.map(Into::into)) {
+                        Ok(Some(pdf)) => (Some(pdf), None),
+                        Ok(None) => (
+                            None,
+                            Some("no LaTeX engine found — Markdown pack is the deliverable (install LaTeX to also get a PDF)".to_string()),
+                        ),
+                        Err(e) => (None, Some(format!("LaTeX compile failed: {e} — Markdown pack is the deliverable"))),
+                    }
                 } else {
-                    None
+                    (None, None)
                 };
-                let ats_status = compiled.as_ref().map(|(_, pdf)| verify_pdf_ats(pdf, &prof.name));
+                let ats_status = compiled.as_ref().map(|(_, pdf)| verify_pdf_ats(pdf, &prof.name, &prof.email));
 
                 let artifacts = PackArtifactPaths {
                     ref_url: &item.ref_url,
@@ -951,6 +1152,7 @@ async fn main() -> Result<()> {
                     &artifacts,
                     compiled.as_ref(),
                     ats_status.as_ref(),
+                    compile_note.as_deref(),
                 );
                 // The manifest FILE is the TS-shaped DocumentManifest
                 // (verify_pdf --manifest compatible); stdout carries it
@@ -963,6 +1165,16 @@ async fn main() -> Result<()> {
                     "profile.json",
                 );
                 manifest_json["manifest"] = document_manifest.clone();
+                // Phase D: manifest ATS facts must describe the compiled PDF
+                // when one exists, not the Markdown source.
+                if let Some(ats) = &ats_status {
+                    if ats.checked {
+                        manifest_json["manifest"]["ats"] = serde_json::json!({
+                            "extractable": ats.ok,
+                            "chars": ats.extracted_chars,
+                        });
+                    }
+                }
                 let manifest_str = serde_json::to_string_pretty(&document_manifest)?;
                 atomic_write(&manifest_path, manifest_str.as_bytes())?;
 
@@ -995,6 +1207,9 @@ async fn main() -> Result<()> {
                         compiled.map(|(k, p)| format!("{k:?}:{}", p.display())),
                         ats_status.map(|a| a.extracted_chars)
                     );
+                    if let Some(note) = &compile_note {
+                        println!("  compile: {note}");
+                    }
                 }
             }
             if cli.format == "json" {
@@ -1267,7 +1482,19 @@ mod tests {
             &artifacts,
             Some(&(LatexEngineKind::XeLaTeX, PathBuf::from("/tmp/acme-cv.pdf"))),
             Some(&ats),
+            None,
         );
+        assert!(val.get("compileNote").is_none());
+        let noted = build_apply_json_entry(
+            &eval,
+            &pack,
+            &artifacts,
+            None,
+            None,
+            Some("no LaTeX engine found — Markdown pack is the deliverable"),
+        );
+        assert_eq!(noted["compileNote"], "no LaTeX engine found — Markdown pack is the deliverable");
+        assert!(noted["pdfPath"].is_null());
         assert_eq!(val["company"], "Acme");
         assert_eq!(val["pdfPath"], "/tmp/acme-cv.pdf");
         assert_eq!(val["compiled"]["engine"], "XeLaTeX");

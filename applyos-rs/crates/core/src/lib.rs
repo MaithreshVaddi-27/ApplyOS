@@ -19,9 +19,10 @@ pub use scoring::{
     evaluate_posting, evaluate_posting_with_judgment, evaluate_posting_with_options,
     explain_dimensions, explained_score, language_gate, location_gate, normalize_url,
     notice_gate, parse_judgment_by_url, stale_gate, stipend_gate, timezone_gate, Band,
-    Candidate, CollapsePlanEntry, CollapseRow, DimensionInput, EvaluationResult,
+    TECH_SKILL_LEXICON,
+    verification_info, Candidate, CollapsePlanEntry, CollapseRow, DimensionInput, EvaluationResult,
     ExplainedDimension, GateResult, GateVerdict, JudgmentDimension, JudgmentInput,
-    ScoringModel,
+    ScoringModel, VerificationInfo,
 };
 pub use integrity::{scan_posting_integrity, IntegrityFinding};
 pub use liveness::{classify_liveness, LivenessResult, LivenessStatus};

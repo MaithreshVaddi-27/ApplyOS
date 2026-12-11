@@ -130,7 +130,14 @@ export function scorePosting(g: GatedPosting, candidate: Candidate, judgment?: J
 
   // Experience: the posting title echoing the target words.
   const titleHits = candidate.skills.filter((s) => g.posting.title.toLowerCase().includes(s.toLowerCase()));
-  const experienceRaw = titleMatch(g.posting.title, candidate.skills);
+  // Phase E (eval r-011): a senior-level title is level-misaligned evidence
+  // for student/fresher frames (spec §2: function/level alignment). The
+  // engine discounts — never vetoes (ADR-0012) — the experience raw score.
+  const SENIOR_TITLE = /\b(senior|principal|staff|lead|manager|architect|director|sr)\b/i;
+  let experienceRaw = titleMatch(g.posting.title, candidate.skills);
+  if ((candidate.stage === "student" || candidate.stage === "fresher") && SENIOR_TITLE.test(g.posting.title)) {
+    experienceRaw *= 0.25;
+  }
   const experienceQuote = titleHits.length ? g.posting.title : "";
 
   // Behavioral and career arrive from the agent; the core does not re-derive them.
@@ -146,8 +153,8 @@ export function scorePosting(g: GatedPosting, candidate: Candidate, judgment?: J
   const dimensions = explainDimensions([
     { name: "technical", canonicalWeight: w.technical ?? 0, raw: technicalRaw, evidence: technicalQuotes[0] ?? "" },
     { name: "experience", canonicalWeight: w.experience ?? 0, raw: experienceRaw, evidence: experienceQuote },
-    { name: "behavioral", canonicalWeight: w.behavioral ?? 0, raw: behavioral.raw, evidence: behavioral.evidence },
-    { name: "career", canonicalWeight: w.career ?? 0, raw: career.raw, evidence: career.evidence },
+    { name: "behavioral", canonicalWeight: w.behavioral ?? 0, raw: behavioral.raw, evidence: behavioral.evidence, source: "judgment" },
+    { name: "career", canonicalWeight: w.career ?? 0, raw: career.raw, evidence: career.evidence, source: "judgment" },
   ]);
 
   const explanation: ScoreExplanation = {

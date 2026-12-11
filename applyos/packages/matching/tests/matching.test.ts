@@ -9,6 +9,7 @@ import {
   stipendGate,
   ctcGate,
   bondGate,
+  eligibilityGate,
   type Candidate,
 } from "../src/gates";
 import { parseJudgmentByUrl, parseJudgmentInput, scorePosting, skillOverlap, titleMatch, weightsFor } from "../src/score";
@@ -130,6 +131,52 @@ describe("gates", () => {
     const r = bondGate("2 year service agreement applies");
     expect(r.verdict).toBe("FLAG");
     expect(r.note).toContain("service agreement");
+  });
+  // Phase A eval regression cases (g-014/g-020/g-022/g-023/g-030).
+  test("eligibility gate: negation passes, citizens-only phrasing fails", () => {
+    expect(eligibilityGate("Citizenship is not required for this role.").verdict).toBe("PASS");
+    expect(eligibilityGate("No citizenship required.").verdict).toBe("PASS");
+    expect(eligibilityGate("Only Indian citizens may apply.").verdict).toBe("FAIL");
+    expect(eligibilityGate("Indian citizens only.").verdict).toBe("FAIL");
+  });
+  test("bond gate does not flag an explicit no-bond statement", () => {
+    expect(bondGate("No service bond is required for this position.").verdict).toBe("PASS");
+  });
+  test("batch gate reads inclusive year ranges (2025/2026 batch)", () => {
+    const fresher: Candidate = { stage: "fresher", skills: [], locations: [], gradYear: 2026 };
+    expect(batchGate("2025/2026 batch graduates welcome.", fresher).verdict).toBe("PASS");
+    expect(batchGate("2024/2025 batch only.", fresher).verdict).toBe("FAIL");
+  });
+  test("ctc gate uses the fixed component when one is named", () => {
+    const c: Candidate = { stage: "fresher", skills: [], locations: [], ctcFloor: 12 };
+    expect(ctcGate("CTC up to 12 LPA (3 LPA fixed, rest variable).", c).verdict).toBe("FLAG");
+    expect(ctcGate("CTC 15 LPA (12 LPA fixed).", c).verdict).toBe("PASS");
+  });
+  // Phase E: senior-title discount (eval r-011) + explanation source labels.
+  test("senior-level title discounts experience for fresher, not for experienced", () => {
+    const fresher: Candidate = { stage: "fresher", skills: ["python", "sql"], locations: ["Bengaluru"], gradYear: 2026 };
+    const experienced: Candidate = { stage: "experienced", skills: ["python", "sql"], locations: ["Bengaluru"] };
+    const mk = (title: string) => ({ posting: posting({ title }), description: "python sql backend role", gates: [], pass: true });
+    const junior = scorePosting(mk("Python Engineer"), fresher);
+    const senior = scorePosting(mk("Senior Python Engineer"), fresher);
+    expect(senior.score).toBeLessThan(junior.score);
+    const seniorExp = scorePosting(mk("Senior Python Engineer"), experienced);
+    const juniorExp = scorePosting(mk("Python Engineer"), experienced);
+    expect(seniorExp.score).toBe(juniorExp.score);
+  });
+  test("explanation rows label deterministic vs judgment vs none sources", () => {
+    const fresher: Candidate = { stage: "fresher", skills: ["python"], locations: ["Bengaluru"], gradYear: 2026 };
+    const gated = { posting: posting(), description: "python role", gates: [], pass: true };
+    const bare = scorePosting(gated, fresher);
+    const byName = Object.fromEntries(bare.explanation.dimensions.map((d) => [d.name, d.source]));
+    expect(byName.technical).toBe("deterministic");
+    expect(byName.behavioral).toBe("none");
+    const judged = scorePosting(gated, fresher, {
+      version: "rubric-1",
+      dimensions: { behavioral: { score: 0.8, reason: "collaborative team" } },
+    });
+    expect(judged.explanation.dimensions.find((d) => d.name === "behavioral")?.source).toBe("judgment");
+    expect(judged.explanation.dimensions.find((d) => d.name === "behavioral")?.status).toBe("scored");
   });
   test("bond gate note stays one table-safe line", () => {
     const r = bondGate("2 year service agreement\nspanning multiple | lines applies");

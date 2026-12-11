@@ -129,11 +129,28 @@ export function languageGate(description: string): GateResult {
  */
 export function eligibilityGate(description: string): GateResult {
   if (!hasText(description)) return notEvaluated("eligibility");
-  const m =
-    description.match(/(?:must\s+be|requires?|need)\s+(?:a\s+)?(?:citizen|permanent\s+resident|national)\s+of\s+([A-Za-z][A-Za-z\s]{1,30})/i) ??
-    description.match(/(citizenship|permanent\s+residency|\bPR\b|security\s+clearance)[^.]{0,30}?(?:required|mandatory|essential)/i) ??
-    description.match(/(?:required|mandatory)\s+[^.]{0,20}?(citizenship|permanent\s+residency|security\s+clearance)/i);
-  if (m) return { gate: "eligibility", verdict: "FAIL", note: `eligibility requirement: "${m[0].replace(/[\r\n]+/g, " ").trim()}"` };
+  // Phase A (eval g-022/g-023): negated requirements ("Citizenship is not
+  // required") must not fail, and "only … citizens may apply" phrasing must.
+  // A match is negated when a negator sits inside the match (before the
+  // required/mandatory word) or in the few words right before it.
+  const negated = (text: string, index: number, matched: string): boolean => {
+    if (/\b(not|never|n't)\b/i.test(matched)) return true;
+    const before = description.slice(Math.max(0, index - 25), index);
+    return /\b(no|not|never|without)\b[^.;!?]*$/i.test(before);
+  };
+  const patterns = [
+    /(?:must\s+be|requires?|need)\s+(?:a\s+)?(?:citizen|permanent\s+resident|national)\s+of\s+([A-Za-z][A-Za-z\s]{1,30})/i,
+    /(?:only|exclusively)\s+([A-Za-z][A-Za-z\s]{0,30}?)\s+citizens?\s+(?:may|can)\s+(?:apply|be\s+eligible)/i,
+    /([A-Za-z][A-Za-z\s]{0,30}?)\s+citizens?\s+only\b/i,
+    /(citizenship|permanent\s+residency|\bPR\b|security\s+clearance)[^.]{0,30}?(?:required|mandatory|essential)/i,
+    /(?:required|mandatory)\s+[^.]{0,20}?(citizenship|permanent\s+residency|security\s+clearance)/i,
+  ];
+  for (const re of patterns) {
+    for (const m of description.matchAll(new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g"))) {
+      if (negated(description, m.index ?? 0, m[0])) continue;
+      return { gate: "eligibility", verdict: "FAIL", note: `eligibility requirement: "${m[0].replace(/[\r\n]+/g, " ").trim()}"` };
+    }
+  }
   return pass("eligibility");
 }
 
@@ -177,6 +194,22 @@ export function batchGate(description: string, candidate: Candidate): GateResult
     // ordinary English ("a team of only 30 engineers") and must never be read
     // as a batch restriction from an unrelated clause.
     if (/\b(only|exclusively|exclusive|restricted)\b/i.test(sentenceAt(description, m.index ?? 0))) exclusive = true;
+  }
+  // Phase A (eval g-014): "2025/2026 batch" — the near-match above consumes
+  // "2025/2026 batch" as one match capturing only 2025, so a 2026 candidate
+  // was flagged. Read ranges ("2025/2026", "2025-2026", "2025-26") when a
+  // batch term sits nearby, expanding the span (bounded to 10 years).
+  const rangeRe = /\b(20\d{2})\s*(?:\/|-|–|to)\s*(20\d{2}|(\d{2}))\b/gi;
+  const termNear = new RegExp(`(?:${BATCH_TERM})`, "i");
+  for (const m of description.matchAll(rangeRe)) {
+    const a = Number(m[1]);
+    const b = m[3] !== undefined ? Math.floor(a / 100) * 100 + Number(m[3]) : Number(m[2]);
+    if (!(b >= a && b - a <= 10)) continue;
+    const at = m.index ?? 0;
+    const window = description.slice(Math.max(0, at - 40), at + m[0].length + 40);
+    if (!termNear.test(window)) continue;
+    for (let y = a; y <= b; y++) years.add(y);
+    if (/\b(only|exclusively|exclusive|restricted)\b/i.test(sentenceAt(description, at))) exclusive = true;
   }
   if (!years.size) return pass("batch");
   const listed = [...years].sort();
@@ -237,6 +270,17 @@ const CTC_RUPEES = "per\\s+annum\\b|\\bannually\\b|/\\s*yr\\b";
 export function compensationGate(description: string, candidate: Candidate): GateResult {
   if (!candidate.ctcFloor) return pass("compensation");
   if (!hasText(description)) return notEvaluated("compensation");
+  // Phase A (eval g-030): when a fixed component is named ("3 LPA fixed,
+  // rest variable"), the fixed figure governs — a headline total must not
+  // pass a candidate whose fixed pay is below their floor.
+  const fixed = description.match(/(\d[\d,]*(?:\.\d+)?)\s*(?:lpa|lakhs?)\s+(?:fixed|base)\b/i);
+  if (fixed) {
+    const lpaFixed = Number(fixed[1].replace(/,/g, ""));
+    if (Number.isFinite(lpaFixed) && lpaFixed < candidate.ctcFloor) {
+      return { gate: "compensation", verdict: "FLAG", note: `fixed CTC ~${lpaFixed.toFixed(1)} LPA < floor ${candidate.ctcFloor} LPA` };
+    }
+    if (Number.isFinite(lpaFixed)) return pass("compensation");
+  }
   // Read the denominator from the unit that actually matched: probing the whole
   // description for "lpa" mis-scales a rupee figure that merely mentions it.
   const lakhs = firstMoney(description, CTC_LAKHS);
@@ -253,9 +297,18 @@ export const ctcGate = compensationGate;
 /** Service/training bonds always flag with the quoted terms; never auto-fail. */
 export function bondGate(description: string): GateResult {
   if (!hasText(description)) return notEvaluated("bond");
-  const m = description.match(/(service (agreement|bond)|training bond|bond of [\w\s]+years?)[^.]{0,80}/i);
-  // Posting text can carry newlines/pipes — collapse so the note stays one table-safe line.
-  if (m) return { gate: "bond", verdict: "FLAG", note: `bond terms: "${m[0].replace(/[\r\n]+/g, " ").replace(/\|/g, "\\|").trim()}"` };
+  // Phase A (eval g-020): an explicit "no service bond" is not a bond. Skip a
+  // match when a negator precedes it in the same sentence.
+  const re = /(service (agreement|bond)|training bond|bond of [\w\s]+years?)[^.]{0,80}/gi;
+  for (const m of description.matchAll(re)) {
+    const idx = m.index ?? 0;
+    let start = idx;
+    while (start > 0 && !/[.;!?]/.test(description[start - 1])) start--;
+    const before = description.slice(start, idx);
+    if (/\b(no|not|without|never)\b[^.;!?]*$/i.test(before)) continue;
+    // Posting text can carry newlines/pipes — collapse so the note stays one table-safe line.
+    return { gate: "bond", verdict: "FLAG", note: `bond terms: "${m[0].replace(/[\r\n]+/g, " ").replace(/\|/g, "\\|").trim()}"` };
+  }
   return pass("bond");
 }
 

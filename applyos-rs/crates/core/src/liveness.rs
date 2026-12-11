@@ -117,6 +117,35 @@ mod tests {
     const U: &str = "https://boards.greenhouse.io/acme/jobs/12345";
 
     #[test]
+    fn shared_parity_fixture_cases() {
+        // Phase C: same fixture drives the TS classifier test — one
+        // observation must yield the same status in both engines.
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../tests/fixtures/parity/liveness_cases.json");
+        let raw = std::fs::read_to_string(&path).expect("liveness fixture readable");
+        let value: serde_json::Value = serde_json::from_str(&raw).expect("fixture parses");
+        let cases = value["cases"].as_array().expect("cases array");
+        assert!(cases.len() >= 20, "fixture shrank unexpectedly: {}", cases.len());
+        for case in cases {
+            let get = |k: &str| case.get(k).and_then(|v| v.as_str());
+            let status = case["httpStatus"].as_u64().map(|v| v as u16);
+            let r = classify_liveness(
+                get("requestedUrl").unwrap_or_default(),
+                get("finalUrl"),
+                status,
+                get("bodySnippet"),
+                get("error"),
+            );
+            assert_eq!(
+                r.status.as_str(),
+                get("expectedStatus").unwrap_or_default(),
+                "case {}",
+                get("name").unwrap_or("?")
+            );
+        }
+    }
+
+    #[test]
     fn mirrors_ts_classifier_cases() {
         assert_eq!(classify_liveness(U, Some(U), Some(200), None, None).status, LivenessStatus::Open);
         assert_eq!(classify_liveness(U, None, Some(404), None, None).status, LivenessStatus::Closed);

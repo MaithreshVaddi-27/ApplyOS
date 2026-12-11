@@ -104,7 +104,7 @@ jobs:
           Compress-Archive -Path staging/applyos.exe -DestinationPath dist/${{ matrix.artifact }}
           $hash = (Get-FileHash dist/${{ matrix.artifact }} -Algorithm SHA256).Hash.ToLower()
           "$hash  ${{ matrix.artifact }}" | Set-Content -Encoding ascii "dist/${{ matrix.artifact }}.sha256"
-          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber `
+          gh release upload "$env:GITHUB_REF_NAME" --repo "$env:GITHUB_REPOSITORY" --clobber `
             dist/${{ matrix.artifact }} "dist/${{ matrix.artifact }}.sha256"
 
   checksums:

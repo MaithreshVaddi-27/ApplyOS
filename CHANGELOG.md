@@ -9,7 +9,44 @@ methodology files tell you which of your customized files a release touched.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-11
+
+First tagged release for non-developer fresher/student use of the standalone binary.
+Independent validation pack: `docs/release-v1/`.
+
+### Added
+
+- **ADR-0013 description-level seniority floor (both engines).** A required
+  "N+ years" floor (≥3) in a posting discounts the experience dimension once
+  (×0.25, never compounded with the senior-title discount, never a gate veto)
+  for student/fresher frames, with the floor sentence as evidence. Negations,
+  "preferred", low ranges, and incidental mentions never count. Rubric-first
+  parity cases in `tests/fixtures/parity/score_cases.json`; `scoring.json`
+  weights/gates unchanged.
+- **TS portal fetch SSRF gate.** `gatedFetch` (manual per-hop validated
+  redirects, https→http downgrades blocked, cross-host credential stripping)
+  in cli-shared, wired into all direct-fetch portal helpers, and mirrored in
+  the provider SDK and core fetchers.
+- **Release validation pack** (`docs/release-v1/00`–`06`): readiness verdict,
+  security integration results, ADR-0013 evaluation, real-user walkthrough,
+  platform compatibility, checklist, limitations.
+
 ### Changed
+
+- **Rank table output in plain words:** `pass=true verified=false` becomes
+  `eligible/ineligible · checked online/not checked online`, with an
+  incomplete-score note naming unscored dimensions.
+- **Rust fetch hardening:** https→http redirect downgrades blocked; robots
+  policy re-checked at every redirect hop for provider fetches; shared
+  clients use `Policy::none()` (transport is always the gated sender).
+
+### Fixed
+
+- **Trailing-dot FQDNs escaped IP pinning** in the Rust fetcher (pin key
+  trimmed the dot, reqwest missed and silently re-resolved via system DNS).
+- **Windows guided-setup disclosure:** README and SETUP.md now state plainly
+  that the interactive wizard is prefer-flag-based on Windows (prompt logic
+  unit-tested on all OSes; live PTY session not machine-verifiable in CI).
 
 - **Documentation rewrite (2026-12-11).** `README.md` rewritten professionally (verified-claims
   table, quick start, command and coverage references, architecture, verification); setup-guide PDF
@@ -17,9 +54,6 @@ methodology files tell you which of your customized files a release touched.
   (framework version read from `AGENTS.md`, both engines, 13 portal CLIs, current test counts, no
   forced blank pages). The repository now keeps a single long-lived branch (`main`): Dependabot
   branches/PRs closed and `.github/dependabot.yml` removed.
-
-### Fixed
-
 - **Profile parity:** TypeScript `validateProfile` now treats JSON `null` as absent for optional
   fields, matching the Rust validator and legacy Rust-written `profile.json` files.
 - **Naukri CLI:** HTTP 404 on search now reports `SEARCH_BLOCKED` with remediation guidance,

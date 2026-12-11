@@ -99,7 +99,7 @@ claude   # or: opencode / droid / freebuff / codex / your AGENTS.md-compatible a
 
 `/setup` reads `input/`, imports a pasted resume, or walks you through an interview. Input-folder mode is idempotent; see [input/README.md](input/README.md).
 
-No coding agent? The Rust binary's guided setup needs none of: `applyos-rs setup` in a terminal walks you through the same profile (or pass `--name/--email` flags), then `scrape`/`rank`/`apply` run standalone — behavioral/career dimensions stay labelled "not evaluated" until an agent supplies judgment. See [docs/phase-b/](docs/phase-b/00_IMPLEMENTATION_PLAN.md).
+No coding agent? The Rust binary's guided setup needs none of: `applyos-rs setup` in a terminal walks you through the same profile (or pass `--name/--email` flags), then `scrape`/`rank`/`apply` run standalone — behavioral/career dimensions stay labelled "not evaluated" until an agent supplies judgment. See [docs/phase-b/](docs/phase-b/00_IMPLEMENTATION_PLAN.md). (On Windows, prefer the flag-based setup: the interactive wizard's prompt logic is unit-tested on all three OSes in CI, but a live Windows terminal session cannot run under CI's PTY-less harness, so that one interaction path is not machine-verified there.)
 
 ### 4. Search, rank, apply
 

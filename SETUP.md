@@ -201,6 +201,13 @@ You can also generate an equivalent search skill for any additional job board wi
 
 ## 4. Run the setup interview
 
+> **No agent handy?** The standalone binary can build the profile itself:
+> `applyos-rs setup` in a terminal runs a guided walkthrough, or pass flags
+> (`--name/--email/--stage/--skills`). On Windows, prefer the flag-based
+> form — the wizard's prompt logic is unit-tested on all three OSes in CI,
+> but a live Windows terminal session cannot run under CI's PTY-less
+> harness, so that one interaction path is not machine-verified there.
+
 Start any supported agent runtime in the repository — no vendor is treated as primary.
 Claude Code, Codex CLI, OpenCode, Factory Droid (`droid`), FreeBuff, Google Antigravity,
 and ZCode all work through the adapters described in [AGENTS.md](AGENTS.md). For example:

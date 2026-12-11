@@ -93,6 +93,12 @@ test("questions merges stranded memory from the alternate workspace location (ma
     const memLines = readFileSync(join(dir, ".applyos/workspace/question_memory.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     expect(memLines[0].company).toBeUndefined();
     expect(memLines[0].role).toBeUndefined();
+    // Write-side consolidation: the next apply folds stranded entries into
+    // the primary (tracker-adjacent) file.
+    const again = run("apply", "https://example.com/jobs/124", "--profile", "profile.json", "--description", "Python role.", "--answers", "answers.json", "--format", "json");
+    expect(again.status).toBe(0);
+    const primary = readFileSync(join(dir, "workspace/question_memory.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    expect(primary.some((l: { question_normalised: string }) => l.question_normalised === "relevant experience")).toBe(true);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

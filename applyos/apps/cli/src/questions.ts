@@ -2,12 +2,14 @@
 // never-answered summary over workspace/question_memory.jsonl. Read-only.
 import { dirname, join } from "node:path";
 import { existsSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import {
   cliFail,
   dedupeMemoryEntries,
   QUESTION_MEMORY_PATH,
   readQuestionMemory,
   summariseQuestionMemory,
+  writeFileAtomic,
   type QuestionMemoryEntry,
 } from "@applyos/core";
 import { resolveTrackerPath } from "./tracker";
@@ -41,6 +43,25 @@ export function readAllQuestionMemory(): { entries: QuestionMemoryEntry[]; paths
   const paths = questionMemoryCandidates().filter((p) => existsSync(p));
   const merged = dedupeMemoryEntries(paths.flatMap((p) => readQuestionMemory(p)));
   return { entries: merged, paths };
+}
+
+/**
+ * Record new entries AND fold any stranded alternate-location entries into
+ * the primary file (atomic rewrite), so the two locations converge instead
+ * of growing in parallel. The alternate file is left untouched.
+ */
+export function recordAllQuestionMemory(newEntries: readonly QuestionMemoryEntry[]): number {
+  const primary = questionMemoryPath();
+  let existing: QuestionMemoryEntry[] = [];
+  try {
+    existing = readAllQuestionMemory().entries;
+  } catch {
+    existing = [];
+  }
+  const merged = dedupeMemoryEntries([...existing, ...newEntries]);
+  mkdirSync(dirname(primary), { recursive: true });
+  writeFileAtomic(primary, merged.map((e) => JSON.stringify(e)).join("\n") + (merged.length ? "\n" : ""));
+  return merged.length;
 }
 
 export function runQuestions(format: string): void {

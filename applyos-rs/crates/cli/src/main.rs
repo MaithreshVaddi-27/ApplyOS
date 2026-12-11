@@ -409,6 +409,8 @@ fn build_apply_json_entry(
             "engine": format!("{k:?}"),
             "pdfPath": p,
         })),
+        // Top-level mirror so consumers need not dig into `compiled`.
+        "pdfPath": compiled.map(|(_, p)| p),
         "ats": ats,
     })
 }
@@ -1261,6 +1263,7 @@ mod tests {
             Some(&ats),
         );
         assert_eq!(val["company"], "Acme");
+        assert_eq!(val["pdfPath"], "/tmp/acme-cv.pdf");
         assert_eq!(val["compiled"]["engine"], "XeLaTeX");
         assert_eq!(val["ats"]["extracted_chars"], 180);
         assert_eq!(val["manifestPath"], "/tmp/acme-manifest.json");

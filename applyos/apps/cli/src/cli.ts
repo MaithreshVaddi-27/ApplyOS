@@ -8,7 +8,7 @@ import {
   resolvePaths,
   toJsonPayload, toTable, toPlain, statusLines,
   cliArg, cliNumArg, cliNumValue, cliFail, cliFormat, cliStage, cliType,
-  contractDocument, memoryEntryFromAnswer, recordQuestionMemory,
+  contractDocument, memoryEntryFromAnswer,
   type InstallScope,
   type LatexEngineName,
   type SupportedRuntime,
@@ -18,7 +18,7 @@ import { runRank } from "./rank";
 import { runApply, runApplyBatch, applyErrorCode } from "./apply";
 import { runDoctor, formatDoctorTable } from "./doctor";
 import { runTrackerList, runTrackerSet, runTrackerMigrate } from "./tracker";
-import { questionMemoryPath, runQuestions } from "./questions";
+import { recordAllQuestionMemory, runQuestions } from "./questions";
 import { runPatterns } from "./patterns";
 import { buildSnapshot } from "./snapshot";
 import { buildResumeDocument } from "./latex";
@@ -302,8 +302,7 @@ async function cmdApply(): Promise<void> {
     // an evidence-verified suggestion exists (verdict filled); yours/failed
     // count as asked-not-answered. Dedupe makes re-runs idempotent.
     if (pack.answerPack) {
-      recordQuestionMemory(
-        questionMemoryPath(),
+      recordAllQuestionMemory(
         pack.answerPack.entries.map((e) => memoryEntryFromAnswer(e.question, e.verdict === "filled", {
           // Pasted postings carry company "Unknown" and the URL as title —
           // recording those poisons later counts; omit instead.

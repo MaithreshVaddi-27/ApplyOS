@@ -5,6 +5,7 @@
 # authoring environment) — first CI run on windows-latest is its test.
 $ErrorActionPreference = "Stop"
 
+$Tmp = ""
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 $Bin = if ($env:APPLYOS_RS_BIN) { $env:APPLYOS_RS_BIN } else { Join-Path $RepoRoot "applyos-rs/target/release/applyos-rs.exe" }
 
@@ -13,8 +14,9 @@ function Fail($Msg) { Write-Host "SMOKE FAIL: $Msg"; Write-Host "work dir kept a
 
 Step "locate-binary"
 if (Get-Command cargo -ErrorAction SilentlyContinue) {
-    cargo build --release --manifest-path (Join-Path $RepoRoot "applyos-rs/Cargo.toml") `
-        --offline --locked || Fail "build-release"
+    # No --offline: CI runners have no crate cache (first CI failure 2026-12-11).
+    # Mirrors scripts/hybrid-smoke.sh exactly.
+    cargo build --release --manifest-path (Join-Path $RepoRoot "applyos-rs/Cargo.toml") || Fail "build-release"
 } elseif (-not (Test-Path $Bin)) {
     Fail "binary not found at $Bin and cargo not available (set APPLYOS_RS_BIN)"
 }

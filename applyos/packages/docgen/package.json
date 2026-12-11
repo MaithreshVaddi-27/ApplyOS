@@ -1,6 +1,6 @@
 {
   "name": "@applyos/docgen",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Tailored application-pack builder for the ApplyOS engine (clean-room). Reorders/selects from the profile only \u2014 never invents. Zero runtime dependencies.",
   "type": "module",
   "main": "src/index.ts",

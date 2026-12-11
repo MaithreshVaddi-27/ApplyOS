@@ -1,6 +1,6 @@
 {
   "name": "@applyos/company-scraper",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Company-careers scraper (clean-room). Zero runtime dependencies. Also runnable directly: bunx @applyos/company-scraper search --region india -q \"sde intern\".",
   "type": "module",
   "bin": {

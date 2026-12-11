@@ -1,6 +1,6 @@
 {
   "name": "@applyos/provider",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "The ApplyOS provider SDK: one implementation per job board, behind one typed interface. Zero runtime dependencies.",
   "type": "module",
   "main": "src/index.ts",

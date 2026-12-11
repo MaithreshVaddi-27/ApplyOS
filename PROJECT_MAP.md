@@ -71,6 +71,7 @@ See [`input/README.md`](input/README.md) for formats and the step-by-step.
 |---|---|---|
 | `seen_jobs.json` | `/scrape`, `/rank` | Every posting seen, scores, verdicts, deadlines |
 | `job_search_tracker.csv` | `/outcome`, `/apply`, `/gmail-sync` | The application tracker (one row per application) |
+| `question_memory.jsonl` | `applyos apply --answers` | Application-form questions asked and whether a quote-verified answer was filled (the never-answered list) |
 | `gmail_sync/` | `/gmail-sync` | Sync state (processed message IDs) |
 
 ### Agent & runtime folders (fixed names — never rename)
@@ -83,7 +84,7 @@ See [`input/README.md`](input/README.md) for formats and the step-by-step.
 | `.opencode/` | OpenCode | Command adapters (`command/`) + read-only subagents (`agent/`), thin pointers to `.claude/` specs |
 | `.factory/` | Factory Droid (`droid`) | Read-only custom droids (`droids/*.md`); commands and skills load natively via `.agents/skills/` and `AGENTS.md` |
 | `.codex/` | Codex CLI | Agent mirrors (`agents/*.toml`) |
-| `.github/` | CI | Lint + security guards + the Python test suite + a docs/link check + LaTeX smoke + CLI typechecks |
+| `.github/` | CI | Lint + security guards + Python/TS/Rust suites on 3 OSes + docs/link check + LaTeX smoke (incl. bookworm leg) + isolated binary smoke; tag-gated `release.yml`; Dependabot (`.github/dependabot.yml`) |
 
 The workflow logic lives in the markdown specs (`.claude/commands/` and
 `.claude/skills/`) — they are the implementation. `.agents/skills/<portal>-search/cli/`
@@ -94,14 +95,18 @@ holds the runnable Bun CLIs that touch the job boards.
 | Path | Role |
 |---|---|
 | `applyos-rs/` | Native Rust workspace (`crates/{core,providers,docgen,tui,cli}`) powering `applyos-rs` CLI, TUI (`ratatui`), and `mcp` stdio server |
+| `applyos/` | TypeScript/Bun workspace (`apps/{cli,tui}`, `packages/{core,provider,company-scraper,portals,matching,docgen}`, `evals/`) — the canonical reference contracts |
+| `framework/` | Canonical scoring tables (`scoring.json`) and the seen-store schema, read by specs, Python tooling, and both engines |
 | `.applyos/` (gitignored) | Project-isolated workspace created by `applyos-rs --project` (`profile/`, `workspace/applyos.db`, `input/`, `output/`) |
-| `templates/cv-stock/` | The stock LaTeX CV and resume the framework compiles and tailors from |
+| `templates/cv-stock/` | The stock LaTeX CV, resume, and governed cover-letter template the framework compiles and tailors from |
+| `examples/` | Worked examples (the `example-search` provider template) |
+| `assets/` | Brand assets (the ApplyOS mascot used in the README) |
 | `templates/` | Custom CV/resume templates registered via `/add-template` |
 | `tools/` | Python tooling: `rank_state.py` (state engine), `security_guards.py`, `verify_pdf.py`, `lint_skills.py`, `robots_check.py`, `check_links.py` |
 | `tests/` | The Python test suite pinning the contracts above |
-| `scripts/` | `bootstrap.sh` / `bootstrap.ps1` — the one-command setup and verification |
+| `scripts/` | `bootstrap.sh` / `bootstrap.ps1` (one-command setup), `check.sh` / `check.ps1` (one-command verification), `hybrid-smoke.sh` / `hybrid-smoke.ps1` (isolated binary smoke, mirrored) |
 | `docs/` | Design docs, audits, the engineering blueprint, and `examples/` (shareable sample outputs) |
-| `salary_lookup.py` + `salary_data.json` (you create) | Salary benchmarking; `salary_data.example.json` is the starter |
+| `salary_lookup.py` (root, on purpose) + `salary_data.json` (you create) | Salary benchmarking; `salary_data.example.json` is the starter. Root placement is a public contract (`/setup`, `/apply`, permission allowlists) — do not move without updating them |
 
 ## Who writes where (quick reference)
 

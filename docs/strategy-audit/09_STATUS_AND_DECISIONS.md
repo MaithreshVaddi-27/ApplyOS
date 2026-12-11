@@ -78,10 +78,11 @@ item, Q-I CLI surface union, Q-J eval labelling, Q-K UA policy, Q-L lockfiles/au
 ## Blockers
 
 1. **Q-A–Q-H answers (§10)** block Phase 2–3 shape. Phase 0/1 proceeded on the
-   recorded Q-A/B/C/E decisions + D-A defaults (§11 §10); **D-A12's refusal
-   list (applied at default in Phase 1.1) and D-A4 (Rust robots warn-only)
-   remain the two defaults most worth explicit maintainer confirmation.**
-   Phase 2 additionally needs D-A1 (binary-release shape).
+   recorded Q-A/B/C/E decisions + D-A defaults (§11 §10). **D-A4 is closed**
+   (Rust robots gate implemented 2026-12-11, parity-pinned in
+   `tools/spec_parity.py`); **D-A12's refusal list (applied at default in
+   Phase 1.1) remains the default most worth explicit maintainer
+   confirmation.** Phase 2 additionally needs D-A1 (binary-release shape).
 2. Branch protection / required checks are repo-settings (Q12, still open) — in-repo
    guards catch accidents, not determined workflow editors (CI header states this).
 3. Eval corpus growth (D6) needs maintainer-labelling labour; cannot be automated
@@ -93,3 +94,17 @@ This file is the tracker for the audit itself. Implementation progress, once
 approved, should be tracked in the repo's existing ledgers
 (`docs/IMPLEMENTATION_STATUS.md`, hybrid packet reports, CHANGELOG) — not by
 extending this audit pack. Update this file only for audit-phase corrections.
+
+## Addendum 2026-12-11 (manual-test + documentation sweep)
+
+Sample-resume end-to-end manual testing found and fixed two defects with
+regression tests: stranded question-memory entries (now merged on read and
+consolidated on write) and the Rust manifest shape (now the TS
+`DocumentManifest`, `verify_pdf --manifest` compatible). A documentation
+sweep then aligned the current-facing docs (README badge/stack status,
+`docs/README.md` index incl. `FEATURE_MATRIX.md` and this pack, Bun 1.4.5
+pin references, eight seeded companies) and added
+[`strategy-audit/README.md`](README.md) so dated snapshots are not mistaken
+for the live backlog. Remaining gates are evidence-transfer only: remote
+CI on the committed tree (incl. the bookworm TeX leg) and the first
+executed release tag.

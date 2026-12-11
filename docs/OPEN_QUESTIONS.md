@@ -135,7 +135,7 @@ that is a surface difference, not a second implementation.
 
 All fourteen boards are migrated: the six aggregators plus the eight ATS boards. The unified
 registry (`applyos/packages/provider/registry.yaml`) is the single inventory, with one
-`implementation` per board and one `companies:` section holding the seven seeded employers. The
+`implementation` per board and one `companies:` section holding the eight seeded employers. The
 count is enforced by both the SDK and the Python suite, so this question cannot reopen silently.
 
 **What the six migrations settled, for the boards that follow:**

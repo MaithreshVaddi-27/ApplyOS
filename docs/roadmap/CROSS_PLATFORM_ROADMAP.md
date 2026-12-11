@@ -15,7 +15,7 @@
 
 ### Runtime & Dependency Requirements
 - **End-User Standalone Binary Mode:** Zero JS/Python runtime required (`applyos` single executable); optional `lualatex` (or `typst`) for PDF compilation; optional `pdftotext` (Poppler) or `pypdf` for deep `-bbox` layout/ATS checks.
-- **Contributor / Agent Source Mode:** `Bun 1.4.3+` (`applyos/.bun-version`), `Python 3.10+` (`PyYAML` for skill lint, optional `pypdf` / `openpyxl` / `reportlab` for build tools), `lualatex` (`TeX Live 2022+` / `MacTeX` / `TinyTeX` / `MiKTeX` with silent auto-install).
+- **Contributor / Agent Source Mode:** `Bun 1.4.5` (`applyos/.bun-version`), `Python 3.10+` (`PyYAML` for skill lint, optional `pypdf` / `openpyxl` / `reportlab` for build tools), `lualatex` (`TeX Live 2022+` / `MacTeX` / `TinyTeX` / `MiKTeX` with silent auto-install).
 - **AI Coding Agents:** **100% Optional** (OpenCode, Claude Code, Codex CLI, Antigravity, ZCode work as thin layers over `applyos` when present).
 
 ---

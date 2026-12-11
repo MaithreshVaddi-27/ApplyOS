@@ -158,8 +158,10 @@
 
 1. Release workflow has never executed (no tag pushed — by design; publishing
    is the maintainer's act). YAML validated locally; first tag is the test.
-2. Windows binary-smoke twin (PowerShell `hybrid-smoke.ps1`) outstanding;
-   Windows release leg builds/packages but does not smoke.
+2. ~~Windows binary-smoke twin outstanding~~ — `scripts/hybrid-smoke.ps1`
+   written 2026-12-11 and passing on the `windows-latest` CI leg
+   (run on `93a9a44` after the `--offline` fix); the release workflow's own
+   first execution is still pending the first tag.
 3. Eval-corpus growth (D-A13) still needs maintainer labelling labour.
-4. D-A12 refusal list and D-A4 (Rust robots warn-only) still await explicit
-   maintainer confirmation (§13 risks).
+4. D-A12 refusal list still awaits explicit maintainer confirmation
+   (§13 risks). D-A4 (Rust robots) is closed — gate implemented 2026-12-11.

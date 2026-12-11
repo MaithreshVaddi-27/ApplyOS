@@ -131,7 +131,7 @@ Unlisted portals report `skipped (stage)` rather than failing the run.
 
 ## 4. The engine
 
-A Bun workspace (`bun@1.4.3`) with one app and five packages.
+A Bun workspace (`bun@1.4.5`) with two apps (`apps/cli`, `apps/tui`) and six packages.
 
 ```mermaid
 flowchart LR

@@ -173,7 +173,7 @@ verify_pdf.py --manifest <fabricated-claim manifest>                            
 
 ## Unresolved risks carried forward
 
-1. **S4 Rust robots warn-only** (D-A4) — implement minimal gate or explicitly accept.
+1. ~~**S4 Rust robots warn-only** (D-A4)~~ — resolved 2026-12-11 (gate implemented; see addendum above).
 2. **S5 Rust tracker sole-copy** — export habit / D-A6 files-canonical export command.
 3. **S6 TS fetch SSRF residual** — slug-path traversal within board API hosts (low).
 4. ~~Integrity gate parity~~ — resolved 2026-12-11 (Rust mirror shipped; phrase-subset of TS patterns, documented in `integrity.rs`).

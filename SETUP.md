@@ -81,12 +81,13 @@ tlmgr install \
 
 For BasicTeX/MacTeX, make sure the TeX binary directory is on `PATH` first (for example via `/Library/TeX/texbin`), then run the same `tlmgr install ...` command.
 
-Quick smoke tests after setup (both stock templates):
+Quick smoke tests after setup (all three stock templates; each must hold its page count — CV 2 pp, resume 1 p, cover 1 p):
 
 ```bash
 cd templates/cv-stock
 lualatex -interaction=nonstopmode -halt-on-error main_example.tex
 lualatex -interaction=nonstopmode -halt-on-error resume_example.tex
+lualatex -interaction=nonstopmode -halt-on-error cover_example.tex
 cd ..
 ```
 
@@ -117,6 +118,7 @@ Quick smoke tests after setup (PowerShell):
 Set-Location templates/cv-stock
 lualatex -interaction=nonstopmode -halt-on-error main_example.tex
 lualatex -interaction=nonstopmode -halt-on-error resume_example.tex
+lualatex -interaction=nonstopmode -halt-on-error cover_example.tex
 Set-Location ..
 ```
 
@@ -199,9 +201,9 @@ You can also generate an equivalent search skill for any additional job board wi
 
 ## 4. Run the setup interview
 
-Start your agent runtime in the repository — OpenCode is the reference runtime; Claude Code,
-Codex CLI, Antigravity, ZCode, and FreeBuff work through the adapters described in
-[AGENTS.md](AGENTS.md):
+Start any supported agent runtime in the repository — no vendor is treated as primary.
+Claude Code, Codex CLI, OpenCode, Factory Droid (`droid`), FreeBuff, Google Antigravity,
+and ZCode all work through the adapters described in [AGENTS.md](AGENTS.md). For example:
 
 ```bash
 opencode
@@ -213,7 +215,7 @@ Then run the onboarding:
 /setup
 ```
 
-Claude will offer three paths:
+The agent will offer three paths:
 
 - **Path A (input/ folder):** Add your CV, LinkedIn export, diplomas, references, or past applications under `input/`. Claude reads and cross-references them before proposing profile updates. This is best when you have several source files.
 - **Path B (single CV import):** Share one CV/resume by mentioning the file with `@` or pasting the text. Claude extracts it and asks follow-up questions for anything missing.

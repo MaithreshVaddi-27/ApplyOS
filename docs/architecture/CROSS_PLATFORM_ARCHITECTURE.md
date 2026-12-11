@@ -41,7 +41,7 @@
 
 ### 1.6 Runtime, Dependencies & Native Binaries
 - **Current runtime sprawl:**
-  - `Bun` (`1.4.3` pinned in `applyos/.bun-version`; `1.4.5` locally; `cli-checks` unpinned).
+  - `Bun` (`1.4.5` pinned in `applyos/.bun-version` and installed locally; `cli-checks` unpinned).
   - `Python 3.10+` (`3.12` in CI; optional `PyYAML`, `pypdf`, `openpyxl`, `reportlab`).
   - `LaTeX` (`lualatex` + ~15 CTAN packages).
   - `Poppler` (`pdftotext`, `pdfinfo`) and `curl`.

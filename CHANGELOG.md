@@ -22,6 +22,15 @@ methodology files tell you which of your customized files a release touched.
   Salesforce parser contract tests; tag-gated binary-release workflow (3 OS + SHA256SUMS)
   and CI `binary-smoke` job; `contentSha256` provenance in every Document Manifest;
   default-off cover mode (`apply --cover`, governed 1-page template on both TeX legs).
+- **Manual-test fixes + documentation sweep (2026-12-11).** Sample-resume
+  end-to-end testing found and fixed: question memory stranded in the
+  alternate workspace location (now merged on read, consolidated on write;
+  pasted postings no longer record `Unknown` company/URL-as-role); the Rust
+  manifest file is now the TS-shaped `DocumentManifest`
+  (`contentSha256`, `verify_pdf --manifest` compatible); Rust apply JSON
+  mirrors top-level `pdfPath`. Current-facing docs aligned (Bun 1.4.5 pin,
+  eight seeded companies, Windows smoke twin executed in CI, docs index
+  for the dated audit packs).
 - **Deterministic posting-integrity gate (security re-audit 2026-12-11).**
   `scanPostingIntegrity` surfaces hidden/instruction-shaped posting content on the pack
   instead of relying on prose alone.

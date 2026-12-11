@@ -42,8 +42,8 @@
    run can be re-dispatched).
 5. **Tag, verify assets**: download each artefact + `SHA256SUMS` from the
    draft/published release, `sha256sum -c`, run the binary smoke from the
-   downloaded artefact on a clean directory (all 3 OSes; Windows manual
-   until the pwsh twin lands).
+   downloaded artefact on a clean directory (all 3 OSes; the PowerShell
+   smoke twin runs on the CI `windows-latest` leg).
 6. **CHANGELOG entry** generated from the packet commits; update
    `IMPLEMENTATION_STATUS.md` counts from the tagged commit's CI run, not
    local numbers.
@@ -61,10 +61,12 @@
 ## Addendum 2026-12-11 (leftover round)
 
 Windows PowerShell smoke twin written and wired into both CI and release
-windows legs (unexecuted until remote CI runs it); Bun pin aligned to the
+windows legs, then **executed green** on `windows-latest` in remote CI
+(run on `93a9a44`, after the `--offline` cargo fix); Bun pin aligned to the
 verified 1.4.5; Dependabot added. Verdict unchanged: still NOT READY —
 the missing evidence is remote (committed tree → CI → executed release),
-not local.
+not local. The committed tree is now on `main`; the first executed release
+tag remains the open gate.
 
 ## Bottom line
 

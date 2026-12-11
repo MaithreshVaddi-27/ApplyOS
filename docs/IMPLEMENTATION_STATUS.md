@@ -175,7 +175,7 @@ and [design/provider-sdk.md](./design/provider-sdk.md).
 |---|---|---|
 | `apps/cli` | `IMPLEMENTED` | `applyos scrape \| rank \| apply [--batch] \| tracker list/set/migrate \| snapshot \| profile validate \| eval \| doctor \| contract`, plus `--version`. Phase 10 froze the surface: additive only within a major version |
 | `packages/core` | `IMPLEMENTED` | `types.ts` (`JobPosting`, `SearchMeta`, `SourceNote`, `CandidateStage`), `fetch.ts` (per-attempt timeout plus a total deadline, up to 5 retries with exponential backoff and jitter, `Retry-After` honoured, permanent 4xx never retried, body-read race, 300 ms pacing, UA `applyos/0.1 (personal use)`), `robots.ts` (per-origin policy cache, one-hour TTL, expired-and-unreadable denies, sitemap discovery only), `schema.ts` (the seen-store validator, reading `framework/seen_store.schema.json`), `atomic.ts` (temp-file-and-rename write), `dedupe.ts` (URL normalisation + requisition-spread collapse), `format.ts`, `stages.ts`, `guards.ts`, `cli-args.ts` |
-| `packages/company-scraper` | `IMPLEMENTED` | 5 connectors (amazon, greenhouse, lever, smartrecruiters, workday), all thin surfaces over the SDK, + `registry.yaml` with **7 seeded companies**. Verified live: groww, cred, Freshworks, jiostar |
+| `packages/company-scraper` | `IMPLEMENTED` | 5 connectors (amazon, greenhouse, lever, smartrecruiters, workday), all thin surfaces over the SDK, + `registry.yaml` with **8 seeded companies**. Verified live: groww, cred, Freshworks, jiostar, slice (2026-12-11) |
 | `packages/provider` | `IMPLEMENTED` | The provider SDK. One implementation per board behind a typed interface; zero runtime dependencies; `ProviderError` with the shared vocabulary; a reusable `contractSuite`; `registry.yaml` as the unified 14-board registry with `providerStatus()` (`ok` / `disabled` / `skipped (not installed)`). All six aggregators — `remoteok`, `remotive`, `freehire`, `unstop`, `weworkremotely`, `arbeitnow` — plus eight ATS boards — `greenhouse`, `lever`, `smartrecruiters`, `workday`, `amazon`, `ashby`, `salesforce`, `eightfold` — are implemented |
 | `packages/portals` | `IMPLEMENTED` | 6 adapters, all thin surfaces over the SDK: `remoteok.ts`, `remotive.ts`, `freehire.ts`, `unstop.ts`, `weworkremotely.ts` and `arbeitnow.ts` |
 | `packages/matching` | `IMPLEMENTED` | The nine canonical gates (`gates.ts`) + one four-dimension scoring model (`score.ts`: technical/experience deterministic, behavioral/career from a versioned `JudgmentInput`) + `explain.ts` (`ScoreExplanation`, contributions sum to the score) + `weights.ts` (thin adapter over core's reader). Five canonical bands, `modelVersion` on every score. |
@@ -183,7 +183,7 @@ and [design/provider-sdk.md](./design/provider-sdk.md).
 | `evals` | `IMPLEMENTED` | Phase 9: redacted, provenance-tagged corpus; four offline deterministic runners; measured baselines; a CI tolerance gate; `applyos eval [suite]` |
 | `apps/tui` | `IMPLEMENTED` | Phase 10: read-only terminal view. `pipeline` groups applications by status from the shared snapshot; `shortlist` and `detail` read `/rank`'s store (`workspace/seen_jobs.json`), showing score, band, gaps and the explanation `/rank` persisted — per-dimension rows with their quote or an explicit `unattributed`, the gate verdicts, and the reasons an entry was vetoed. `safeText` strips ANSI/control sequences before anything reaches the terminal. A caller can inject its own `scoreSource`. No framework, no write path |
 | `examples/example-search` | `IMPLEMENTED` | Phase 12: worked, zero-dependency provider (Arbeitnow) re-exporting the SDK, with a fixture-only contract harness and its own CI job. Not a live portal — the contribution template |
-| `tools/check_contribution.py` | `IMPLEMENTED` | Phase 12: one cross-platform, offline command that runs everything CI runs (12/12 checks green, including dependency hygiene); thin `scripts/check.sh` and `scripts/check.ps1` wrappers |
+| `tools/check_contribution.py` | `IMPLEMENTED` | Phase 12: one cross-platform, offline command that runs everything CI runs (40/40 checks green at the last full run on 2026-12-11, including dependency hygiene, every portal CLI suite, and the Rust tests/clippy); thin `scripts/check.sh` and `scripts/check.ps1` wrappers |
 
 **Known engine gaps:**
 
@@ -197,7 +197,7 @@ and [design/provider-sdk.md](./design/provider-sdk.md).
 | ~~Engine `apply` produces Markdown, not a PDF~~ | Partly closed in Phase 6: the pack now carries a Document Manifest cross-checked against the compiled PDF; the LaTeX compile itself stays in `/apply`. See [design/document-formats.md](design/document-formats.md) | — |
 | ~~Engine has no evaluation harness~~ | **Closed in Phase 9**: `applyos/evals/` with a redacted corpus, four offline runners, measured baselines, a CI gate and `applyos eval` | — |
 | `bun test` fails on a fresh clone until `bun install` runs | `Cannot find module '@applyos/core'` | 1 |
-| Local Bun 1.4.2 vs pinned `applyos/.bun-version` 1.4.3 | version mismatch | 1 |
+| ~~Local Bun 1.4.2 vs pinned `applyos/.bun-version` 1.4.3~~ | **Closed 2026-12-11**: pin is 1.4.5 and the verifying machine installs 1.4.5 | — |
 | ~~Engine `profile.json` format is ad-hoc; `gates.ts:34` says "file wiring lands in Phase 5"~~ | **Closed in Phase 6**: `apply.ts` uses `docgen`'s shared reader; the error prefixes and codes are unchanged | — |
 
 ---
@@ -295,7 +295,7 @@ the same numbers from a file instead of hard-coding them.
 
 | Item | State | Notes |
 |---|---|---|
-| CI | `IMPLEMENTED` | `.github/workflows/ci.yml`: **14** jobs (lint, spec-conformance, security-guards, **docs**, python-tests, eval, dependency-review, latex-smoke, latex-smoke-bookworm, discover-clis, cli-checks, example-provider, applyos-checks, placeholder-integrity). Actions pinned to commit SHAs; `permissions: contents: read` |
+| CI | `IMPLEMENTED` | `.github/workflows/ci.yml`: 35 jobs on the 2026-12-11 `main` run (lint, spec-conformance, security-guards, **docs**, python-tests ×3 OS, eval, dependency-review, latex-smoke, latex-smoke-bookworm on weekly/dispatch, discover-clis, cli-checks, example-provider, applyos-checks ×3 OS, placeholder-integrity, isolated `binary-smoke` ×3 OS). Actions pinned to commit SHAs; `permissions: contents: read` |
 | Python test matrix | `IMPLEMENTED` | ubuntu + windows + macos, Python 3.12 only |
 | Engine CI matrix | `IMPLEMENTED` | Same 3 OSes, `bun run test` + `bun run --filter "*" typecheck` |
 | Portal CLI CI | `IMPLEMENTED` | Matrix **discovered** from `.agents/skills/*/cli/package.json`, so `/add-portal` additions are picked up automatically |
@@ -303,32 +303,32 @@ the same numbers from a file instead of hard-coding them.
 | Placeholder integrity | `IMPLEMENTED` | Template repo only — asserts `[YOUR_NAME]`, `[your.email@example.com]` etc. survive |
 | Dependency review | `IMPLEMENTED` | Probes the dependency graph and **skips gracefully** when unavailable |
 | Live portal testing in CI | `IMPLEMENTED` (as a prohibition) | Seven suites previously spawned the real CLI; now gated behind `APPLYOS_LIVE_TESTS` |
-| Release process | `IMPLEMENTED` | Phase 12: `docs/RELEASING.md` documents the manual vetting, full gate, framework_version bump, CHANGELOG, annotated tag and GitHub Release (no npm), plus rollback. Automation is deliberately manual at one maintainer's scale |
+| Release process | `IMPLEMENTED` | `docs/RELEASING.md` documents the manual vetting, full gate, framework_version bump, CHANGELOG, annotated tag and GitHub Release (no npm), plus rollback. The tag-gated `.github/workflows/release.yml` (3-OS Rust builds + SHA-256 checksums) is wired but unexecuted until the first tag — see `docs/strategy-audit/16_RELEASE_READINESS.md` |
 | Versioning | `IMPLEMENTED` | Phase 12: semantic X.Y.Z for releases; per-file `framework_version` markers tell a candidate which customised files a release touched; the guard runs pre-release. `applyos/package.json` stays unpublished by decision (Q6) |
 | Link checking | `IMPLEMENTED` | `tools/check_links.py`, run by the CI `docs` job |
 | One-command setup | `IMPLEMENTED` | `scripts/bootstrap.sh` / `scripts/bootstrap.ps1` |
 
 ---
 
-## 8. Local environment (this machine, 2026-12-03)
+## 8. Local environment (this machine, 2026-12-11)
 
 These are **environment** facts, not repository defects. The two gaps that blocked CI legs
 locally on 2026-11-13 are closed.
 
 | Tool | Present? | Notes |
 |---|---|---|
-| `lualatex` | **Yes** (MiKTeX) | Local LaTeX smoke and `/apply` Step 5 can run |
+| `lualatex` | **Yes** (TeX Live 2026 at `/Library/TeX/texbin/lualatex`) | Local LaTeX smoke and `/apply` Step 5 can run |
 | `pdftotext` / `pdfinfo` (Poppler) | **Yes** | PDF text extraction works without pypdf |
 | `pypdf` | **No** | `verify_pdf.py` uses its Poppler fallback |
-| Bun 1.4.3 | **No** (1.4.2 installed) | Pinned-version parity with CI |
-| Python 3.12.10 | Yes | — |
+| Bun 1.4.5 | **Yes** (1.4.5 installed; pin matches) | Pinned-version parity with CI |
+| Python 3.12.16 | Yes | — |
 | Git 2.56 | Yes | — |
 
 ---
 
 ## 9. Summary counts
 
-Counted from the tables above on 2026-12-03. A `PARTIAL` row is the one stated inline
+Counted from the tables above on 2026-12-03 and re-verified at the header on 2026-12-11 (Python 691 pass / 1 skipped; TS 887 pass; Rust 45 pass). A `PARTIAL` row is the one stated inline
 in those tables (`salary_lookup.py`); every other row reads `IMPLEMENTED` there.
 
 | Category | `IMPLEMENTED` | `PARTIAL` | `PROPOSED` | `DEPRECATED` | `MISSING` |

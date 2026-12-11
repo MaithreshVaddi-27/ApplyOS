@@ -10,7 +10,7 @@ local-first and contains no personal data.
 
 | Path | Description |
 |---|---|
-| `apps/cli` | The `applyos` binary. Stable, additive-only command surface: `init`, `setup`, `install-skills`, `uninstall-skills`, `scrape`, `rank`, `apply` (including `--batch` and `--compile`), `latex`, `tracker`, `snapshot`, `report`, `profile`, `eval`, `doctor`, and `contract`. Works both globally (`--global`) and per-project (`--project`), without requiring any AI agent. |
+| `apps/cli` | The `applyos` binary. Stable, additive-only command surface: `init`, `setup`, `install-skills`, `uninstall-skills`, `scrape`, `rank` (including `--judgment` and `--liveness`), `apply` (including `--batch`, `--compile`, `--answers`, `--cover`, and `--judgment`), `latex`, `tracker`, `snapshot`, `questions`, `patterns`, `report`, `profile validate`, `eval`, `doctor`, and `contract`. Works both globally (`--global`) and per-project (`--project`), without requiring any AI agent. |
 | `apps/tui` | `applyos-tui`, a read-only terminal view. `pipeline` groups applications by status from the tracker snapshot; `shortlist` and `detail` read `/rank`'s output (`workspace/seen_jobs.json`) and show score, band and gaps, with `detail` addressed by posting URL. A caller can inject its own `scoreSource`. A workspace with nothing ranked says so and points at `applyos rank`. No framework, no write path. |
 
 ### Packages
@@ -19,10 +19,10 @@ local-first and contains no personal data.
 |---|---|
 | `packages/core` | Shared contracts and utilities: `JobPosting` types, polite fetch with deadlines/backoff/jitter and `Retry-After`, robots gate with TTL and sitemap discovery, deduplication, fair-slice interleave, byte-preserving tracker writer, snapshot, schema validation for the seen store, and `json`/`table`/`plain` formatters. |
 | `packages/provider` | The single provider SDK implementation per board, plus `registry.yaml` as the one source of truth for boards and seeded company career sites. Sixteen entries: six aggregators and ten ATS providers (including `ashby`, `salesforce`, `eightfold`, `darwinbox`, and `keka`). |
-| `packages/company-scraper` | Employer career-site adapters (Greenhouse, Lever, SmartRecruiters, Workday, Amazon) and seven seeded companies, including a live-verified Workday tenant. |
+| `packages/company-scraper` | Employer career-site adapters (Greenhouse, Lever, SmartRecruiters, Workday, Amazon) and eight seeded companies, including live-verified Workday and Greenhouse tenants. |
 | `packages/portals` | Six thin aggregator adapters (RemoteOK, Remotive, We Work Remotely, Unstop, freehire, Arbeitnow) over the provider SDK. |
 | `packages/matching` | The explainable ranker: nine gates, four weighted dimensions, and five verdict bands. Gates without evidence report `not evaluated` rather than inventing a finding. |
-| `packages/docgen` | The application factory and Document Manifest: keyword gaps are listed, never stuffed. |
+| `packages/docgen` | The application factory and Document Manifest: keyword gaps are listed, never stuffed; posting-integrity findings, the evidence-verified answer pack, and the default-off cover mode also live here. |
 
 ### Evaluation
 

@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/MaithreshVaddi-27/ApplyOS/actions/workflows/ci.yml"><img src="https://github.com/MaithreshVaddi-27/ApplyOS/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
-  <a href="https://bun.sh"><img src="https://img.shields.io/badge/Bun-1.4.3-black?logo=bun" alt="Bun"></a>
+  <a href="https://bun.sh"><img src="https://img.shields.io/badge/Bun-1.4.5-black?logo=bun" alt="Bun"></a>
   <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-blue?logo=python" alt="Python"></a>
 </p>
 
@@ -313,7 +313,7 @@ The twelve-phase baseline in [docs/PROJECT_BLUEPRINT.md](docs/PROJECT_BLUEPRINT.
 - [docs/architecture/MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md](docs/architecture/MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md) — multi-agent peer design (`Claude Code`, `OpenCode`, `Factory Droid`, `FreeBuff`, `Codex CLI`, `Antigravity`), `applyos mcp` server, policy compiler, and target consolidated repository layout.
 - [docs/roadmap/hybrid-build-packets/](docs/roadmap/hybrid-build-packets/README.md) — the Rust front-door programme (ADR-0011): H1–H3 parity packets are done and merged, so the standalone binary shares fixtures, gates, contract, profile validation, and score explanations with the TypeScript core. Historical audits are archived under [docs/archive/](docs/archive/audit/MASTER_AUDIT.md).
 
-**Next up:** cut the first binary release tag (workflow ready, unexecuted — see `docs/strategy-audit/16_RELEASE_READINESS.md`) and a Windows PowerShell twin of the smoke script. (Score parity landed 2026-12-08: the Rust binary's scores now match the TypeScript canonical implementation exactly on shared fixtures, and each score is derived from its own explanation.)
+**Next up:** cut the first binary release tag (workflow ready, unexecuted — see `docs/strategy-audit/16_RELEASE_READINESS.md`). The Windows PowerShell smoke twin (`scripts/hybrid-smoke.ps1`) now runs in CI on all three OSes; the remote-CI evidence-transfer gate (committed tree → green CI → executed tag) is the remaining release blocker. (Score parity landed 2026-12-08: the Rust binary's scores now match the TypeScript canonical implementation exactly on shared fixtures, and each score is derived from its own explanation.)
 
 ## Contributing
 

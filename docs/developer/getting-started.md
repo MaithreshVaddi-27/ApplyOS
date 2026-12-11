@@ -1,7 +1,7 @@
 # Getting Started
 
-> **Verified against `add2c23` on 2026-11-13.**
-> `scripts/bootstrap.*` lands in Phase 1. Until then, use the manual steps below.
+> **Verified against current `main` on 2026-12-11.**
+> `scripts/bootstrap.*` automates the install; the manual steps below remain the fallback.
 
 ---
 
@@ -10,7 +10,7 @@
 | Tool | Version | Needed for | If missing |
 |---|---|---|---|
 | **Python** | 3.10+ (3.12 in CI) | `tools/`, `tests/`, `salary_lookup.py` | The whole framework |
-| **Bun** | 1.4.3 (`applyos/.bun-version`) | The engine and the 13 provider CLIs | `/scrape` fails loudly at its tool check |
+| **Bun** | 1.4.5 (`applyos/.bun-version`) | The engine and the 13 provider CLIs | `/scrape` fails loudly at its tool check |
 | **LaTeX** with `lualatex` | TeX Live / MacTeX / TinyTeX / MiKTeX | `/apply` Step 5 | `/apply` fails loudly in `/setup`'s toolchain pre-flight |
 | **Poppler** (`pdftotext`, `pdfinfo`) | any recent | The PDF text layer | Use `pip install pypdf` instead — `verify_pdf.py` tries it first |
 | **git** | any | Branching, the privacy check | The privacy check is skipped (and the warning is lost) |
@@ -59,13 +59,13 @@ git remote add upstream https://github.com/MaithreshVaddi-27/ApplyOS.git
 
 ## 3. Install
 
-### The manual way (today)
+### The manual way
 
 ```bash
 # The engine — this step is easy to miss; the README's loop does not cover it
 cd applyos && bun install --frozen-lockfile && cd ..
 
-# The twelve provider CLIs
+# The thirteen provider CLIs (discovered by glob)
 for d in .agents/skills/*-search/cli; do (cd "$d" && bun install); done
 ```
 
@@ -81,12 +81,12 @@ Get-ChildItem ".agents/skills/*-search/cli" | ForEach-Object {
 **Why the engine needs its own install.** The engine is a Bun workspace; `@applyos/core` and
 friends resolve through workspace links that only exist after `bun install` in `applyos/`.
 Skipping it makes `bun test` fail with `Cannot find module '@applyos/core'` — which looks like a
-broken repository but is a missing install step. Phase 1 fixes this with a bootstrap script.
+broken repository but is a missing install step. `scripts/bootstrap.*` automates it.
 
 **What `bun install` actually fetches.** The provider CLIs have **zero runtime dependencies** —
 `bun install` pulls TypeScript types for typechecking and nothing else.
 
-### The way it should be (Phase 1)
+### The recommended bootstrap
 
 ```bash
 ./scripts/bootstrap.sh          # or scripts/bootstrap.ps1
@@ -113,8 +113,8 @@ python tools/security_guards.py
 python tools/check_framework_version.py
 ```
 
-**Expected:** 492 Python tests pass (1 skipped), 168 engine tests pass, all 12 provider CLI suites
-pass, and the three guards report OK.
+**Expected:** 691 Python tests pass (1 skipped), 887 engine tests pass, all 13 provider CLI suites
+pass (565 tests at the last full run on 2026-12-11), and the guards report OK. `python tools/check_contribution.py` runs the same offline gate in one command.
 
 ---
 
@@ -184,7 +184,7 @@ market (`india`, `global`, `us`, `uk`, `eu`, `other`) selects the portal set too
 | Symptom | Cause | Fix |
 |---|---|---|
 | `Cannot find module '@applyos/core'` | `bun install` was not run in `applyos/` | `cd applyos && bun install --frozen-lockfile` |
-| `bun: command not found` | Bun is not installed | Install Bun 1.4.3 |
+| `bun: command not found` | Bun is not installed | Install Bun 1.4.5 (the pinned version in `applyos/.bun-version`) |
 | `lualatex: command not found` | TeX Live is missing | See §1; `/apply` cannot compile without it |
 | The PDF has no text | Poppler and `pypdf` are both missing | `pip install pypdf` or install Poppler |
 | `/scrape` finds nothing for one board | That board may be down, rate-limited, or bot-gated | `/scrape health <portal>` — but a 429 is **not** evidence of breakage |

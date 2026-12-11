@@ -618,7 +618,13 @@ async fn main() -> Result<()> {
                     if m_low != "all" {
                         seeds.retain(|s| s.region == m_low || s.region == "global");
                     }
-                    scrape_boards_concurrent(&client, &boards, &query, &seeds).await
+                    let (rows, mut ws) = scrape_boards_concurrent(&client, &boards, &query, &seeds).await;
+                    if m_low != "all" && m_low != "global" {
+                        ws.push(format!(
+                            "market filter '{m_low}' applies to registry company seeds only; aggregate boards are collected unfiltered and filtered at rank by location"
+                        ));
+                    }
+                    (rows, ws)
                 }
             };
 

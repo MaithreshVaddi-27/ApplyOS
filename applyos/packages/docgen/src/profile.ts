@@ -74,19 +74,23 @@ export interface ValidationResult {
 export function validateProfile(value: unknown, checkSourceFile = true): ValidationResult {
   if (!record(value)) throw new ProfileError("must be an object");
 
-  if (value.schemaVersion !== undefined && value.schemaVersion !== PROFILE_SCHEMA_VERSION) {
+  // Lenient read, mirroring the Rust validator: JSON null counts as absent for
+  // optional fields (older Rust writers emitted nulls; current writers omit them).
+  const present = (v: unknown) => v !== undefined && v !== null;
+
+  if (present(value.schemaVersion) && value.schemaVersion !== PROFILE_SCHEMA_VERSION) {
     throw new ProfileError(`schemaVersion ${String(value.schemaVersion)} is unsupported (want ${PROFILE_SCHEMA_VERSION})`);
   }
   if (typeof value.name !== "string" || !value.name.trim()) throw new ProfileError("name must be a non-empty string");
   if (typeof value.email !== "string" || !value.email.trim()) throw new ProfileError("email must be a non-empty string");
   for (const key of ["phone", "location", "summary", "documentType"] as const) {
-    if (value[key] !== undefined && typeof value[key] !== "string") throw new ProfileError(`${key} must be a string`);
+    if (present(value[key]) && typeof value[key] !== "string") throw new ProfileError(`${key} must be a string`);
   }
-  if (value.stage !== undefined && !["student", "fresher", "experienced", "remote-global"].includes(String(value.stage))) {
+  if (present(value.stage) && !["student", "fresher", "experienced", "remote-global"].includes(String(value.stage))) {
     throw new ProfileError(`stage must be one of student|fresher|experienced|remote-global (got ${String(value.stage)})`);
   }
   for (const key of ["graduationYear", "gradYear", "stipendFloor", "ctcFloor"] as const) {
-    if (value[key] !== undefined && typeof value[key] !== "number") throw new ProfileError(`${key} must be a number`);
+    if (present(value[key]) && typeof value[key] !== "number") throw new ProfileError(`${key} must be a number`);
   }
 
   if (!Array.isArray(value.skills)) throw new ProfileError("skills must be an array of strings");
@@ -105,7 +109,7 @@ export function validateProfile(value: unknown, checkSourceFile = true): Validat
     raw.bullets.forEach((b, j) => {
       if (!record(b)) throw new ProfileError(`experience[${i}].bullets[${j}] must be an object`);
       if (typeof b.text !== "string") throw new ProfileError(`experience[${i}].bullets[${j}].text must be a string`);
-      if (b.source !== undefined && typeof b.source !== "string") {
+      if (present(b.source) && typeof b.source !== "string") {
         throw new ProfileError(`experience[${i}].bullets[${j}].source must be a string`);
       }
       if (!b.source) warnings.push(`experience[${i}].bullets[${j}] has no source (grounding gap)`);
@@ -118,29 +122,29 @@ export function validateProfile(value: unknown, checkSourceFile = true): Validat
     for (const key of ["degree", "school"] as const) {
       if (typeof raw[key] !== "string") throw new ProfileError(`education[${i}].${key} must be a string`);
     }
-    if (raw.year !== undefined && typeof raw.year !== "string") throw new ProfileError(`education[${i}].year must be a string`);
+    if (present(raw.year) && typeof raw.year !== "string") throw new ProfileError(`education[${i}].year must be a string`);
   });
 
-  if (value.links !== undefined) {
+  if (present(value.links)) {
     if (!Array.isArray(value.links)) throw new ProfileError("links must be an array of strings");
     value.links.forEach((l, i) => {
       if (typeof l !== "string") throw new ProfileError(`links[${i}] must be a string`);
     });
   }
-  if (value.salary !== undefined) {
+  if (present(value.salary)) {
     if (!record(value.salary)) throw new ProfileError("salary must be an object");
     for (const key of ["stipendFloor", "ctcFloor"] as const) {
-      if (value.salary[key] !== undefined && typeof value.salary[key] !== "number") {
+      if (present(value.salary[key]) && typeof value.salary[key] !== "number") {
         throw new ProfileError(`salary.${key} must be a number`);
       }
     }
   }
-  if (value.source !== undefined) {
+  if (present(value.source)) {
     if (!record(value.source)) throw new ProfileError("source must be an object");
     if (typeof value.source.profile !== "string" || !value.source.profile.trim()) {
       throw new ProfileError("source.profile must name the markdown profile it was derived from");
     }
-    if (value.source.generated !== undefined && typeof value.source.generated !== "string") {
+    if (present(value.source.generated) && typeof value.source.generated !== "string") {
       throw new ProfileError("source.generated must be a string");
     }
     if (checkSourceFile && !existsSync(value.source.profile)) {

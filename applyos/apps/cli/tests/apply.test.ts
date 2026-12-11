@@ -205,6 +205,19 @@ describe("runApply (pasted description, offline)", () => {
     });
   });
 
+  test("a pasted URL posting gets a readable title from its slug, not the raw URL", async () => {
+    await withProfile(testProfile, async (profilePath) => {
+      const { pack } = await runApply({
+        ref: "https://example.com/internship/detail/work-from-home-machine-learning-internship-at-kidsneuron1796967780",
+        profilePath,
+        description: "python machine learning internship",
+      });
+      expect(pack.posting.title).not.toContain("http");
+      expect(pack.posting.title).toContain("Machine Learning");
+      expect(pack.posting.company).toBe("Kidsneuron");
+    });
+  });
+
   test("a pasted posting states no location rather than the string Unknown", async () => {
     await withProfile(testProfile, async (profilePath) => {
       const { pack, gated } = await runApply({

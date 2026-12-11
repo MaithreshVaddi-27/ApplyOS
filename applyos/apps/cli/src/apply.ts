@@ -221,9 +221,30 @@ async function resolvePosting(ref: string, fallbackDescription: string): Promise
     return { posting: d, description: d.description };
   }
   if (fallbackDescription) {
+    // Derive a readable title from the URL slug when the ref is a URL, so the
+    // pack does not present a truncated URL as the job title (which also
+    // polluted the keyword-gap list with host tokens). Company is only
+    // claimed when the slug literally carries an "-at-<company>" segment.
+    let fbTitle = ref.slice(0, 80);
+    let fbCompany = "Unknown";
+    if (/^https?:\/\//i.test(ref)) {
+      try {
+        const seg = new URL(ref).pathname.split("/").filter(Boolean).pop() ?? "";
+        const clean = seg.replace(/\d+$/, "").replace(/-+$/, "");
+        const words = clean.split("-").filter(Boolean);
+        if (words.length > 1) {
+          fbTitle = words.map((w) => (w.length <= 2 ? w.toUpperCase() : w[0].toUpperCase() + w.slice(1))).join(" ").slice(0, 80);
+          const at = words.lastIndexOf("at");
+          if (at > 0 && at < words.length - 1) {
+            const c = words.slice(at + 1).join(" ");
+            fbCompany = c[0].toUpperCase() + c.slice(1);
+          }
+        }
+      } catch { /* keep the raw ref as the title */ }
+    }
     return {
       posting: {
-        id: `pasted:${ref.slice(0, 40)}`, title: ref.slice(0, 80), company: "Unknown",
+        id: `pasted:${ref.slice(0, 40)}`, title: fbTitle, company: fbCompany,
         // A pasted posting states no location. `null` is the honest value and
         // the one locationGate reports on; the literal string "Unknown" would
         // be a fabricated location that reads like a real place.

@@ -9,7 +9,7 @@ start at the top, and treat the historical section as an archive.
 - **[PROJECT_BLUEPRINT.md](./PROJECT_BLUEPRINT.md)** — the architecture, decisions, and twelve-phase roadmap (all phases implemented).
 - **[IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md)** — verified `IMPLEMENTED` / `PARTIAL` / `PROPOSED` status across all twelve phases.
 - **[FEATURE_MATRIX.md](./FEATURE_MATRIX.md)** — the verified capability comparison against career-ops, ai-job-search, and OfferOS (2026-12-11).
-- **[RELEASING.md](./RELEASING.md)** — how a release is vetted and cut (tag-gated binary builds; first tag pending).
+- **[RELEASING.md](./RELEASING.md)** — how a release is vetted and cut (tag-gated binary builds; v0.1.0 cut 2026-12-11).
 - **[phases/](./phases/README.md)** — the detailed plan and result for each phase.
 - **[architecture/HYBRID_UPDATE_PROPOSAL_2026-12-08.md](./architecture/HYBRID_UPDATE_PROPOSAL_2026-12-08.md)** + **[roadmap/hybrid-build-packets/](./roadmap/hybrid-build-packets/README.md)** — approved hybrid (ADR-0011) architecture and the small-model build packets that execute it, one gate-checked packet at a time.
 

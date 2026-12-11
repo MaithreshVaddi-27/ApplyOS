@@ -730,6 +730,23 @@ pub async fn fetch_posting_detail(client: &Client, raw_url: &str) -> Result<Post
         _ => {}
     }
 
+    // Arbeitnow detail pages are mostly site chrome; the board API carries
+    // the clean title/company/location/description for the same slug.
+    let host = valid.host_str().unwrap_or("").to_lowercase();
+    if host.contains("arbeitnow.") {
+        if let Some(slug_seg) = segs.last() {
+            if let Ok(rows) = fetch_arbeitnow(client, "").await {
+                if let Some(hit) = rows.into_iter().find(|r| {
+                    r.id == format!("arbeitnow:{slug_seg}")
+                        || r.url.trim_end_matches('/').ends_with(&format!("/{slug_seg}"))
+                }) {
+                    let desc = hit.description.clone().unwrap_or_else(|| "(no description returned)".into());
+                    return Ok(PostingDetail { row: hit, description: desc });
+                }
+            }
+        }
+    }
+
     let portal = format!("{:?}", detected.board).to_lowercase();
     let company = detected.slug.unwrap_or_else(|| "Unknown".into());
     let html = fetch_public_json_text(client, raw_url).await?;

@@ -92,9 +92,12 @@ export async function runSearch(opts: SearchOpts): Promise<number> {
     const url = buildSearchUrl(opts)
     const html = await htmlFetch(url)
     if (!html) {
+      // htmlFetch returns "" only on HTTP 404. The query-shape search URL 404s
+      // for server-side fetches (verified live; see url-reference.md), so this
+      // is bot-gating, not an empty board and not a changed URL shape.
       writeError(
-        `search page came back empty (HTTP 404) at ${url} — Naukri's search URL shape may have changed (see url-reference.md)`,
-        "SEARCH_FAILED",
+        `search page returned HTTP 404 at ${url} (Naukri bot-gates server-side search fetches; see url-reference.md) — retry from a residential IP, use \`detail\` on a known posting URL, or fall back to WebSearch \`site:naukri.com\` queries`,
+        "SEARCH_BLOCKED",
       )
       return 1
     }

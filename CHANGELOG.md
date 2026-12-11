@@ -9,6 +9,28 @@ methodology files tell you which of your customized files a release touched.
 
 ## [Unreleased]
 
+### Changed
+
+- **Documentation rewrite (2026-12-11).** `README.md` rewritten professionally (verified-claims
+  table, quick start, command and coverage references, architecture, verification); setup-guide PDF
+  regenerated from a rewritten, humanized generator (`docs/generate_setup_guide.py`) with current facts
+  (framework version read from `AGENTS.md`, both engines, 13 portal CLIs, current test counts, no
+  forced blank pages). The repository now keeps a single long-lived branch (`main`): Dependabot
+  branches/PRs closed and `.github/dependabot.yml` removed.
+
+### Fixed
+
+- **Profile parity:** TypeScript `validateProfile` now treats JSON `null` as absent for optional
+  fields, matching the Rust validator and legacy Rust-written `profile.json` files.
+- **Naukri CLI:** HTTP 404 on search now reports `SEARCH_BLOCKED` with remediation guidance,
+  matching the documented bot-gating behaviour instead of a generic failure.
+- **Rust `detail`:** Arbeitnow postings resolve through the board API (clean title, company,
+  location, description) instead of the HTML chrome fallback.
+- **Rust `scrape`:** a specific `--market` now warns that it filters registry company seeds only;
+  aggregate boards are collected unfiltered and filtered at rank.
+- **TS `apply`:** pasted-URL postings derive a readable title (and an `-at-<company>` company when
+  the slug states one) instead of presenting a truncated URL as the role.
+
 ## [0.1.0] - 2026-12-11
 
 ### Added

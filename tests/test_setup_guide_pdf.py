@@ -27,7 +27,7 @@ class SetupGuidePdf(unittest.TestCase):
         # The generator fails loudly when the repo moves under it; this pins
         # that the grounding targets still exist (commands, skills, registry).
         text = GENERATOR.read_text(encoding="utf-8")
-        for anchor in (".claude/commands/apply.md", "registry.yaml", "12 portal CLIs"):
+        for anchor in (".claude/commands/apply.md", "registry.yaml", "13 portal CLIs"):
             with self.subTest(anchor=anchor):
                 self.assertIn(anchor, text)
 
@@ -36,7 +36,7 @@ class SetupGuidePdf(unittest.TestCase):
         reader = PdfReader(str(PDF))
         self.assertGreaterEqual(len(reader.pages), 5, "guide collapsed below 5 pages")
         full = "\n".join((p.extract_text() or "") for p in reader.pages)
-        for term in ("ApplyOS", "Prerequisites", "/setup", "JioStar", "Privacy warning",
+        for term in ("ApplyOS", "Prerequisites", "/setup", "applyos-rs", "Privacy warning",
                      "PowerShell", "Contents"):
             with self.subTest(term=term):
                 self.assertIn(term, full)

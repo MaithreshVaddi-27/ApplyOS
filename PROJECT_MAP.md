@@ -1,7 +1,7 @@
 # ApplyOS Project Map
 
 One page that says what every folder is for, what you put where, and where
-results come out. The README's [File structure](README.md#file-structure)
+results come out. The README's [Project structure](README.md#project-structure)
 section carries the short version; this file is the authoritative one.
 
 ## The 30-second version
@@ -84,7 +84,7 @@ See [`input/README.md`](input/README.md) for formats and the step-by-step.
 | `.opencode/` | OpenCode | Command adapters (`command/`) + read-only subagents (`agent/`), thin pointers to `.claude/` specs |
 | `.factory/` | Factory Droid (`droid`) | Read-only custom droids (`droids/*.md`); commands and skills load natively via `.agents/skills/` and `AGENTS.md` |
 | `.codex/` | Codex CLI | Agent mirrors (`agents/*.toml`) |
-| `.github/` | CI | Lint + security guards + Python/TS/Rust suites on 3 OSes + docs/link check + LaTeX smoke (incl. bookworm leg) + isolated binary smoke; tag-gated `release.yml`; Dependabot (`.github/dependabot.yml`) |
+| `.github/` | CI | Lint + security guards + Python/TS/Rust suites on 3 OSes + docs/link check + LaTeX smoke (incl. bookworm leg) + isolated binary smoke; tag-gated `release.yml`; single long-lived branch (`main`) only — no Dependabot branch automation |
 
 The workflow logic lives in the markdown specs (`.claude/commands/` and
 `.claude/skills/`) — they are the implementation. `.agents/skills/<portal>-search/cli/`

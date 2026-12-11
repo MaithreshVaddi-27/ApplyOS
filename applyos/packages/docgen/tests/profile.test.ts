@@ -52,6 +52,23 @@ test("malformed values name the exact field", () => {
   }
 });
 
+test("JSON null counts as absent for optional fields (legacy Rust writer output)", () => {
+  const legacy = {
+    ...valid,
+    phone: null,
+    location: null,
+    summary: null,
+    stage: null,
+    gradYear: null,
+    stipendFloor: null,
+    links: null,
+    salary: { stipendFloor: null, ctcFloor: 6 },
+    education: [{ degree: "B.Tech", school: "U", year: null }],
+  };
+  const r = validateProfile(legacy, false);
+  expect(r.profile.name).toBe("Test Candidate");
+});
+
 test("a bullet without a source warns but does not fail", () => {
   const noSource = { ...valid, experience: [{ ...valid.experience[0], bullets: [{ text: "Built APIs" }] }] };
   const r = validateProfile(noSource, false);

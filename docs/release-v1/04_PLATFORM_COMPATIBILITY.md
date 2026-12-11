@@ -67,3 +67,26 @@ SETUP.md §4 now carries the Windows wizard caveat (README already did).
 Wizard logic is additionally covered end-to-end by a scripted-input Rust
 test (`wizard_end_to_end_and_cancel`) that runs on `windows-latest` in CI;
 the live-terminal interaction itself remains the one unexercised path.
+
+## Addendum 2 — leftover closure evidence (2026-12-11 follow-up)
+
+- **Live scrape timing sample** (Phase H owed item): `scrape --boards arbeitnow
+  --query python` on this machine returned 76 rows in 6.3 s; subsequent
+  `rank` table output shows the plainwords format live. Single-sample,
+  network-dependent, non-reproducible by design — recorded as a data point,
+  not a benchmark.
+- **Walkthrough findings 3–4 fixed:** `init`/`setup` honour `--format json`
+  (envelopes; resume-import report moves into the JSON), and empty-store
+  `rank` in table format prints the next-step hint instead of nothing.
+- **Windows PTY:** dispatch-only `windows-pty-smoke.yml` drives the real
+  binary over ConPTY (pywinpty). Run `48763181431` **passed**: all 13
+  wizard prompts answered over a live Windows console, exit 0,
+  `profile.json` name/email/stage/location/skills asserted. (First
+  dispatch reached prompt 9/13 before a driver-side cp1252/₹ stdout bug,
+  fixed in the driver.)
+- **Flipping resolver (L9):** seam-based rebinding test
+  (`gated_fetch_survives_dns_rebinding_between_check_and_connect`) proves
+  connect uses the gated answer when later resolutions flip private.
+- **Human validation (L2):** protocol + scoring kit ready in
+  `07_HUMAN_VALIDATION_KIT.md`; human sessions remain the one item no
+  agent can complete.

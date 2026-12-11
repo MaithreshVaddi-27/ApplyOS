@@ -95,3 +95,18 @@ accept L2 explicitly, then tag.
 - Still owed (cannot be done by an agent): moderated human validation
   with fresher/student participants (L2), live Windows terminal session
   (L3), true flipping-resolver attack test (L9).
+
+## Addendum 2 — leftover closure (2026-12-11 follow-up)
+
+- Walkthrough findings 3–4 fixed: `init`/`setup` honour `--format json`;
+  empty-store `rank` (table) prints a next-step hint.
+- L9 flipping-resolver: seam test proves connect uses the gated answer
+  when later resolutions flip to private space.
+- L3 Windows PTY: dispatch-only ConPTY smoke (`windows-pty-smoke.yml`)
+  **passed** (run `48763181431`): all 13 wizard prompts answered over a
+  real Windows console, exit 0, `profile.json` fields asserted.
+- Live timing sample: `scrape --boards arbeitnow --query python` → 76 rows
+  in 6.3 s on the auditor machine (single sample, non-reproducible).
+- L2 humans: ready-to-run moderated protocol in
+  `07_HUMAN_VALIDATION_KIT.md`. This is the sole remaining item, and it
+  cannot be completed by an agent without fabricating participants.

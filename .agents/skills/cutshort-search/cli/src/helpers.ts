@@ -8,6 +8,7 @@ export const BASE_URL = "https://cutshort.io"
 const UA = "cutshort-search-cli/1.0 (personal job search; repo: applyos)"
 
 export { writeError } from "../../../cli-shared/src/errors.js"
+import { gatedFetch } from "../../../cli-shared/src/fetch.js"
 import { decodeHtmlEntities } from "../../../cli-shared/src/entities.js"
 export { decodeHtmlEntities }
 
@@ -16,9 +17,8 @@ export async function fetchText(url: string): Promise<string> {
   const maxRetries = 4
   let delay = 600
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    const response = await fetch(url, {
+    const response = await gatedFetch(url, {
       headers: { "User-Agent": UA, Accept: "text/html,application/xhtml+xml" },
-      redirect: "follow",
       signal: AbortSignal.timeout(15000),
     })
     if (response.status === 429 || response.status >= 500) {

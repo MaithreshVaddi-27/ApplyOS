@@ -1,3 +1,4 @@
+import { gatedFetch } from "../../../cli-shared/src/fetch.js"
 // Helper utilities for wayup-cli: fetching with backoff, Next.js / window.__data parsing, error handling.
 
 export const BASE_URL = "https://www.wayup.com"
@@ -30,7 +31,7 @@ export async function fetchWithBackoff(
 ): Promise<Response | null> {
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
-      const res = await fetch(url, {
+      const res = await gatedFetch(url, {
         headers: {
           "User-Agent": USER_AGENT,
           Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",

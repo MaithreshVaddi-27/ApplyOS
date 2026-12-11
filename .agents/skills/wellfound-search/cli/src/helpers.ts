@@ -30,6 +30,7 @@ export interface JobDetail {
 }
 
 export { writeError } from "../../../cli-shared/src/errors.js"
+import { gatedFetch } from "../../../cli-shared/src/fetch.js"
 import { decodeHtmlEntities } from "../../../cli-shared/src/entities.js"
 export { decodeHtmlEntities }
 
@@ -40,7 +41,7 @@ export async function fetchWithBackoff(url: string, retries = 3): Promise<Respon
   while (true) {
     attempt++
     try {
-      const res = await fetch(url, {
+      const res = await gatedFetch(url, {
         headers: {
           "User-Agent": USER_AGENT,
           Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",

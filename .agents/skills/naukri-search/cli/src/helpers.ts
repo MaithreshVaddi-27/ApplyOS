@@ -61,6 +61,7 @@ export function normalizeCardDate(raw: unknown): string | null {
 }
 
 export { writeError } from "../../../cli-shared/src/errors.js"
+import { gatedFetch } from "../../../cli-shared/src/fetch.js"
 import { decodeHtmlEntities } from "../../../cli-shared/src/entities.js"
 export { decodeHtmlEntities }
 import { slugify } from "../../../cli-shared/src/text.js"
@@ -74,7 +75,7 @@ export async function htmlFetch(url: string): Promise<string> {
   const maxRetries = 4
   let delay = 600
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    const response = await fetch(url, {
+    const response = await gatedFetch(url, {
       headers: {
         "User-Agent": UA,
         Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -82,7 +83,6 @@ export async function htmlFetch(url: string): Promise<string> {
         "Cache-Control": "no-cache",
         Pragma: "no-cache",
       },
-      redirect: "follow",
       signal: AbortSignal.timeout(15000),
     })
     if (response.status === 429 || response.status >= 500) {

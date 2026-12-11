@@ -2,6 +2,7 @@
 // HTML stripping, client-side filters, and the shared table/plain formatters.
 // Zero runtime dependencies — Bun globals only.
 
+import { gatedFetch } from "../../../cli-shared/src/fetch.js"
 import type { NormalizedJob } from "./types.js"
 
 export const USER_AGENT =
@@ -17,10 +18,9 @@ export async function fetchJson<T>(
   let lastErr: unknown
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const res = await fetch(url, {
+      const res = await gatedFetch(url, {
         ...init,
-        redirect: "follow",
-        // `...init` must come first: spreading it after `headers` replaced the
+          // `...init` must come first: spreading it after `headers` replaced the
         // whole headers object, so any caller passing init.headers (the ashby,
         // salesforce and workday POST connectors all do) silently dropped the
         // User-Agent and went out unidentified.
@@ -58,10 +58,9 @@ export async function fetchText(
   let lastErr: unknown
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const res = await fetch(url, {
+      const res = await gatedFetch(url, {
         ...init,
-        redirect: "follow",
-        headers: {
+          headers: {
           accept: "text/html,application/xhtml+xml",
           "user-agent": USER_AGENT,
           "accept-language": "en-US,en;q=0.9",

@@ -56,3 +56,57 @@ test("no deadline preserves the ordinary retry policy", async () => {
   expect(res.status).toBe(200);
   expect(calls).toBe(2);
 });
+
+import { gatedFetch, validatePublicUrl } from "../src/fetch";
+
+test("validatePublicUrl blocks private/metadata literal targets incl. unusual forms", () => {
+  for (const u of [
+    "http://2130706433/admin",
+    "http://0x7f000001/admin",
+    "http://127.1/admin",
+    "http://2852039166/latest/meta-data/",
+    "http://[::ffff:7f00:1]/admin",
+    "http://[fe80::1]/",
+    "http://100.64.0.1/",
+    "http://example.com@127.0.0.1/admin",
+    "ftp://example.com/x",
+  ]) {
+    expect(() => validatePublicUrl(u)).toThrow(/blocked SSRF/);
+  }
+  expect(() => validatePublicUrl("https://example.com/jobs")).not.toThrow();
+});
+
+test("gatedFetch follows public redirects manually and blocks private hops", async () => {
+  const seen: string[] = [];
+  const impl = (async (input: string | URL | Request) => {
+    const url = String(input);
+    seen.push(url);
+    if (url.endsWith("/redir-pub")) return new Response("", { status: 302, headers: { location: "https://other.example.test/ok" } });
+    if (url.endsWith("/redir-priv")) return new Response("", { status: 302, headers: { location: "http://169.254.169.254/latest/meta-data/" } });
+    if (url.endsWith("/redir-loop")) return new Response("", { status: 302, headers: { location: "/redir-loop" } });
+    if (url.endsWith("/redir-downgrade")) return new Response("", { status: 302, headers: { location: "http://other.example.test/ok" } });
+    return new Response(JSON.stringify({ url }), { status: 200 });
+  }) as unknown as typeof fetch;
+  const ok = await gatedFetch(impl, "https://boards.example.test/redir-pub");
+  expect(ok.status).toBe(200);
+  expect(seen).toEqual(["https://boards.example.test/redir-pub", "https://other.example.test/ok"]);
+  await expect(gatedFetch(impl, "https://boards.example.test/redir-priv")).rejects.toThrow(/blocked SSRF/);
+  await expect(gatedFetch(impl, "https://boards.example.test/redir-downgrade")).rejects.toThrow(/downgrade/);
+  await expect(gatedFetch(impl, "https://boards.example.test/redir-loop")).rejects.toThrow(/too many/);
+});
+
+test("gatedFetch preserves POST on 307 and downgrades on 302", async () => {
+  const methods: string[] = [];
+  const impl = (async (input: string | URL | Request, init?: RequestInit) => {
+    methods.push(`${init?.method ?? "GET"} ${String(input)}`);
+    if (String(input).endsWith("/m307")) return new Response("", { status: 307, headers: { location: "/echo" } });
+    if (String(input).endsWith("/m302")) return new Response("", { status: 302, headers: { location: "/echo" } });
+    return new Response("echo", { status: 200 });
+  }) as unknown as typeof fetch;
+  await gatedFetch(impl, "https://b.example.test/m307", { method: "POST", body: "{}" });
+  expect(methods).toContain("POST https://b.example.test/m307");
+  expect(methods).toContain("POST https://b.example.test/echo");
+  methods.length = 0;
+  await gatedFetch(impl, "https://b.example.test/m302", { method: "POST", body: "{}" });
+  expect(methods).toContain("GET https://b.example.test/echo");
+});

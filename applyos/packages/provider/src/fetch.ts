@@ -31,6 +31,93 @@ export const PROVIDER_ATTEMPTS = 2;
 /** The base backoff, doubled each attempt, plus jitter. */
 export const PROVIDER_BACKOFF_MS = 500;
 
+// --- SSRF-gated redirects (mirror of cli-shared/src/fetch.ts; the SDK is
+// consumed standalone so it cannot import the shared copy) ---
+function isDisallowedIpv4(host: string): boolean | null {
+  const parts = host.split(".");
+  if (parts.length !== 4 || parts.some((p) => !/^\d+$/.test(p))) return null;
+  const [a, b, c, d] = parts.map(Number);
+  if ([a, b, c, d].some((n) => n > 255)) return null;
+  return (
+    a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) ||
+    (a === 169 && b === 254) || a === 0 || (a === 255 && b === 255 && c === 255 && d === 255) ||
+    (a >= 224 && a <= 239) || (a === 100 && b >= 64 && b <= 127) ||
+    (a === 192 && b === 0 && c === 2) || (a === 198 && (b === 18 || b === 19)) ||
+    (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113)
+  );
+}
+function isDisallowedIpv6(host: string): boolean | null {
+  const h = host.toLowerCase();
+  if (!h.includes(":")) return null;
+  const dotted = h.match(/(\d+\.\d+\.\d+\.\d+)$/);
+  if (dotted && (h.startsWith("::ffff:") || h.startsWith("::"))) return isDisallowedIpv4(dotted[1]) ?? true;
+  const mapped = h.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+  if (mapped) {
+    const hi = parseInt(mapped[1], 16), lo = parseInt(mapped[2], 16);
+    return isDisallowedIpv4(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`) ?? true;
+  }
+  if (h === "::1" || h === "::") return true;
+  const first = parseInt(h.split(":")[0] || "0", 16);
+  return (first & 0xffc0) === 0xfe80 || (first & 0xfe00) === 0xfc00 || first >= 0xff00;
+}
+/** Validate a URL for outbound fetch: http(s) only, no private hosts/IPs. */
+export function validatePublicUrl(raw: string): URL {
+  let url: URL;
+  try { url = new URL(raw); } catch { throw new Error(`blocked SSRF: invalid URL: ${raw}`); }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error(`blocked SSRF: unsupported scheme ${url.protocol} in ${raw}`);
+  }
+  const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+  const trimmed = host.replace(/\.$/, "");
+  if (trimmed === "localhost" || trimmed.endsWith(".localhost") || trimmed.endsWith(".local") || trimmed.endsWith(".internal")) {
+    throw new Error(`blocked SSRF: private hostname ${host} in ${raw}`);
+  }
+  if (isDisallowedIpv4(trimmed) || isDisallowedIpv6(host)) {
+    throw new Error(`blocked SSRF: private/metadata IP ${host} in ${raw}`);
+  }
+  return url;
+}
+function toHeaderRecord(h: RequestInit["headers"]): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!h) return out;
+  if (h instanceof Headers) h.forEach((v, k) => { out[k] = v; });
+  else if (Array.isArray(h)) for (const [k, v] of h) out[k] = v;
+  else Object.assign(out, h);
+  return out;
+}
+function deleteHeader(rec: Record<string, string>, name: string): void {
+  for (const k of Object.keys(rec)) if (k.toLowerCase() === name) delete rec[k];
+}
+
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+/** Manual per-hop validated redirects (see cli-shared/src/fetch.ts). */
+export async function gatedFetch(fetchImpl: typeof fetch, url: string, init: RequestInit = {}): Promise<Response> {
+  let current = validatePublicUrl(url);
+  let method = (init.method ?? "GET").toUpperCase();
+  let body = init.body ?? undefined;
+  const baseHeaders = toHeaderRecord(init.headers);
+  for (let hop = 0; hop <= 5; hop++) {
+    const headers = { ...baseHeaders };
+    if (method === "GET" || method === "HEAD") { deleteHeader(headers, "content-type"); deleteHeader(headers, "content-length"); }
+    const res = await fetchImpl(current, { ...init, method, body, headers, redirect: "manual" });
+    if (!REDIRECT_STATUSES.has(res.status)) return res;
+    const location = res.headers?.get?.("location");
+    void res.body?.cancel?.()?.catch(() => {});
+    if (!location) return res;
+    if (hop >= 5) throw new Error(`blocked SSRF: too many HTTP redirects for ${url}`);
+    let next: URL;
+    try { next = validatePublicUrl(new URL(location, current).toString()); }
+    catch (e) { throw new Error(`blocked SSRF redirect target: ${e instanceof Error ? e.message : String(e)}`); }
+    if (current.protocol === "https:" && next.protocol === "http:") {
+      throw new Error(`blocked SSRF redirect downgrade: https -> http for ${url}`);
+    }
+    if (next.host !== current.host) { deleteHeader(baseHeaders, "authorization"); deleteHeader(baseHeaders, "cookie"); }
+    if (res.status !== 307 && res.status !== 308) { method = "GET"; body = undefined; }
+    current = next;
+  }
+  throw new Error(`blocked SSRF: too many HTTP redirects for ${url}`);
+}
+
 export interface FetchOptions {
   /** Extra headers, merged over the defaults. */
   readonly headers?: Record<string, string>;
@@ -121,7 +208,7 @@ export async function providerFetch(url: string, options: FetchOptions = {}): Pr
     const remaining = deadline === null ? timeoutMs : Math.max(1, Math.min(timeoutMs, deadline - Date.now()));
     try {
       const res = await withDeadline(
-        doFetch(url, {
+        gatedFetch(doFetch, url, {
           method: options.method ?? "GET",
           body: options.body,
           headers: {

@@ -9,6 +9,7 @@ export const DETAIL_URL =
   "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting"
 
 export { writeError } from "../../../cli-shared/src/errors.js"
+import { gatedFetch } from "../../../cli-shared/src/fetch.js"
 import { decodeHtmlEntities } from "../../../cli-shared/src/entities.js"
 export { decodeHtmlEntities }
 
@@ -20,14 +21,13 @@ export async function htmlFetch(url: string): Promise<string> {
   const maxRetries = 6
   let delay = 500
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
-    const response = await fetch(url, {
+    const response = await gatedFetch(url, {
       headers: {
         "User-Agent": UA,
         Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
         "Accept-Language": "en-US,en;q=0.9",
         "X-Requested-With": "XMLHttpRequest",
       },
-      redirect: "follow",
       signal: AbortSignal.timeout(15000),
     })
     if (response.status === 429 || response.status >= 500) {

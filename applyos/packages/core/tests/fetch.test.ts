@@ -44,13 +44,13 @@ describe("fetchText", () => {
 
 describe("fetchJson", () => {
   test("sends the canonical UA, like fetchText", async () => {
-    let sent: Record<string, string> | undefined;
+    const box: { ua: string | null } = { ua: null };
     globalThis.fetch = (async (_url: string, init?: RequestInit) => {
-      sent = init?.headers as unknown as Record<string, string>;
+      box.ua = new Headers(init?.headers).get("User-Agent");
       return new Response("{}", { status: 200 });
     }) as unknown as typeof fetch;
     await fetchJson("https://example.com/api");
-    expect(sent?.["User-Agent"]).toBe(UA);
+    expect(box.ua).toBe(UA);
   });
 
   test("a network failure names the URL, as fetchText does", async () => {
@@ -94,13 +94,13 @@ describe("fetchJson", () => {
   });
 
   test("a caller header wins over the default UA", async () => {
-    let sent: Record<string, string> | undefined;
+    const box: { ua: string | null } = { ua: null };
     globalThis.fetch = (async (_url: string, init?: RequestInit) => {
-      sent = init?.headers as unknown as Record<string, string>;
+      box.ua = new Headers(init?.headers).get("User-Agent");
       return new Response("{}", { status: 200 });
     }) as unknown as typeof fetch;
     await fetchJson("https://example.com/api", { init: { headers: { "User-Agent": "custom/1" } } });
-    expect(sent?.["User-Agent"]).toBe("custom/1");
+    expect(box.ua).toBe("custom/1");
   });
 });
 
@@ -266,5 +266,31 @@ describe("retry policy", () => {
       expect(calls).toBe(1);
       expect(clock.waits).toEqual([]);
     }
+  });
+});
+
+describe("SSRF-gated redirects (core fetch)", () => {
+  test("redirect to a metadata literal is blocked before connecting", async () => {
+    const seen: string[] = [];
+    const fetchImpl = (async (input: string | URL | Request) => {
+      seen.push(String(input));
+      return new Response("", { status: 302, headers: { location: "http://169.254.169.254/latest/meta-data/" } });
+    }) as unknown as typeof fetch;
+    await expect(fetchText("https://boards.example.test/jobs", { fetchImpl, retries: 0 })).rejects.toThrow(/blocked SSRF/);
+    expect(seen).toEqual(["https://boards.example.test/jobs"]);
+  });
+
+  test("public redirect is followed and final body returned", async () => {
+    const fetchImpl = (async (input: string | URL | Request) => {
+      const u = String(input);
+      if (u.endsWith("/start")) return new Response("", { status: 301, headers: { location: "/final" } });
+      return new Response("hello", { status: 200 });
+    }) as unknown as typeof fetch;
+    const { text } = await fetchText("https://boards.example.test/start", { fetchImpl, retries: 0 });
+    expect(text).toBe("hello");
+  });
+
+  test("literal private URLs are refused at the gate", async () => {
+    await expect(fetchText("http://2130706433/admin", { retries: 0 })).rejects.toThrow(/blocked SSRF/);
   });
 });

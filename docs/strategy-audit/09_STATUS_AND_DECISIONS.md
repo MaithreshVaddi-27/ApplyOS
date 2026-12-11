@@ -106,5 +106,6 @@ sweep then aligned the current-facing docs (README badge/stack status,
 pin references, eight seeded companies) and added
 [`strategy-audit/README.md`](README.md) so dated snapshots are not mistaken
 for the live backlog. Remaining gates are evidence-transfer only: remote
-CI on the committed tree (incl. the bookworm TeX leg) and the first
+CI on the committed tree (bookworm TeX leg verified by dispatch,
+run 48728559232) and the first
 executed release tag.

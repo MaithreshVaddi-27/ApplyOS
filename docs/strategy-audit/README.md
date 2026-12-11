@@ -40,12 +40,14 @@ and the addenda of 2026-12-11 in `09`, `14_SECURITY_REAUDIT.md`, `16`, and
 
 1. **First release tag** — `.github/workflows/release.yml` is wired but
    unexecuted; remote CI on `main` is green, including all three
-   `binary-smoke` legs and (pending the dispatched run) the bookworm TeX leg.
+   `binary-smoke` legs, and the bookworm TeX leg completed successfully
+   via `workflow_dispatch` (run 48728559232 on `107097d`).
 2. **D-A12 refusal-list confirmation** — applied at its §11 default,
    awaiting explicit maintainer confirmation.
 3. **Eval corpus growth (D-A13)** — needs maintainer labelling; deliberately
    not automatable.
-4. **Bookworm TeX leg** — runs on weekly schedule / manual dispatch only.
+4. **Bookworm TeX leg cadence** — verified by dispatch on 2026-12-11; on
+   pushes it remains schedule/dispatch-only by design (skipped, not failed).
 
 Everything else in this pack is either implemented with regression tests
 (see `13_IMPLEMENTATION_LOG.md`) or closed by the 2026-12-11 addenda.

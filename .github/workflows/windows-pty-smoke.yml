@@ -1,0 +1,30 @@
+# Manual-dispatch live Windows terminal smoke for the guided setup wizard.
+#
+# Push CI has no PTY harness, so the interactive wizard path on Windows is
+# otherwise unexercised (prompt logic is unit-tested on all three OSes).
+# This workflow drives the real binary over a ConPTY (pywinpty) with
+# scripted answers and asserts the written profile.json. Dispatch-only by
+# design: `gh workflow run windows-pty-smoke.yml --ref main`.
+name: Windows PTY smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pty-smoke:
+    name: Guided setup over ConPTY (windows-latest)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - name: Build release binary
+        working-directory: applyos-rs
+        run: cargo build --release --locked --workspace
+      - name: Install pywinpty
+        run: pip install pywinpty
+      - name: Drive guided setup over a real PTY
+        shell: pwsh
+        run: python scripts/windows_pty_smoke.py applyos-rs/target/release/applyos-rs.exe pty-work

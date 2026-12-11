@@ -49,9 +49,10 @@ export function runGatesEval(items: any[]): EvalResult {
       reject++;
       if (result.pass === true) {
         rejectAccepted++;
-        for (const gate of ["eligibility", "language", "location", "batch"]) {
-          (perGate[gate] ??= { falseReject: 0, falseAccept: 0, flags: 0 }).falseAccept++;
-        }
+        // Phase A: a false accept is recorded per item, not smeared across
+        // every hard gate — the old attribution claimed eligibility misses
+        // for seniority cases (ADR-0012: no seniority veto by design).
+        (perGate[`item:${item.id}`] ??= { falseReject: 0, falseAccept: 0, flags: 0 }).falseAccept++;
       }
     }
   }

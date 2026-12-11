@@ -3,57 +3,226 @@
     {
       "name": "all scored: weights sum to 1 and contributions sum to the score",
       "inputs": [
-        { "name": "technical", "canonicalWeight": 0.3, "raw": 0.9, "evidence": "python appears in the posting" },
-        { "name": "experience", "canonicalWeight": 0.2, "raw": 0.6, "evidence": "Backend Engineer" },
-        { "name": "behavioral", "canonicalWeight": 0.15, "raw": 0.8, "evidence": "collaborative team" },
-        { "name": "career", "canonicalWeight": 0.35, "raw": 0.7, "evidence": "backend trajectory" }
+        {
+          "name": "technical",
+          "canonicalWeight": 0.3,
+          "raw": 0.9,
+          "evidence": "python appears in the posting"
+        },
+        {
+          "name": "experience",
+          "canonicalWeight": 0.2,
+          "raw": 0.6,
+          "evidence": "Backend Engineer"
+        },
+        {
+          "name": "behavioral",
+          "canonicalWeight": 0.15,
+          "raw": 0.8,
+          "evidence": "collaborative team"
+        },
+        {
+          "name": "career",
+          "canonicalWeight": 0.35,
+          "raw": 0.7,
+          "evidence": "backend trajectory"
+        }
       ],
       "expected_score": 76,
       "expected": [
-        { "name": "technical", "status": "scored", "weight": 0.3, "contribution": 0.27 },
-        { "name": "experience", "status": "scored", "weight": 0.2, "contribution": 0.12 },
-        { "name": "behavioral", "status": "scored", "weight": 0.15, "contribution": 0.12 },
-        { "name": "career", "status": "scored", "weight": 0.35, "contribution": 0.245 }
+        {
+          "name": "technical",
+          "status": "scored",
+          "weight": 0.3,
+          "contribution": 0.27
+        },
+        {
+          "name": "experience",
+          "status": "scored",
+          "weight": 0.2,
+          "contribution": 0.12
+        },
+        {
+          "name": "behavioral",
+          "status": "scored",
+          "weight": 0.15,
+          "contribution": 0.12
+        },
+        {
+          "name": "career",
+          "status": "scored",
+          "weight": 0.35,
+          "contribution": 0.245
+        }
       ]
     },
     {
       "name": "unevaluated dimensions keep canonical weight and contribute 0 (ADR-0012)",
       "inputs": [
-        { "name": "technical", "canonicalWeight": 0.3, "raw": 1, "evidence": "python" },
-        { "name": "experience", "canonicalWeight": 0.2, "raw": 1, "evidence": "" },
-        { "name": "behavioral", "canonicalWeight": 0.15, "raw": 1, "evidence": "" },
-        { "name": "career", "canonicalWeight": 0.35, "raw": 1, "evidence": "backend" }
+        {
+          "name": "technical",
+          "canonicalWeight": 0.3,
+          "raw": 1,
+          "evidence": "python"
+        },
+        {
+          "name": "experience",
+          "canonicalWeight": 0.2,
+          "raw": 1,
+          "evidence": ""
+        },
+        {
+          "name": "behavioral",
+          "canonicalWeight": 0.15,
+          "raw": 1,
+          "evidence": ""
+        },
+        {
+          "name": "career",
+          "canonicalWeight": 0.35,
+          "raw": 1,
+          "evidence": "backend"
+        }
       ],
       "expected_score": 65,
       "expected": [
-        { "name": "technical", "status": "scored", "weight": 0.3, "contribution": 0.3 },
-        { "name": "experience", "status": "not evaluated", "weight": 0.2, "contribution": 0 },
-        { "name": "behavioral", "status": "not evaluated", "weight": 0.15, "contribution": 0 },
-        { "name": "career", "status": "scored", "weight": 0.35, "contribution": 0.35 }
+        {
+          "name": "technical",
+          "status": "scored",
+          "weight": 0.3,
+          "contribution": 0.3
+        },
+        {
+          "name": "experience",
+          "status": "not evaluated",
+          "weight": 0.2,
+          "contribution": 0
+        },
+        {
+          "name": "behavioral",
+          "status": "not evaluated",
+          "weight": 0.15,
+          "contribution": 0
+        },
+        {
+          "name": "career",
+          "status": "scored",
+          "weight": 0.35,
+          "contribution": 0.35
+        }
       ]
     },
     {
       "name": "no evidence anywhere: everything not evaluated, score zero",
       "inputs": [
-        { "name": "technical", "canonicalWeight": 0.3, "raw": 1, "evidence": "" },
-        { "name": "career", "canonicalWeight": 0.35, "raw": 1, "evidence": "  " }
+        {
+          "name": "technical",
+          "canonicalWeight": 0.3,
+          "raw": 1,
+          "evidence": ""
+        },
+        {
+          "name": "career",
+          "canonicalWeight": 0.35,
+          "raw": 1,
+          "evidence": "  "
+        }
       ],
       "expected_score": 0,
       "expected": [
-        { "name": "technical", "status": "not evaluated", "weight": 0.3, "contribution": 0 },
-        { "name": "career", "status": "not evaluated", "weight": 0.35, "contribution": 0 }
+        {
+          "name": "technical",
+          "status": "not evaluated",
+          "weight": 0.3,
+          "contribution": 0
+        },
+        {
+          "name": "career",
+          "status": "not evaluated",
+          "weight": 0.35,
+          "contribution": 0
+        }
       ]
     },
     {
       "name": "zero-weight scored dimension contributes nothing but stays scored",
       "inputs": [
-        { "name": "technical", "canonicalWeight": 0, "raw": 1, "evidence": "x" },
-        { "name": "career", "canonicalWeight": 1, "raw": 0.5, "evidence": "y" }
+        {
+          "name": "technical",
+          "canonicalWeight": 0,
+          "raw": 1,
+          "evidence": "x"
+        },
+        {
+          "name": "career",
+          "canonicalWeight": 1,
+          "raw": 0.5,
+          "evidence": "y"
+        }
       ],
       "expected_score": 50,
       "expected": [
-        { "name": "technical", "status": "scored", "weight": 0, "contribution": 0 },
-        { "name": "career", "status": "scored", "weight": 1, "contribution": 0.5 }
+        {
+          "name": "technical",
+          "status": "scored",
+          "weight": 0,
+          "contribution": 0
+        },
+        {
+          "name": "career",
+          "status": "scored",
+          "weight": 1,
+          "contribution": 0.5
+        }
+      ]
+    },
+    {
+      "name": "Phase E: judgment source labelled, unevaluated source none",
+      "inputs": [
+        {
+          "name": "technical",
+          "canonicalWeight": 0.35,
+          "raw": 1,
+          "evidence": "Python"
+        },
+        {
+          "name": "behavioral",
+          "canonicalWeight": 0.15,
+          "raw": 0.8,
+          "evidence": "small team role",
+          "source": "judgment"
+        },
+        {
+          "name": "career",
+          "canonicalWeight": 0.3,
+          "raw": 0.9,
+          "evidence": "",
+          "source": "judgment"
+        }
+      ],
+      "expected_score": 47,
+      "expected": [
+        {
+          "name": "technical",
+          "status": "scored",
+          "weight": 0.35,
+          "contribution": 0.35,
+          "source": "deterministic"
+        },
+        {
+          "name": "behavioral",
+          "status": "scored",
+          "weight": 0.15,
+          "contribution": 0.12,
+          "source": "judgment"
+        },
+        {
+          "name": "career",
+          "status": "not evaluated",
+          "weight": 0.3,
+          "contribution": 0,
+          "source": "none"
+        }
       ]
     }
   ]

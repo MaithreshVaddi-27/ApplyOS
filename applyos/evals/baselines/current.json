@@ -1,12 +1,12 @@
 {
-  "corpusHash": "e7382f1dbfb2bf33",
+  "corpusHash": "1251a88be80bfe85",
   "modelVersion": "1.0.0",
-  "measured": "2026-12-03",
+  "measured": "2026-12-11",
   "suites": {
     "gates": {
       "metrics": {
         "falseRejectRate": 0,
-        "falseAcceptRate": 0.2,
+        "falseAcceptRate": 0.23076923076923078,
         "flagPrecision": 1
       },
       "tolerance": {
@@ -29,11 +29,11 @@
     },
     "documents": {
       "metrics": {
-        "claimInPdfRate": 0.8,
-        "ungroundedRate": 0.3333333333333333,
-        "gapPreservationRate": 0.6666666666666666,
-        "pageBudgetCompliance": 0.6666666666666666,
-        "atsExtractability": 1
+        "claimInPdfRate": 0.7142857142857143,
+        "ungroundedRate": 0.4,
+        "gapPreservationRate": 0.6,
+        "pageBudgetCompliance": 0.6,
+        "atsExtractability": 0.8
       },
       "tolerance": {
         "claimInPdfRate": 0.02,
@@ -48,13 +48,23 @@
         "spearman": 1,
         "topKOverlap": 1,
         "bandChurn": 0,
-        "scoreSigma": 0
+        "scoreSigma": 0,
+        "precisionAt3": 1,
+        "recallAt3": 0.2727272727272727,
+        "precisionAt5": 0.8,
+        "recallAt5": 0.36363636363636365,
+        "abstentionRate": 1
       },
       "tolerance": {
         "spearman": 0.02,
         "topKOverlap": 0.02,
         "bandChurn": 0.02,
-        "scoreSigma": 0.5
+        "scoreSigma": 0.5,
+        "precisionAt3": 0.02,
+        "recallAt3": 0.02,
+        "precisionAt5": 0.02,
+        "recallAt5": 0.02,
+        "abstentionRate": 0.02
       }
     }
   }

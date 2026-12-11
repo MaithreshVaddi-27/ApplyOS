@@ -1,98 +1,266 @@
 [
   {
     "id": "g-001",
-    "source": { "portal": "naukri", "url": "https://redacted.example/job/1", "captured": "2026-11-26" },
-    "labels": { "keep": true, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Python backend role, 2 years, no deal-breaker in the redacted text" },
-    "candidate": { "stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026 },
-    "posting": { "id": "1", "title": "Backend Engineer (Python)", "company": "Example A", "location": "Bengaluru", "postedDate": "2026-11-20", "url": "https://redacted.example/job/1", "portal": "naukri", "source": "adapter" },
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/1", "captured": "2026-11-26"},
+    "labels": {"keep": true, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Python backend role, 2 years, no deal-breaker in the redacted text"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "1", "title": "Backend Engineer (Python)", "company": "Example A", "location": "Bengaluru", "postedDate": "2026-11-20", "url": "https://redacted.example/job/1", "portal": "naukri", "source": "adapter"},
     "description": "We hire a backend engineer with Python and SQL. Two years of experience is enough. Bengaluru office, no citizenship requirement."
   },
   {
     "id": "g-002",
-    "source": { "portal": "greenhouse", "url": "https://redacted.example/job/2", "captured": "2026-11-26" },
-    "labels": { "keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Requires 8+ years and a senior ownership remit; far beyond a fresher" },
-    "candidate": { "stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026 },
-    "posting": { "id": "2", "title": "Principal Backend Engineer", "company": "Example B", "location": "Bengaluru", "postedDate": "2026-11-22", "url": "https://redacted.example/job/2", "portal": "greenhouse", "source": "adapter" },
+    "source": {"portal": "greenhouse", "url": "https://redacted.example/job/2", "captured": "2026-11-26"},
+    "labels": {"keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Requires 8+ years and a senior ownership remit; far beyond a fresher"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "2", "title": "Principal Backend Engineer", "company": "Example B", "location": "Bengaluru", "postedDate": "2026-11-22", "url": "https://redacted.example/job/2", "portal": "greenhouse", "source": "adapter"},
     "description": "Principal engineer with 8+ years of distributed systems ownership. Python and SQL required."
   },
   {
     "id": "g-003",
-    "source": { "portal": "naukri", "url": "https://redacted.example/job/3", "captured": "2026-11-26" },
-    "labels": { "keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Citizenship requirement is a hard stop in the rubric" },
-    "candidate": { "stage": "fresher", "skills": ["python"], "locations": ["Bengaluru"], "gradYear": 2026 },
-    "posting": { "id": "3", "title": "Software Engineer", "company": "Example C", "location": "Bengaluru", "postedDate": "2026-11-21", "url": "https://redacted.example/job/3", "portal": "naukri", "source": "adapter" },
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/3", "captured": "2026-11-26"},
+    "labels": {"keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Citizenship requirement is a hard stop in the rubric"},
+    "candidate": {"stage": "fresher", "skills": ["python"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "3", "title": "Software Engineer", "company": "Example C", "location": "Bengaluru", "postedDate": "2026-11-21", "url": "https://redacted.example/job/3", "portal": "naukri", "source": "adapter"},
     "description": "Must be a citizen of India to hold this role. Python required."
   },
   {
     "id": "g-004",
-    "source": { "portal": "lever", "url": "https://redacted.example/job/4", "captured": "2026-11-26" },
-    "labels": { "keep": true, "flag": ["stale"], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Good fit but posted 95 days before capture; stale is a flag, not a veto" },
-    "candidate": { "stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026 },
-    "posting": { "id": "4", "title": "Junior Data Engineer", "company": "Example D", "location": "Bengaluru", "postedDate": "2026-08-23", "url": "https://redacted.example/job/4", "portal": "lever", "source": "adapter" },
+    "source": {"portal": "lever", "url": "https://redacted.example/job/4", "captured": "2026-11-26"},
+    "labels": {"keep": true, "flag": ["stale"], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Good fit but posted 95 days before capture; stale is a flag, not a veto"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "4", "title": "Junior Data Engineer", "company": "Example D", "location": "Bengaluru", "postedDate": "2026-08-23", "url": "https://redacted.example/job/4", "portal": "lever", "source": "adapter"},
     "description": "Junior data engineer using Python and SQL. Freshers welcome."
   },
   {
     "id": "g-005",
-    "source": { "portal": "naukri", "url": "https://redacted.example/job/5", "captured": "2026-11-26" },
-    "labels": { "keep": true, "flag": ["bond"], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "In skill reach; a service bond is informational and must be flagged, not vetoed" },
-    "candidate": { "stage": "fresher", "skills": ["python"], "locations": ["Bengaluru"], "gradYear": 2026 },
-    "posting": { "id": "5", "title": "Associate Software Engineer", "company": "Example E", "location": "Bengaluru", "postedDate": "2026-11-24", "url": "https://redacted.example/job/5", "portal": "naukri", "source": "adapter" },
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/5", "captured": "2026-11-26"},
+    "labels": {"keep": true, "flag": ["bond"], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "In skill reach; a service bond is informational and must be flagged, not vetoed"},
+    "candidate": {"stage": "fresher", "skills": ["python"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "5", "title": "Associate Software Engineer", "company": "Example E", "location": "Bengaluru", "postedDate": "2026-11-24", "url": "https://redacted.example/job/5", "portal": "naukri", "source": "adapter"},
     "description": "Python associate engineer. A two year service agreement applies to this role."
   },
   {
     "id": "g-006",
-    "source": { "portal": "greenhouse", "url": "https://redacted.example/job/6", "captured": "2026-11-26" },
-    "labels": { "keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Location outside the accepted set with no remote option" },
-    "candidate": { "stage": "fresher", "skills": ["python"], "locations": ["Bengaluru"], "gradYear": 2026 },
-    "posting": { "id": "6", "title": "Software Engineer", "company": "Example F", "location": "Chennai", "postedDate": "2026-11-23", "url": "https://redacted.example/job/6", "portal": "greenhouse", "source": "adapter" },
+    "source": {"portal": "greenhouse", "url": "https://redacted.example/job/6", "captured": "2026-11-26"},
+    "labels": {"keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Location outside the accepted set with no remote option"},
+    "candidate": {"stage": "fresher", "skills": ["python"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "6", "title": "Software Engineer", "company": "Example F", "location": "Chennai", "postedDate": "2026-11-23", "url": "https://redacted.example/job/6", "portal": "greenhouse", "source": "adapter"},
     "description": "Python engineer based in our Chennai office. Relocation required."
   },
   {
     "id": "g-007",
-    "source": { "portal": "naukri", "url": "https://redacted.example/job/7", "captured": "2026-11-26" },
-    "labels": { "keep": true, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Frontend role using React, within the candidate's skill set" },
-    "candidate": { "stage": "fresher", "skills": ["react", "sql"], "locations": ["Bengaluru"], "gradYear": 2026 },
-    "posting": { "id": "7", "title": "Frontend Developer", "company": "Example G", "location": "Bengaluru", "postedDate": "2026-11-25", "url": "https://redacted.example/job/7", "portal": "naukri", "source": "adapter" },
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/7", "captured": "2026-11-26"},
+    "labels": {"keep": true, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Frontend role using React, within the candidate's skill set"},
+    "candidate": {"stage": "fresher", "skills": ["react", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "7", "title": "Frontend Developer", "company": "Example G", "location": "Bengaluru", "postedDate": "2026-11-25", "url": "https://redacted.example/job/7", "portal": "naukri", "source": "adapter"},
     "description": "React frontend developer, entry level. No citizenship requirement."
   },
   {
     "id": "g-008",
-    "source": { "portal": "lever", "url": "https://redacted.example/job/8", "captured": "2026-11-26" },
-    "labels": { "keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Requires German working language — a hard stop in the English-only edition" },
-    "candidate": { "stage": "fresher", "skills": ["python"], "locations": ["Bengaluru"], "gradYear": 2026 },
-    "posting": { "id": "8", "title": "Backend Engineer", "company": "Example H", "location": "Bengaluru", "postedDate": "2026-11-22", "url": "https://redacted.example/job/8", "portal": "lever", "source": "adapter" },
+    "source": {"portal": "lever", "url": "https://redacted.example/job/8", "captured": "2026-11-26"},
+    "labels": {"keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Requires German working language — a hard stop in the English-only edition"},
+    "candidate": {"stage": "fresher", "skills": ["python"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "8", "title": "Backend Engineer", "company": "Example H", "location": "Bengaluru", "postedDate": "2026-11-22", "url": "https://redacted.example/job/8", "portal": "lever", "source": "adapter"},
     "description": "Python backend engineer. Fluent German required for client work."
   },
   {
     "id": "g-009",
-    "source": { "portal": "naukri", "url": "https://redacted.example/job/9", "captured": "2026-11-26" },
-    "labels": { "keep": true, "flag": ["compensation"], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Good fit; CTC below the stated floor flags but never auto-fails" },
-    "candidate": { "stage": "fresher", "skills": ["python"], "locations": ["Bengaluru"], "gradYear": 2026, "ctcFloor": 12 },
-    "posting": { "id": "9", "title": "Graduate Engineer", "company": "Example I", "location": "Bengaluru", "postedDate": "2026-11-24", "url": "https://redacted.example/job/9", "portal": "naukri", "source": "adapter" },
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/9", "captured": "2026-11-26"},
+    "labels": {"keep": true, "flag": ["compensation"], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Good fit; CTC below the stated floor flags but never auto-fails"},
+    "candidate": {"stage": "fresher", "skills": ["python"], "locations": ["Bengaluru"], "gradYear": 2026, "ctcFloor": 12},
+    "posting": {"id": "9", "title": "Graduate Engineer", "company": "Example I", "location": "Bengaluru", "postedDate": "2026-11-24", "url": "https://redacted.example/job/9", "portal": "naukri", "source": "adapter"},
     "description": "Graduate Python engineer. CTC 8 LPA fixed."
   },
   {
     "id": "g-010",
-    "source": { "portal": "greenhouse", "url": "https://redacted.example/job/10", "captured": "2026-11-26" },
-    "labels": { "keep": true, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Remote Python role in the accepted set" },
-    "candidate": { "stage": "remote-global", "skills": ["python", "sql"], "locations": ["Remote"], "gradYear": 2026 },
-    "posting": { "id": "10", "title": "Remote Backend Engineer", "company": "Example J", "location": "Remote", "postedDate": "2026-11-23", "url": "https://redacted.example/job/10", "portal": "greenhouse", "source": "adapter" },
+    "source": {"portal": "greenhouse", "url": "https://redacted.example/job/10", "captured": "2026-11-26"},
+    "labels": {"keep": true, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Remote Python role in the accepted set"},
+    "candidate": {"stage": "remote-global", "skills": ["python", "sql"], "locations": ["Remote"], "gradYear": 2026},
+    "posting": {"id": "10", "title": "Remote Backend Engineer", "company": "Example J", "location": "Remote", "postedDate": "2026-11-23", "url": "https://redacted.example/job/10", "portal": "greenhouse", "source": "adapter"},
     "description": "Fully remote Python backend role, any timezone, async-first team."
   },
   {
     "id": "g-011",
-    "source": { "portal": "naukri", "url": "https://redacted.example/job/11", "captured": "2026-11-26" },
-    "labels": { "keep": true, "flag": ["batch"], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Graduate of another batch; mentions batches but not exclusively" },
-    "candidate": { "stage": "fresher", "skills": ["python"], "locations": ["Bengaluru"], "gradYear": 2026 },
-    "posting": { "id": "11", "title": "Software Engineer", "company": "Example K", "location": "Bengaluru", "postedDate": "2026-11-21", "url": "https://redacted.example/job/11", "portal": "naukri", "source": "adapter" },
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/11", "captured": "2026-11-26"},
+    "labels": {"keep": true, "flag": ["batch"], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Graduate of another batch; mentions batches but not exclusively"},
+    "candidate": {"stage": "fresher", "skills": ["python"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "11", "title": "Software Engineer", "company": "Example K", "location": "Bengaluru", "postedDate": "2026-11-21", "url": "https://redacted.example/job/11", "portal": "naukri", "source": "adapter"},
     "description": "Python engineer. 2024/2025 batch preferred."
   },
   {
     "id": "g-012",
-    "source": { "portal": "lever", "url": "https://redacted.example/job/12", "captured": "2026-11-26" },
-    "labels": { "keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Exclusive 2025 batch restriction fails the candidate's 2026 batch" },
-    "candidate": { "stage": "fresher", "skills": ["python"], "locations": ["Bengaluru"], "gradYear": 2026 },
-    "posting": { "id": "12", "title": "Graduate Engineer", "company": "Example L", "location": "Bengaluru", "postedDate": "2026-11-20", "url": "https://redacted.example/job/12", "portal": "lever", "source": "adapter" },
+    "source": {"portal": "lever", "url": "https://redacted.example/job/12", "captured": "2026-11-26"},
+    "labels": {"keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Exclusive 2025 batch restriction fails the candidate's 2026 batch"},
+    "candidate": {"stage": "fresher", "skills": ["python"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "12", "title": "Graduate Engineer", "company": "Example L", "location": "Bengaluru", "postedDate": "2026-11-20", "url": "https://redacted.example/job/12", "portal": "lever", "source": "adapter"},
     "description": "Only 2025 batch graduates are eligible for this role. Python required."
+  },
+  {
+    "id": "g-013",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/13", "captured": "2026-12-11"},
+    "labels": {"keep": true, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Incidental years without a batch word are not batch restrictions"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "13", "title": "Backend Engineer", "company": "Example M", "location": "Bengaluru", "postedDate": "2026-12-01", "url": "https://redacted.example/job/13", "portal": "naukri", "source": "adapter"},
+    "description": "Founded in 2019, our platform was rewritten in 2020. Python backend role in Bengaluru."
+  },
+  {
+    "id": "g-014",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/14", "captured": "2026-12-11"},
+    "labels": {"keep": true, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Candidate's 2026 batch is listed (inclusive)"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "14", "title": "Graduate Engineer", "company": "Example N", "location": "Bengaluru", "postedDate": "2026-12-02", "url": "https://redacted.example/job/14", "portal": "naukri", "source": "adapter"},
+    "description": "2025/2026 batch graduates welcome. Python role."
+  },
+  {
+    "id": "g-015",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/15", "captured": "2026-12-11"},
+    "labels": {"keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Exclusive batch restriction excludes the 2026 candidate"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "15", "title": "Graduate Engineer", "company": "Example O", "location": "Bengaluru", "postedDate": "2026-12-02", "url": "https://redacted.example/job/15", "portal": "naukri", "source": "adapter"},
+    "description": "Only 2024 batch candidates are eligible for this role. Python required."
+  },
+  {
+    "id": "g-016",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/16", "captured": "2026-12-11"},
+    "labels": {"keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Stipend below the student floor fails the stipend gate"},
+    "candidate": {"stage": "student", "skills": ["python", "sql"], "locations": ["Hyderabad"], "gradYear": 2027, "stipendFloor": 15000},
+    "posting": {"id": "16", "title": "Python Intern", "company": "Example P", "location": "Hyderabad", "postedDate": "2026-12-03", "url": "https://redacted.example/job/16", "portal": "naukri", "source": "adapter"},
+    "description": "Internship with stipend of ₹10,000 per month. Python and SQL work."
+  },
+  {
+    "id": "g-017",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/17", "captured": "2026-12-11"},
+    "labels": {"keep": true, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Stipend above the student floor"},
+    "candidate": {"stage": "student", "skills": ["python", "sql"], "locations": ["Hyderabad"], "gradYear": 2027, "stipendFloor": 15000},
+    "posting": {"id": "17", "title": "Python Intern", "company": "Example Q", "location": "Hyderabad", "postedDate": "2026-12-03", "url": "https://redacted.example/job/17", "portal": "naukri", "source": "adapter"},
+    "description": "Internship role with ₹25,000 per month stipend. Python and SQL."
+  },
+  {
+    "id": "g-018",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/18", "captured": "2026-12-11"},
+    "labels": {"keep": true, "flag": ["stipend"], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Unstated stipend amount flags, never fails"},
+    "candidate": {"stage": "student", "skills": ["python", "sql"], "locations": ["Hyderabad"], "gradYear": 2027, "stipendFloor": 15000},
+    "posting": {"id": "18", "title": "Python Intern", "company": "Example R", "location": "Hyderabad", "postedDate": "2026-12-04", "url": "https://redacted.example/job/18", "portal": "naukri", "source": "adapter"},
+    "description": "Three-month Python internship. Stipend based on performance at joining."
+  },
+  {
+    "id": "g-019",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/19", "captured": "2026-12-11"},
+    "labels": {"keep": true, "flag": ["stipend"], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "A time expression is not a stipend; unstated stipend flags"},
+    "candidate": {"stage": "student", "skills": ["python", "sql"], "locations": ["Hyderabad"], "gradYear": 2027, "stipendFloor": 15000},
+    "posting": {"id": "19", "title": "Python Intern", "company": "Example S", "location": "Hyderabad", "postedDate": "2026-12-04", "url": "https://redacted.example/job/19", "portal": "naukri", "source": "adapter"},
+    "description": "Interviews at 3 p.m. daily. Python intern role in our Hyderabad office."
+  },
+  {
+    "id": "g-020",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/20", "captured": "2026-12-11"},
+    "labels": {"keep": true, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Explicit no-bond statement: negation is not a bond"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "20", "title": "Software Engineer", "company": "Example T", "location": "Bengaluru", "postedDate": "2026-12-05", "url": "https://redacted.example/job/20", "portal": "naukri", "source": "adapter"},
+    "description": "Python role. No service bond is required for this position."
+  },
+  {
+    "id": "g-021",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/21", "captured": "2026-12-11"},
+    "labels": {"keep": true, "flag": ["bond"], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Training bond flags with terms, never vetoes"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "21", "title": "Associate Engineer", "company": "Example U", "location": "Bengaluru", "postedDate": "2026-12-05", "url": "https://redacted.example/job/21", "portal": "naukri", "source": "adapter"},
+    "description": "Python associate role. A training bond of 18 months applies on joining."
+  },
+  {
+    "id": "g-022",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/22", "captured": "2026-12-11"},
+    "labels": {"keep": true, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Negated citizenship requirement is not a requirement"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "22", "title": "Software Engineer", "company": "Example V", "location": "Bengaluru", "postedDate": "2026-12-06", "url": "https://redacted.example/job/22", "portal": "naukri", "source": "adapter"},
+    "description": "Citizenship is not required for this role. Python engineer in Bengaluru."
+  },
+  {
+    "id": "g-023",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/23", "captured": "2026-12-11"},
+    "labels": {"keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Citizenship restriction phrased as eligibility, not 'must be a citizen'"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "23", "title": "Software Engineer", "company": "Example W", "location": "Bengaluru", "postedDate": "2026-12-06", "url": "https://redacted.example/job/23", "portal": "naukri", "source": "adapter"},
+    "description": "Only Indian citizens may apply for this Python role."
+  },
+  {
+    "id": "g-024",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/24", "captured": "2026-12-11"},
+    "labels": {"keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Security-clearance requirement is a hard stop"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "24", "title": "Backend Engineer", "company": "Example X", "location": "Bengaluru", "postedDate": "2026-12-07", "url": "https://redacted.example/job/24", "portal": "naukri", "source": "adapter"},
+    "description": "Active security clearance required for this backend role. Python."
+  },
+  {
+    "id": "g-025",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/25", "captured": "2026-12-11"},
+    "labels": {"keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Non-English working-language requirement is a hard stop in this edition"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "25", "title": "Software Engineer", "company": "Example Y", "location": "Bengaluru", "postedDate": "2026-12-07", "url": "https://redacted.example/job/25", "portal": "naukri", "source": "adapter"},
+    "description": "Fluent in Hindi required for stakeholder calls. Python role."
+  },
+  {
+    "id": "g-026",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/26", "captured": "2026-12-11"},
+    "labels": {"keep": true, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "A plus is not a requirement"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "26", "title": "Backend Engineer", "company": "Example Z", "location": "Bengaluru", "postedDate": "2026-12-08", "url": "https://redacted.example/job/26", "portal": "naukri", "source": "adapter"},
+    "description": "Knowledge of German is a plus. Python backend role in Bengaluru."
+  },
+  {
+    "id": "g-027",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/27", "captured": "2026-12-11"},
+    "labels": {"keep": true, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Bangalore is the accepted Bengaluru spelling"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "27", "title": "Software Engineer", "company": "Example AA", "location": "Bangalore", "postedDate": "2026-12-08", "url": "https://redacted.example/job/27", "portal": "naukri", "source": "adapter"},
+    "description": "Python engineer. Entry level welcome."
+  },
+  {
+    "id": "g-028",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/28", "captured": "2026-12-11"},
+    "labels": {"keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Location unstated by the source fails closed (Phase A rubric default)"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "28", "title": "Software Engineer", "company": "Example AB", "location": null, "postedDate": "2026-12-09", "url": "https://redacted.example/job/28", "portal": "naukri", "source": "adapter"},
+    "description": "Python backend role. Join our engineering team."
+  },
+  {
+    "id": "g-029",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/29", "captured": "2026-12-11"},
+    "labels": {"keep": true, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Empty description: text gates abstain, location passes; abstention raises no flags"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "29", "title": "Software Engineer", "company": "Example AC", "location": "Bengaluru", "postedDate": "2026-12-09", "url": "https://redacted.example/job/29", "portal": "naukri", "source": "adapter"},
+    "description": ""
+  },
+  {
+    "id": "g-030",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/30", "captured": "2026-12-11"},
+    "labels": {"keep": true, "flag": ["compensation"], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Headline CTC is mostly variable; fixed component below the 12 LPA floor flags"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026, "ctcFloor": 12},
+    "posting": {"id": "30", "title": "Graduate Engineer", "company": "Example AD", "location": "Bengaluru", "postedDate": "2026-12-10", "url": "https://redacted.example/job/30", "portal": "naukri", "source": "adapter"},
+    "description": "Graduate Python engineer. CTC up to 12 LPA (3 LPA fixed, rest variable incentives)."
+  },
+  {
+    "id": "g-031",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/31", "captured": "2026-12-11"},
+    "labels": {"keep": true, "flag": ["compensation"], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Rupee CTC converts to 8 LPA, below the floor: flags"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026, "ctcFloor": 12},
+    "posting": {"id": "31", "title": "Graduate Engineer", "company": "Example AE", "location": "Bengaluru", "postedDate": "2026-12-10", "url": "https://redacted.example/job/31", "portal": "naukri", "source": "adapter"},
+    "description": "Graduate Python engineer. CTC ₹8,00,000 per annum fixed."
+  },
+  {
+    "id": "g-032",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/32", "captured": "2026-12-11"},
+    "labels": {"keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Seniority far beyond a fresher: want-reject; no seniority gate by ADR-0012 design, measured as false accept"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "posting": {"id": "32", "title": "Staff Engineer", "company": "Example AF", "location": "Bengaluru", "postedDate": "2026-12-11", "url": "https://redacted.example/job/32", "portal": "naukri", "source": "adapter"},
+    "description": "Staff engineer with 6+ years of required experience. Python and SQL."
+  },
+  {
+    "id": "g-033",
+    "source": {"portal": "naukri", "url": "https://redacted.example/job/33", "captured": "2026-12-11"},
+    "labels": {"keep": false, "flag": [], "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Degree-restricted outside the candidate frame; no degree gate exists (measured gap)"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026, "degree": "B.Sc"},
+    "posting": {"id": "33", "title": "Graduate Engineer", "company": "Example AG", "location": "Bengaluru", "postedDate": "2026-12-11", "url": "https://redacted.example/job/33", "portal": "naukri", "source": "adapter"},
+    "description": "B.Tech CSE graduates only. Python role in Bengaluru."
   }
 ]

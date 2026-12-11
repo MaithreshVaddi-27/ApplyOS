@@ -64,7 +64,7 @@ class TestRemoteOkPointer(unittest.TestCase):
 class TestDedupeFixtureSchema(unittest.TestCase):
     def test_cases_present_with_expected_values(self):
         cases = load_json("dedupe_cases.json")
-        self.assertEqual(len(cases["key_cases"]), 6)
+        self.assertEqual(len(cases["key_cases"]), 7)  # +1 Phase A: scheme-variant-same-key
         self.assertTrue(all("expected" in c for c in cases["key_cases"]))
         self.assertEqual(len(cases["collapse_cases"]), 4)
         self.assertTrue(all("expected_locations" in c for c in cases["collapse_cases"]))

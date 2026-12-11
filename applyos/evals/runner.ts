@@ -16,6 +16,8 @@ import type { EvalResult } from "./types.js";
 export interface Baseline {
   corpusHash: string;
   modelVersion: string;
+  /** Date the baseline was measured (Phase A: regen previously dropped it). */
+  measured?: string;
   suites: Record<string, { metrics: Record<string, number>; tolerance: Record<string, number> }>;
 }
 
@@ -79,7 +81,7 @@ export function updateBaseline(results: EvalResult[]): Baseline {
     }
     suites[result.suite] = { metrics: { ...result.metrics }, tolerance };
   }
-  return { corpusHash: corpusHash(), modelVersion: "1.0.0", suites };
+  return { corpusHash: corpusHash(), modelVersion: "1.0.0", measured: new Date().toISOString().slice(0, 10), suites };
 }
 
 export function writeBaseline(baseline: Baseline): void {

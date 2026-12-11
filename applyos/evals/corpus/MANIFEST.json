@@ -3,12 +3,17 @@
   "schemaVersion": 1,
   "created": "2026-11-26",
   "rubric": "RUBRIC.md",
-  "candidateFrame": "fresher; backend roles in India or remote; Python/SQL/React",
-  "labelMethods": ["rule", "manual", "candidate"],
+  "candidateFrame": "fresher (grad 2026, Bengaluru, Python/SQL/React) + Phase A student frame (grad 2027, Hyderabad, stipend floor 15000); see RUBRIC.md Phase A extension",
+  "labelMethods": [
+    "rule",
+    "manual",
+    "candidate"
+  ],
   "suites": {
     "gates": "gates.json",
     "dedupe": "dedupe.json",
     "documents": "documents.json",
     "ranking": "ranking.json"
-  }
+  },
+  "updated": "2026-12-11"
 }

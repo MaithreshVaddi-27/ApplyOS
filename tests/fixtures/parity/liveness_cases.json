@@ -1,0 +1,26 @@
+{
+  "notes": "Phase C shared classifier cases: same observation must yield same status in TS classifyLiveness and Rust classify_liveness. Classifier-level only (fetch/SSRF layers differ by design and are not pinned here).",
+  "cases": [
+    {"name": "open-200", "requestedUrl": "https://boards.greenhouse.io/acme/jobs/12345", "finalUrl": "https://boards.greenhouse.io/acme/jobs/12345", "httpStatus": 200, "bodySnippet": null, "error": null, "expectedStatus": "open"},
+    {"name": "closed-404", "requestedUrl": "https://boards.greenhouse.io/acme/jobs/12345", "finalUrl": null, "httpStatus": 404, "bodySnippet": null, "error": null, "expectedStatus": "closed"},
+    {"name": "closed-410", "requestedUrl": "https://boards.greenhouse.io/acme/jobs/12345", "finalUrl": null, "httpStatus": 410, "bodySnippet": null, "error": null, "expectedStatus": "closed"},
+    {"name": "could-not-tell-403", "requestedUrl": "https://boards.greenhouse.io/acme/jobs/12345", "finalUrl": null, "httpStatus": 403, "bodySnippet": null, "error": null, "expectedStatus": "could-not-tell"},
+    {"name": "could-not-tell-429", "requestedUrl": "https://boards.greenhouse.io/acme/jobs/12345", "finalUrl": null, "httpStatus": 429, "bodySnippet": null, "error": null, "expectedStatus": "could-not-tell"},
+    {"name": "could-not-tell-500", "requestedUrl": "https://boards.greenhouse.io/acme/jobs/12345", "finalUrl": null, "httpStatus": 500, "bodySnippet": null, "error": null, "expectedStatus": "could-not-tell"},
+    {"name": "could-not-tell-503", "requestedUrl": "https://boards.greenhouse.io/acme/jobs/12345", "finalUrl": null, "httpStatus": 503, "bodySnippet": null, "error": null, "expectedStatus": "could-not-tell"},
+    {"name": "could-not-tell-301-observed", "requestedUrl": "https://boards.greenhouse.io/acme/jobs/12345", "finalUrl": null, "httpStatus": 301, "bodySnippet": null, "error": null, "expectedStatus": "could-not-tell"},
+    {"name": "could-not-tell-error", "requestedUrl": "https://boards.greenhouse.io/acme/jobs/12345", "finalUrl": null, "httpStatus": null, "bodySnippet": null, "error": "ECONNREFUSED", "expectedStatus": "could-not-tell"},
+    {"name": "could-not-tell-no-response", "requestedUrl": "https://boards.greenhouse.io/acme/jobs/12345", "finalUrl": null, "httpStatus": null, "bodySnippet": null, "error": null, "expectedStatus": "could-not-tell"},
+    {"name": "closed-marker-no-longer-accepting", "requestedUrl": "https://boards.greenhouse.io/acme/jobs/12345", "finalUrl": "https://boards.greenhouse.io/acme/jobs/12345", "httpStatus": 200, "bodySnippet": "This position is no longer accepting applications.", "error": null, "expectedStatus": "closed"},
+    {"name": "closed-marker-applications-closed", "requestedUrl": "https://boards.example/jobs/999", "finalUrl": "https://boards.example/jobs/999", "httpStatus": 200, "bodySnippet": "Applications are closed for this drive.", "error": null, "expectedStatus": "closed"},
+    {"name": "closed-marker-job-expired-india", "requestedUrl": "https://www.naukri.com/joblisting/123", "finalUrl": "https://www.naukri.com/joblisting/123", "httpStatus": 200, "bodySnippet": "This job has expired. Explore similar jobs on our careers page.", "error": null, "expectedStatus": "closed"},
+    {"name": "closed-marker-position-filled", "requestedUrl": "https://boards.example/jobs/777", "finalUrl": "https://boards.example/jobs/777", "httpStatus": 200, "bodySnippet": "Position has been filled. Thank you for applying.", "error": null, "expectedStatus": "closed"},
+    {"name": "closed-redirect-to-jobs-listing", "requestedUrl": "https://boards.greenhouse.io/acme/jobs/12345", "finalUrl": "https://boards.greenhouse.io/acme/jobs", "httpStatus": 200, "bodySnippet": null, "error": null, "expectedStatus": "closed"},
+    {"name": "closed-redirect-to-careers", "requestedUrl": "https://boards.example/acme/jobs/12345", "finalUrl": "https://boards.example/acme/careers", "httpStatus": 200, "bodySnippet": null, "error": null, "expectedStatus": "closed"},
+    {"name": "open-redirect-tracking-only", "requestedUrl": "https://boards.greenhouse.io/acme/jobs/12345", "finalUrl": "https://boards.greenhouse.io/acme/jobs/12345?utm_source=x", "httpStatus": 200, "bodySnippet": null, "error": null, "expectedStatus": "open"},
+    {"name": "open-redirect-other-job-not-listing", "requestedUrl": "https://boards.greenhouse.io/acme/jobs/12345", "finalUrl": "https://boards.greenhouse.io/acme/jobs/99999", "httpStatus": 200, "bodySnippet": null, "error": null, "expectedStatus": "open"},
+    {"name": "open-200-empty-body", "requestedUrl": "https://boards.example/jobs/1", "finalUrl": "https://boards.example/jobs/1", "httpStatus": 200, "bodySnippet": "", "error": null, "expectedStatus": "open"},
+    {"name": "open-204", "requestedUrl": "https://boards.example/jobs/2", "finalUrl": "https://boards.example/jobs/2", "httpStatus": 204, "bodySnippet": null, "error": null, "expectedStatus": "open"},
+    {"name": "open-marker-negated-context", "requestedUrl": "https://boards.example/jobs/3", "finalUrl": "https://boards.example/jobs/3", "httpStatus": 200, "bodySnippet": "Great team. Applications are open — apply by Friday.", "error": null, "expectedStatus": "open"}
+  ]
+}

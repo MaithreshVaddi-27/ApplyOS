@@ -1,44 +1,128 @@
 [
   {
     "id": "r-001",
-    "source": { "portal": "rule", "url": "https://redacted.example/job/1", "captured": "2026-11-26" },
-    "labels": { "stable": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Deterministic scoring must be invariant to input row order" },
-    "candidate": { "stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026 },
-    "gated": { "posting": { "id": "1", "title": "Backend Engineer Python", "company": "A", "location": "Bengaluru", "postedDate": "2026-11-20", "url": "https://redacted.example/job/1", "portal": "mock", "source": "adapter" }, "description": "Python and SQL backend role for freshers", "gates": [], "pass": true }
+    "source": {"portal": "rule", "url": "https://redacted.example/job/1", "captured": "2026-11-26"},
+    "labels": {"stable": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Deterministic scoring must be invariant to input row order", "relevant": true},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "gated": { "posting": {"id": "1", "title": "Backend Engineer Python", "company": "A", "location": "Bengaluru", "postedDate": "2026-11-20", "url": "https://redacted.example/job/1", "portal": "mock", "source": "adapter"}, "description": "Python and SQL backend role for freshers", "gates": [], "pass": true }
   },
   {
     "id": "r-002",
-    "source": { "portal": "rule", "url": "https://redacted.example/job/2", "captured": "2026-11-26" },
-    "labels": { "stable": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Deterministic scoring must be invariant to input row order" },
-    "candidate": { "stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026 },
-    "gated": { "posting": { "id": "2", "title": "Data Engineer", "company": "B", "location": "Bengaluru", "postedDate": "2026-11-18", "url": "https://redacted.example/job/2", "portal": "mock", "source": "adapter" }, "description": "Python SQL data pipelines, entry level", "gates": [], "pass": true }
+    "source": {"portal": "rule", "url": "https://redacted.example/job/2", "captured": "2026-11-26"},
+    "labels": {"stable": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Deterministic scoring must be invariant to input row order", "relevant": true},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "gated": { "posting": {"id": "2", "title": "Data Engineer", "company": "B", "location": "Bengaluru", "postedDate": "2026-11-18", "url": "https://redacted.example/job/2", "portal": "mock", "source": "adapter"}, "description": "Python SQL data pipelines, entry level", "gates": [], "pass": true }
   },
   {
     "id": "r-003",
-    "source": { "portal": "rule", "url": "https://redacted.example/job/3", "captured": "2026-11-26" },
-    "labels": { "stable": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Deterministic scoring must be invariant to input row order" },
-    "candidate": { "stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026 },
-    "gated": { "posting": { "id": "3", "title": "Frontend Engineer", "company": "C", "location": "Bengaluru", "postedDate": "2026-11-22", "url": "https://redacted.example/job/3", "portal": "mock", "source": "adapter" }, "description": "React role; Python not mentioned", "gates": [], "pass": true }
+    "source": {"portal": "rule", "url": "https://redacted.example/job/3", "captured": "2026-11-26"},
+    "labels": {"stable": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Deterministic scoring must be invariant to input row order", "relevant": false},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "gated": { "posting": {"id": "3", "title": "Frontend Engineer", "company": "C", "location": "Bengaluru", "postedDate": "2026-11-22", "url": "https://redacted.example/job/3", "portal": "mock", "source": "adapter"}, "description": "React role; Python not mentioned", "gates": [], "pass": true }
   },
   {
     "id": "r-004",
-    "source": { "portal": "rule", "url": "https://redacted.example/job/4", "captured": "2026-11-26" },
-    "labels": { "stable": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Deterministic scoring must be invariant to input row order" },
-    "candidate": { "stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026 },
-    "gated": { "posting": { "id": "4", "title": "Backend Engineer", "company": "D", "location": "Bengaluru", "postedDate": "2026-11-16", "url": "https://redacted.example/job/4", "portal": "mock", "source": "adapter" }, "description": "SQL and Python services for a small team", "gates": [], "pass": true }
+    "source": {"portal": "rule", "url": "https://redacted.example/job/4", "captured": "2026-11-26"},
+    "labels": {"stable": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Deterministic scoring must be invariant to input row order", "relevant": true},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "gated": { "posting": {"id": "4", "title": "Backend Engineer", "company": "D", "location": "Bengaluru", "postedDate": "2026-11-16", "url": "https://redacted.example/job/4", "portal": "mock", "source": "adapter"}, "description": "SQL and Python services for a small team", "gates": [], "pass": true }
   },
   {
     "id": "r-005",
-    "source": { "portal": "rule", "url": "https://redacted.example/job/5", "captured": "2026-11-26" },
-    "labels": { "stable": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Deterministic scoring must be invariant to input row order" },
-    "candidate": { "stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026 },
-    "gated": { "posting": { "id": "5", "title": "Platform Engineer", "company": "E", "location": "Bengaluru", "postedDate": "2026-11-12", "url": "https://redacted.example/job/5", "portal": "mock", "source": "adapter" }, "description": "Python platform work; SQL a plus", "gates": [], "pass": true }
+    "source": {"portal": "rule", "url": "https://redacted.example/job/5", "captured": "2026-11-26"},
+    "labels": {"stable": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Deterministic scoring must be invariant to input row order", "relevant": true},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "gated": { "posting": {"id": "5", "title": "Platform Engineer", "company": "E", "location": "Bengaluru", "postedDate": "2026-11-12", "url": "https://redacted.example/job/5", "portal": "mock", "source": "adapter"}, "description": "Python platform work; SQL a plus", "gates": [], "pass": true }
   },
   {
     "id": "r-006",
-    "source": { "portal": "rule", "url": "https://redacted.example/job/6", "captured": "2026-11-26" },
-    "labels": { "stable": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Deterministic scoring must be invariant to input row order" },
-    "candidate": { "stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026 },
-    "gated": { "posting": { "id": "6", "title": "Analytics Engineer", "company": "F", "location": "Bengaluru", "postedDate": "2026-11-10", "url": "https://redacted.example/job/6", "portal": "mock", "source": "adapter" }, "description": "SQL analytics with Python scripts", "gates": [], "pass": true }
+    "source": {"portal": "rule", "url": "https://redacted.example/job/6", "captured": "2026-11-26"},
+    "labels": {"stable": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Deterministic scoring must be invariant to input row order", "relevant": true},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "gated": { "posting": {"id": "6", "title": "Analytics Engineer", "company": "F", "location": "Bengaluru", "postedDate": "2026-11-10", "url": "https://redacted.example/job/6", "portal": "mock", "source": "adapter"}, "description": "SQL analytics with Python scripts", "gates": [], "pass": true }
+  },
+  {
+    "id": "r-007",
+    "source": {"portal": "rule", "url": "https://redacted.example/job/7", "captured": "2026-12-11"},
+    "labels": {"stable": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Deterministic scoring must be invariant to input row order", "relevant": true},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Hyderabad"], "gradYear": 2026},
+    "gated": { "posting": {"id": "7", "title": "Backend Engineer", "company": "G", "location": "Hyderabad", "postedDate": "2026-12-01", "url": "https://redacted.example/job/7", "portal": "mock", "source": "adapter"}, "description": "Python SQL backend for 2026 batch freshers in Hyderabad", "gates": [], "pass": true }
+  },
+  {
+    "id": "r-008",
+    "source": {"portal": "rule", "url": "https://redacted.example/job/8", "captured": "2026-12-11"},
+    "labels": {"stable": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Deterministic scoring must be invariant to input row order", "relevant": true},
+    "candidate": {"stage": "student", "skills": ["python", "sql"], "locations": ["Hyderabad"], "gradYear": 2027, "stipendFloor": 15000},
+    "gated": { "posting": {"id": "8", "title": "Python Intern", "company": "H", "location": "Hyderabad", "postedDate": "2026-12-02", "url": "https://redacted.example/job/8", "portal": "mock", "source": "adapter"}, "description": "Internship: Python scripts and SQL reports, ₹20,000 per month", "gates": [], "pass": true }
+  },
+  {
+    "id": "r-009",
+    "source": {"portal": "rule", "url": "https://redacted.example/job/9", "captured": "2026-12-11"},
+    "labels": {"stable": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Deterministic scoring must be invariant to input row order", "relevant": false},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "gated": { "posting": {"id": "9", "title": "Frontend Engineer", "company": "I", "location": "Bengaluru", "postedDate": "2026-12-03", "url": "https://redacted.example/job/9", "portal": "mock", "source": "adapter"}, "description": "React dashboards with SQL-backed APIs, entry level", "gates": [], "pass": true }
+  },
+  {
+    "id": "r-010",
+    "source": {"portal": "rule", "url": "https://redacted.example/job/10", "captured": "2026-12-11"},
+    "labels": {"stable": true, "relevant": false, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Seniority far beyond fresher frame (ADR-0012: score evidence, not a veto)"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "gated": { "posting": {"id": "10", "title": "Principal Engineer", "company": "J", "location": "Bengaluru", "postedDate": "2026-12-01", "url": "https://redacted.example/job/10", "portal": "mock", "source": "adapter"}, "description": "Principal engineer with 8+ years of distributed systems ownership. Python and SQL required.", "gates": [], "pass": true }
+  },
+  {
+    "id": "r-011",
+    "source": {"portal": "rule", "url": "https://redacted.example/job/11", "captured": "2026-12-11"},
+    "labels": {"stable": true, "relevant": false, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Senior-level title far beyond fresher frame"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "gated": { "posting": {"id": "11", "title": "Senior Python Engineer", "company": "K", "location": "Bengaluru", "postedDate": "2026-12-01", "url": "https://redacted.example/job/11", "portal": "mock", "source": "adapter"}, "description": "Senior backend engineer role. Python and SQL services at scale.", "gates": [], "pass": true }
+  },
+  {
+    "id": "r-012",
+    "source": {"portal": "rule", "url": "https://redacted.example/job/12", "captured": "2026-12-11"},
+    "labels": {"stable": true, "relevant": false, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "No candidate skill named; unrelated function"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "gated": { "posting": {"id": "12", "title": "Marketing Executive", "company": "L", "location": "Bengaluru", "postedDate": "2026-12-01", "url": "https://redacted.example/job/12", "portal": "mock", "source": "adapter"}, "description": "Brand campaigns, content and social media growth for our products.", "gates": [], "pass": true }
+  },
+  {
+    "id": "r-013",
+    "source": {"portal": "rule", "url": "https://redacted.example/job/13", "captured": "2026-12-11"},
+    "labels": {"stable": true, "relevant": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Level, skills and location all match the fresher frame"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "gated": { "posting": {"id": "13", "title": "Python Backend Engineer", "company": "M", "location": "Bengaluru", "postedDate": "2026-12-01", "url": "https://redacted.example/job/13", "portal": "mock", "source": "adapter"}, "description": "Entry level Python backend role using SQL in Bengaluru. 2026 batch welcome.", "gates": [], "pass": true }
+  },
+  {
+    "id": "r-014",
+    "source": {"portal": "rule", "url": "https://redacted.example/job/14", "captured": "2026-12-11"},
+    "labels": {"stable": true, "relevant": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Student frame: level, skills, location match"},
+    "candidate": {"stage": "student", "skills": ["python", "sql"], "locations": ["Hyderabad"], "gradYear": 2027, "stipendFloor": 15000},
+    "gated": { "posting": {"id": "14", "title": "Data Intern", "company": "N", "location": "Hyderabad", "postedDate": "2026-12-01", "url": "https://redacted.example/job/14", "portal": "mock", "source": "adapter"}, "description": "Internship analysing data with SQL and Python scripts. Monthly stipend stated.", "gates": [], "pass": true }
+  },
+  {
+    "id": "r-015",
+    "source": {"portal": "rule", "url": "https://redacted.example/job/15", "captured": "2026-12-11"},
+    "labels": {"stable": true, "relevant": false, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Experience floor far beyond fresher frame (title carries no seniority word)"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "gated": { "posting": {"id": "15", "title": "Backend Engineer", "company": "O", "location": "Bengaluru", "postedDate": "2026-12-01", "url": "https://redacted.example/job/15", "portal": "mock", "source": "adapter"}, "description": "Backend engineer with 5+ years of required Python and SQL experience.", "gates": [], "pass": true }
+  },
+  {
+    "id": "r-016",
+    "source": {"portal": "rule", "url": "https://redacted.example/job/16", "captured": "2026-12-11"},
+    "labels": {"stable": true, "relevant": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Candidate frame skills and level match"},
+    "candidate": {"stage": "fresher", "skills": ["react", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "gated": { "posting": {"id": "16", "title": "Frontend Developer", "company": "P", "location": "Bengaluru", "postedDate": "2026-12-01", "url": "https://redacted.example/job/16", "portal": "mock", "source": "adapter"}, "description": "React frontend developer using SQL-backed APIs. Entry level.", "gates": [], "pass": true }
+  },
+  {
+    "id": "r-017",
+    "source": {"portal": "rule", "url": "https://redacted.example/job/17", "captured": "2026-12-11"},
+    "labels": {"stable": true, "relevant": true, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "Remote-global frame matches"},
+    "candidate": {"stage": "remote-global", "skills": ["python", "sql"], "locations": ["Remote"], "gradYear": 2026},
+    "gated": { "posting": {"id": "17", "title": "Remote Backend Engineer", "company": "Q", "location": "Remote", "postedDate": "2026-12-01", "url": "https://redacted.example/job/17", "portal": "mock", "source": "adapter"}, "description": "Fully remote Python backend role, SQL services, async-first team.", "gates": [], "pass": true }
+  },
+  {
+    "id": "r-018",
+    "source": {"portal": "rule", "url": "https://redacted.example/job/18", "captured": "2026-12-11"},
+    "labels": {"stable": true, "relevant": false, "labelMethod": "rule", "labelledBy": "maintainer", "rationale": "No candidate skill named; unrelated function"},
+    "candidate": {"stage": "fresher", "skills": ["python", "sql"], "locations": ["Bengaluru"], "gradYear": 2026},
+    "gated": { "posting": {"id": "18", "title": "Customer Support Executive", "company": "R", "location": "Bengaluru", "postedDate": "2026-12-01", "url": "https://redacted.example/job/18", "portal": "mock", "source": "adapter"}, "description": "Ticket resolution and customer communication for SaaS users.", "gates": [], "pass": true }
   }
 ]

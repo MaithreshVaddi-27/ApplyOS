@@ -23,6 +23,7 @@ from reportlab.lib.units import mm
 from reportlab.platypus import (
     BaseDocTemplate,
     Frame,
+    HRFlowable,
     PageBreak,
     PageTemplate,
     Paragraph,
@@ -69,21 +70,24 @@ GEN_DATE = datetime.date.today().isoformat()
 GEN_COMMIT = repo_commit()
 VERSION = framework_version()
 
-# Palette: deep navy background, sky accent. Kept from the previous design.
-BG = HexColor("#0B1220")
-CARD = HexColor("#141D33")
-CARD_EDGE = HexColor("#2B3D5C")
-ACCENT = HexColor("#38BDF8")
-INK = HexColor("#F1F5F9")
-TEXT = HexColor("#CBD5E1")
-MUTED = HexColor("#7D8DA6")
-WARN_BG = HexColor("#451a03")
-WARN_EDGE = HexColor("#F59E0B")
-INFO_BG = HexColor("#082f49")
-INFO_EDGE = HexColor("#38BDF8")
-CODE_BG = HexColor("#050B18")
-BADGE_BG = HexColor("#0C2A45")
-BADGE_TEXT = HexColor("#7DD3FC")
+# Palette: warm paper, ink text, burnt-orange accent. Serif display type and
+# dark slate code blocks set this apart from the usual dark-navy template.
+BG = HexColor("#FAF6EF")
+CARD = HexColor("#FFFFFF")
+CARD_EDGE = HexColor("#E3DCCB")
+ACCENT = HexColor("#C75B26")
+INK = HexColor("#1C2434")
+TEXT = HexColor("#3D4451")
+MUTED = HexColor("#8A8271")
+WARN_BG = HexColor("#FBF3DE")
+WARN_EDGE = HexColor("#D97706")
+INFO_BG = HexColor("#EAF1EC")
+INFO_EDGE = HexColor("#2F7668")
+CODE_BG = HexColor("#1C2434")
+CODE_TEXT = HexColor("#F5EFE3")
+BADGE_BG = HexColor("#1C2434")
+BADGE_TEXT = HexColor("#F5EFE3")
+ZEBRA = HexColor("#F3EEE2")
 
 W, H = A4
 
@@ -120,17 +124,17 @@ def s(name, **kw):
     return ParagraphStyle(name, **base)
 
 
-ST_TITLE = s("title", fontSize=28, leading=32, textColor=INK, alignment=1, fontName="Helvetica-Bold")
-ST_SUB = s("sub", fontSize=11, leading=15, textColor=MUTED, alignment=1)
-ST_H1 = s("h1", fontSize=17, leading=21, fontName="Helvetica-Bold", textColor=INK, spaceBefore=10)
-ST_H1SUB = s("h1sub", fontSize=9, leading=12, textColor=MUTED)
-ST_H2 = s("h2", fontSize=12, leading=15, fontName="Helvetica-Bold", textColor=ACCENT)
-ST_P = s("p", fontSize=9, leading=13)
+ST_TITLE = s("title", fontSize=36, leading=40, textColor=INK, alignment=0, fontName="Times-Bold")
+ST_SUB = s("sub", fontSize=12, leading=16, textColor=MUTED, alignment=0, fontName="Times-Italic")
+ST_H1 = s("h1", fontSize=20, leading=24, fontName="Times-Bold", textColor=INK, spaceBefore=12)
+ST_H1SUB = s("h1sub", fontSize=10, leading=13, textColor=MUTED, fontName="Times-Italic")
+ST_H2 = s("h2", fontSize=11, leading=14, fontName="Helvetica-Bold", textColor=ACCENT)
+ST_P = s("p", fontSize=9.5, leading=14)
 ST_SMALL = s("small", fontSize=8, leading=11, textColor=MUTED)
 ST_BADGE = s("badge", fontSize=8, leading=11, fontName="Helvetica-Bold", textColor=BADGE_TEXT, alignment=1)
 ST_CELL = s("cell", fontSize=8.5, leading=11.5)
 ST_CELL_H = s("cellh", fontSize=8.5, leading=11.5, fontName="Helvetica-Bold", textColor=ACCENT)
-CODE_STYLE = ParagraphStyle("code", fontName="Courier", fontSize=7.5, leading=10.5, textColor=INK)
+CODE_STYLE = ParagraphStyle("code", fontName="Courier", fontSize=7.5, leading=10.5, textColor=CODE_TEXT)
 
 
 def code_block(text):
@@ -155,7 +159,8 @@ def card(title, body):
     t.setStyle(TableStyle([
         ("BACKGROUND", (0, 0), (-1, -1), CARD),
         ("BOX", (0, 0), (-1, -1), 0.5, CARD_EDGE),
-        ("LEFTPADDING", (0, 0), (-1, -1), 8),
+        ("LINEBEFORE", (0, 0), (0, -1), 2.5, ACCENT),
+        ("LEFTPADDING", (0, 0), (-1, -1), 10),
         ("RIGHTPADDING", (0, 0), (-1, -1), 8),
         ("TOPPADDING", (0, 0), (-1, -1), 5),
         ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
@@ -226,9 +231,9 @@ def grid(cards, cols=3):
 
 def section(num, title, sub):
     return [
-        Paragraph(f'<font color="#38BDF8"><b>{num}</b></font>&nbsp;&nbsp;{title}', ST_H1),
+        Paragraph(f'<font color="#C75B26"><b>{num}</b></font>&nbsp;&nbsp;{title}', ST_H1),
         Paragraph(sub, ST_H1SUB),
-        Spacer(1, 4),
+        HRFlowable(width="100%", thickness=0.7, color=ACCENT, spaceBefore=3, spaceAfter=6),
     ]
 
 
@@ -268,6 +273,7 @@ def build():
 def sec_cover(story):
     story += [Spacer(1, 30),
               Paragraph("ApplyOS", ST_TITLE),
+              Spacer(1, 10),
               Paragraph("Setup guide", ST_SUB),
               Spacer(1, 4),
               Paragraph("India and global remote roles, searched and scored on your own machine", ST_SUB),
@@ -400,7 +406,8 @@ def sec_latex(story):
             ["Any (minimal)", "TinyTeX", "quarto install tinytex"]]
     t = Table([[Paragraph(f"<b>{c}</b>" if i == 0 else c, ST_CELL) for c in r] for i, r in enumerate(rows)],
               colWidths=[55 * mm, 45 * mm, 70 * mm])
-    t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), CARD),
+    t.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), INK),
+                           ("ROWBACKGROUNDS", (0, 1), (-1, -1), [CARD, ZEBRA]),
                            ("BOX", (0, 0), (-1, -1), 0.5, CARD_EDGE),
                            ("INNERGRID", (0, 0), (-1, -1), 0.4, CARD_EDGE),
                            ("LEFTPADDING", (0, 0), (-1, -1), 6),
@@ -577,7 +584,8 @@ def sec_portals(story):
     for name, note in portals:
         prows.append([Paragraph(name, ST_CELL), Paragraph(note, ST_CELL)])
     pt = Table(prows, colWidths=[45 * mm, 125 * mm])
-    pt.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, -1), CARD),
+    pt.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), INK),
+                            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [CARD, ZEBRA]),
                             ("BOX", (0, 0), (-1, -1), 0.5, CARD_EDGE),
                             ("INNERGRID", (0, 0), (-1, -1), 0.4, CARD_EDGE),
                             ("LEFTPADDING", (0, 0), (-1, -1), 6),

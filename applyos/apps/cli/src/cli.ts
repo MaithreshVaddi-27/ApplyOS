@@ -305,8 +305,10 @@ async function cmdApply(): Promise<void> {
       recordQuestionMemory(
         questionMemoryPath(),
         pack.answerPack.entries.map((e) => memoryEntryFromAnswer(e.question, e.verdict === "filled", {
-          company: pack.posting.company ?? undefined,
-          role: pack.posting.title,
+          // Pasted postings carry company "Unknown" and the URL as title —
+          // recording those poisons later counts; omit instead.
+          company: pack.posting.company && pack.posting.company !== "Unknown" ? pack.posting.company : undefined,
+          role: pack.posting.title.startsWith("http") ? undefined : pack.posting.title,
           askedAt: new Date().toISOString().slice(0, 10),
         })),
       );

@@ -11,7 +11,7 @@ use applyos_core::{
     StoredPosting, TrackerEntry,
 };
 use applyos_docgen::{
-    build_application_pack, build_interview_prep, compile_with_existing_latex, verify_pdf_ats,
+    build_application_pack, build_document_manifest, build_interview_prep, compile_with_existing_latex, verify_pdf_ats,
     ApplicationPack, AtsCheckResult, CandidateProfile,
 };
 use applyos_providers::{
@@ -937,14 +937,25 @@ async fn main() -> Result<()> {
                     pitch_path: &pitch_path,
                     manifest_path: &manifest_path,
                 };
-                let manifest_json = build_apply_json_entry(
+                let mut manifest_json = build_apply_json_entry(
                     &eval,
                     &pack,
                     &artifacts,
                     compiled.as_ref(),
                     ats_status.as_ref(),
                 );
-                let manifest_str = serde_json::to_string_pretty(&manifest_json)?;
+                // The manifest FILE is the TS-shaped DocumentManifest
+                // (verify_pdf --manifest compatible); stdout carries it
+                // under "manifest" alongside the apply summary.
+                let document_manifest = build_document_manifest(
+                    &pack,
+                    &item.ref_url,
+                    &role_title,
+                    &comp,
+                    "profile.json",
+                );
+                manifest_json["manifest"] = document_manifest.clone();
+                let manifest_str = serde_json::to_string_pretty(&document_manifest)?;
                 atomic_write(&manifest_path, manifest_str.as_bytes())?;
 
                 store.upsert_tracker(&TrackerEntry {

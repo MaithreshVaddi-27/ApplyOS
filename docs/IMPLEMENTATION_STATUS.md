@@ -49,10 +49,10 @@
 
 ```
 python -m unittest discover -s tests -t .          → 691 pass, 1 skipped (56 files)   [2026-12-11]
-cd applyos && bun test                             → 886 pass, 0 fail (72 files)
+cd applyos && bun test                             → 887 pass, 0 fail (72 files)
 cd applyos && bun run --filter "*" typecheck       → 9/9 exit 0
 bun run test (in each .agents/skills/*/cli)       → 13/13 suites, 565 tests, 0 fail
-cd applyos-rs && cargo test --offline --locked --workspace → 44 pass, 0 fail; clippy -D warnings clean
+cd applyos-rs && cargo test --offline --locked --workspace → 45 pass, 0 fail; clippy -D warnings clean
 python tools/check_contribution.py                 → 40/40 checks passed (incl. portal CLIs + Rust)
 python tools/lint_skills.py                       → OK (51 skills, 12 commands)
 python tools/security_guards.py                   → OK

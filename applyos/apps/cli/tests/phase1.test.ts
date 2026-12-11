@@ -67,6 +67,37 @@ test("patterns: per-gate verdicts join by exact URL from seen_jobs.json", () => 
   }
 });
 
+test("questions merges stranded memory from the alternate workspace location (manual-test finding)", () => {
+  const { dir, run } = workspace();
+  try {
+    // No tracker file yet: apply records under .applyos/workspace/.
+    const profile = {
+      name: "Test Candidate", email: "t@example.com", skills: ["python"],
+      experience: [{ role: "Intern", company: "Acme", period: "2025", bullets: [{ text: "Built python APIs", source: "s" }] }],
+      education: [{ degree: "B.Tech", school: "U" }],
+    };
+    writeFileSync(join(dir, "profile.json"), JSON.stringify(profile));
+    writeFileSync(join(dir, "answers.json"), JSON.stringify([
+      { question: "Relevant experience?", suggestion: "I built python APIs.", evidenceQuote: "Built python APIs", source: "experience[0].bullets[0]" },
+    ]));
+    const applied = run("apply", "https://example.com/jobs/123", "--profile", "profile.json", "--description", "Python role.", "--answers", "answers.json", "--format", "json");
+    expect(applied.status).toBe(0);
+    // Tracker appears later at ./workspace — the resolver switches roots.
+    writeFileSync(join(dir, "workspace/job_search_tracker.csv"), `${HEADER}\n`);
+    const summary = run("questions", "--format", "json");
+    expect(summary.status).toBe(0);
+    const parsed = JSON.parse(summary.stdout);
+    expect(parsed.entries).toBe(1);
+    expect(parsed.alsoRead.length).toBeGreaterThan(0);
+    // Pasted-posting wart: no Unknown company / URL-as-role recorded.
+    const memLines = readFileSync(join(dir, ".applyos/workspace/question_memory.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
+    expect(memLines[0].company).toBeUndefined();
+    expect(memLines[0].role).toBeUndefined();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("questions: empty memory is an honest zero; apply --answers records memory (Phase 1.1/1.2)", () => {
   const { dir, run } = workspace();
   try {

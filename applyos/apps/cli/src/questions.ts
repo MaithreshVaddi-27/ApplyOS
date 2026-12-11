@@ -1,11 +1,14 @@
 // Origin: Phase 1.2 (2026-12-10). `applyos questions` — deterministic
 // never-answered summary over workspace/question_memory.jsonl. Read-only.
 import { dirname, join } from "node:path";
+import { existsSync } from "node:fs";
 import {
   cliFail,
+  dedupeMemoryEntries,
   QUESTION_MEMORY_PATH,
   readQuestionMemory,
   summariseQuestionMemory,
+  type QuestionMemoryEntry,
 } from "@applyos/core";
 import { resolveTrackerPath } from "./tracker";
 
@@ -18,19 +21,47 @@ export function questionMemoryPath(): string {
   }
 }
 
+/**
+ * All plausible memory locations, merged. The tracker resolver switches
+ * between `./workspace/` (once a tracker exists there) and
+ * `.applyos/workspace/` (before) — entries recorded before a tracker was
+ * created would otherwise be stranded and invisible (manual-test finding).
+ */
+export function questionMemoryCandidates(): string[] {
+  const cwd = process.cwd();
+  const all = [
+    questionMemoryPath(),
+    join(cwd, "workspace/question_memory.jsonl"),
+    join(cwd, ".applyos/workspace/question_memory.jsonl"),
+  ];
+  return [...new Set(all)];
+}
+
+export function readAllQuestionMemory(): { entries: QuestionMemoryEntry[]; paths: string[] } {
+  const paths = questionMemoryCandidates().filter((p) => existsSync(p));
+  const merged = dedupeMemoryEntries(paths.flatMap((p) => readQuestionMemory(p)));
+  return { entries: merged, paths };
+}
+
 export function runQuestions(format: string): void {
   const path = questionMemoryPath();
-  let entries;
+  let entries: QuestionMemoryEntry[];
+  let alsoRead: string[] = [];
   try {
-    entries = readQuestionMemory(path);
+    const merged = readAllQuestionMemory();
+    entries = merged.entries;
+    alsoRead = merged.paths.filter((p) => p !== path);
   } catch (e) {
     cliFail("apply-failed", e instanceof Error ? e.message : String(e));
     return;
   }
   const summary = summariseQuestionMemory(entries);
   if (format === "json") {
-    process.stdout.write(JSON.stringify({ path, entries: entries.length, questions: summary }, null, 2) + "\n");
+    process.stdout.write(JSON.stringify({ path, alsoRead, entries: entries.length, questions: summary }, null, 2) + "\n");
     return;
+  }
+  if (alsoRead.length) {
+    process.stdout.write(`note: also read stranded memory at ${alsoRead.join(", ")} (merged; recording now writes to ${path})\n`);
   }
   const never = summary.filter((s) => s.never_answered);
   process.stdout.write(`Question memory: ${entries.length} entr${entries.length === 1 ? "y" : "ies"}, ${summary.length} distinct question(s), ${never.length} never answered.\n`);

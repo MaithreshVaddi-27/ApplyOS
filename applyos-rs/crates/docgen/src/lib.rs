@@ -621,6 +621,55 @@ pub fn build_application_pack(
     }
 }
 
+/// Build the TS-shaped DocumentManifest (manual-test parity fix 2026-12-11):
+/// the manifest FILE now matches `tools/verify_pdf.py --manifest` expectations
+/// (claims cross-checked against the PDF text layer, page budget, ATS facts,
+/// contentSha256 provenance) instead of reusing the apply-result summary.
+pub fn build_document_manifest(
+    pack: &ApplicationPack,
+    posting_url: &str,
+    title: &str,
+    company: &str,
+    profile_label: &str,
+) -> serde_json::Value {
+    use sha2::{Digest, Sha256};
+    let claims: Vec<serde_json::Value> = pack
+        .traces
+        .iter()
+        .map(|t| {
+            let grounded = !t.source.trim().is_empty();
+            let mut claim = serde_json::json!({ "text": t.claim, "grounded": grounded });
+            if grounded {
+                claim["source"] = serde_json::Value::String(t.source.clone());
+            }
+            claim
+        })
+        .collect();
+    let ungrounded: Vec<&str> = pack
+        .traces
+        .iter()
+        .filter(|t| t.source.trim().is_empty())
+        .map(|t| t.claim.as_str())
+        .collect();
+    let mut hasher = Sha256::new();
+    hasher.update(pack.resume_markdown.as_bytes());
+    serde_json::json!({
+        "documentVersion": 1,
+        "documentType": "resume",
+        "posting": { "url": posting_url, "title": title, "company": company },
+        "profile": profile_label,
+        "claims": claims,
+        "ungrounded": ungrounded,
+        "gaps": pack.gaps,
+        "pageBudget": { "document": "resume", "pages": 1, "required": 1 },
+        "ats": {
+            "extractable": !pack.resume_markdown.trim().is_empty(),
+            "chars": pack.resume_markdown.encode_utf16().count(),
+        },
+        "contentSha256": format!("{:x}", hasher.finalize()),
+    })
+}
+
 /// Extract text layer via `pdftotext` when installed to confirm ATS readability.
 pub fn verify_pdf_ats(pdf_path: &Path, expected_name: &str) -> AtsCheckResult {
     let Ok(out) = Command::new("pdftotext").arg(pdf_path).arg("-").output() else {
@@ -896,6 +945,33 @@ mod tests {
         let mut cmd = Command::new("true");
         let ok = run_with_timeout(&mut cmd, Duration::from_secs(5)).expect("spawn true");
         assert_eq!(ok, Some((true, Vec::new())));
+    }
+
+    #[test]
+    fn document_manifest_matches_ts_shape_with_provenance_hash() {
+        use sha2::{Digest, Sha256};
+        let pack = ApplicationPack {
+            resume_markdown: "# Priya Nair\n".into(),
+            pitch: String::new(),
+            follow_up: String::new(),
+            traces: vec![
+                ClaimTrace { claim: "Built ETL".into(), source: "experience[0]".into() },
+                ClaimTrace { claim: "Unsourced claim".into(), source: String::new() },
+            ],
+            gaps: vec!["kubernetes".into()],
+            tex: String::new(),
+            template_kind: "standalone".into(),
+            integrity_findings: Vec::new(),
+        };
+        let m = build_document_manifest(&pack, "https://x/1", "Backend Intern", "Finlytics", "profile.json");
+        assert_eq!(m["documentType"], "resume");
+        assert_eq!(m["pageBudget"], serde_json::json!({"document": "resume", "pages": 1, "required": 1}));
+        assert_eq!(m["claims"][0]["grounded"], true);
+        assert_eq!(m["claims"][1]["grounded"], false);
+        assert_eq!(m["ungrounded"], serde_json::json!(["Unsourced claim"]));
+        let mut h = Sha256::new();
+        h.update(pack.resume_markdown.as_bytes());
+        assert_eq!(m["contentSha256"], format!("{:x}", h.finalize()));
     }
 
     #[test]

@@ -94,15 +94,15 @@ pub fn build_http_client() -> Result<Client> {
 }
 
 /// Phase G SSRF DNS gate: a public hostname must not resolve into
-/// private/metadata address space. Literal-IP hosts skip resolution (already
-/// validated). Resolution failure is fail-closed. Residual (documented):
-/// redirect hops are string-validated only (the redirect policy is sync), and
-/// a rebinding resolver could swap answers between this check and connect.
-pub async fn dns_gate(raw_url: &str) -> std::result::Result<(), String> {
+/// private/metadata address space. Returns the validated IPs so callers can
+/// PIN the connection (`resolve_to_addrs`), closing the rebinding window
+/// between check and connect. Literal-IP hosts return the literal.
+/// Resolution failure is fail-closed.
+pub async fn dns_gate(raw_url: &str) -> std::result::Result<Vec<std::net::IpAddr>, String> {
     let u = validate_public_url(raw_url)?;
     let host = u.host_str().ok_or_else(|| "missing hostname".to_string())?;
-    if host.parse::<std::net::IpAddr>().is_ok() {
-        return Ok(());
+    if let Ok(ip) = host.trim_matches(|c| c == '[' || c == ']').parse::<std::net::IpAddr>() {
+        return Ok(vec![ip]);
     }
     let host_clean = host.trim_matches(|c| c == '[' || c == ']').to_string();
     let port = u.port().unwrap_or(if u.scheme() == "https" { 443 } else { 80 });
@@ -120,24 +120,128 @@ pub async fn dns_gate(raw_url: &str) -> std::result::Result<(), String> {
     if any_disallowed_ip(&ips) {
         return Err(format!("blocked SSRF dns-gate: {host} resolves to a private/metadata IP"));
     }
-    Ok(())
+    Ok(ips)
+}
+
+enum SendFail {
+    Blocked(String),
+    Transport(String),
+}
+
+fn url_port(u: &reqwest::Url) -> u16 {
+    u.port().unwrap_or(if u.scheme() == "https" { 443 } else { 80 })
+}
+
+fn host_clean(u: &reqwest::Url) -> String {
+    u.host_str()
+        .unwrap_or("")
+        .trim_end_matches('.')
+        .trim_matches(|c| c == '[' || c == ']')
+        .to_string()
+}
+
+/// Per-hop pinned client: dials only the DNS-gated IPs for this host
+/// (TLS still authenticates the URL hostname). Redirects are followed
+/// manually by `gated_send`, never by reqwest's sync policy.
+fn pinned_client(host: &str, ips: &[std::net::IpAddr], port: u16, timeout: Duration) -> Result<Client> {
+    let addrs: Vec<std::net::SocketAddr> = ips.iter().map(|ip| std::net::SocketAddr::new(*ip, port)).collect();
+    Ok(Client::builder()
+        .timeout(timeout)
+        .redirect(reqwest::redirect::Policy::none())
+        .user_agent(CANONICAL_USER_AGENT)
+        .resolve_to_addrs(host, &addrs)
+        .build()?)
+}
+
+/// 307/308 preserve method+body across a redirect; 301/302/303 downgrade to GET.
+fn redirect_preserves_method(status: u16) -> bool {
+    matches!(status, 307 | 308)
+}
+
+/// Pure hop decision: Some(next_url, preserved) to follow, None to return the
+/// response as-is. String-validates the joined target; DNS gating happens in
+/// the caller loop before connecting.
+fn redirect_decision(
+    status: u16,
+    location: Option<&str>,
+    current: &reqwest::Url,
+    hop: usize,
+) -> std::result::Result<Option<(reqwest::Url, bool)>, String> {
+    if !matches!(status, 301 | 302 | 303 | 307 | 308) {
+        return Ok(None);
+    }
+    let Some(loc) = location else { return Ok(None) };
+    if hop >= 5 {
+        return Err("too many HTTP redirects".to_string());
+    }
+    let joined = current.join(loc).map_err(|e| format!("bad redirect location: {e}"))?;
+    let valid = validate_public_url(joined.as_str())?;
+    Ok(Some((valid, redirect_preserves_method(status))))
+}
+
+/// Send one request, manually following redirects. Every hop (including the
+/// first) is DNS-gated and IP-pinned, closing both the redirect-to-private
+/// and check/connect rebinding holes. `as_get` starts true for GET builders;
+/// POST builders pass false and are downgraded per redirect semantics.
+async fn gated_send<F>(
+    raw_url: &str,
+    timeout: Duration,
+    as_get: bool,
+    mut build: F,
+) -> std::result::Result<reqwest::Response, SendFail>
+where
+    F: FnMut(&Client, &reqwest::Url, bool) -> reqwest::RequestBuilder,
+{
+    let mut current = validate_public_url(raw_url).map_err(SendFail::Blocked)?;
+    let mut as_get = as_get;
+    for hop in 0..=5usize {
+        let ips = dns_gate(current.as_str()).await.map_err(SendFail::Blocked)?;
+        let client = pinned_client(&host_clean(&current), &ips, url_port(&current), timeout)
+            .map_err(|e| SendFail::Transport(e.to_string()))?;
+        let resp = build(&client, &current, as_get)
+            .send()
+            .await
+            .map_err(|e| SendFail::Transport(e.to_string()))?;
+        let status = resp.status().as_u16();
+        let location = resp
+            .headers()
+            .get(reqwest::header::LOCATION)
+            .and_then(|v| v.to_str().ok())
+            .map(str::to_string);
+        match redirect_decision(status, location.as_deref(), &current, hop) {
+            Ok(Some((next, preserved))) => {
+                if !preserved {
+                    as_get = true;
+                }
+                current = next;
+            }
+            Ok(None) => return Ok(resp),
+            Err(e) => return Err(SendFail::Blocked(e)),
+        }
+    }
+    Err(SendFail::Blocked("too many HTTP redirects".to_string()))
+}
+
+/// GET-only gated fetch used by the robots gate (same hop rules).
+pub(crate) async fn gated_get(raw_url: &str, timeout: Duration) -> std::result::Result<reqwest::Response, String> {
+    gated_send(raw_url, timeout, true, |c, u, _| c.get(u.clone()))
+        .await
+        .map_err(|f| match f {
+            SendFail::Blocked(m) => m,
+            SendFail::Transport(m) => m,
+        })
 }
 
 /// Phase 1.3 zero-token liveness probe (Rust mirror of TS `checkLiveness`):
-/// one bounded GET (10 s, SSRF-validated incl. redirects via the shared
-/// client policy), body snippet capped at 8 KiB. Never errors — every
-/// failure mode is a `could-not-tell` observation.
-pub async fn check_liveness(client: &Client, raw_url: &str) -> LivenessResult {
-    let valid = match validate_public_url(raw_url) {
-        Ok(u) => u,
-        Err(e) => {
-            return classify_liveness(raw_url, None, None, None, Some(&e));
-        }
-    };
-    if let Err(e) = dns_gate(raw_url).await {
+/// one bounded GET (10 s, DNS-gated + IP-pinned incl. every redirect hop),
+/// body snippet capped at 8 KiB. Never errors — every failure mode is a
+/// `could-not-tell` observation. The passed client is retained for API
+/// compatibility; transport is built per-hop by `gated_send`.
+pub async fn check_liveness(_client: &Client, raw_url: &str) -> LivenessResult {
+    if let Err(e) = validate_public_url(raw_url) {
         return classify_liveness(raw_url, None, None, None, Some(&e));
     }
-    match client.get(valid).send().await {
+    match gated_send(raw_url, Duration::from_secs(10), true, |c, u, _| c.get(u.clone())).await {
         Ok(mut resp) => {
             let status = resp.status().as_u16();
             let final_url = resp.url().to_string();
@@ -152,7 +256,9 @@ pub async fn check_liveness(client: &Client, raw_url: &str) -> LivenessResult {
             let body = String::from_utf8_lossy(&snippet).into_owned();
             classify_liveness(raw_url, Some(&final_url), Some(status), Some(&body), None)
         }
-        Err(e) => classify_liveness(raw_url, None, None, None, Some(&e.to_string())),
+        Err(SendFail::Blocked(m)) | Err(SendFail::Transport(m)) => {
+            classify_liveness(raw_url, None, None, None, Some(&m))
+        }
     }
 }
 
@@ -187,20 +293,22 @@ async fn read_body_limited(resp: reqwest::Response, raw_url: &str) -> Result<Str
     Ok(String::from_utf8_lossy(&bytes).into_owned())
 }
 
-async fn send_public_with_retry<F>(client: &Client, raw_url: &str, mut build: F) -> Result<String>
+async fn send_public_with_retry<F>(client: &Client, raw_url: &str, initial_as_get: bool, mut build: F) -> Result<String>
 where
-    F: FnMut(&Client, reqwest::Url) -> reqwest::RequestBuilder,
+    F: FnMut(&Client, &reqwest::Url, bool) -> reqwest::RequestBuilder,
 {
     // Phase G: DNS must not resolve this host into private/metadata space.
-    // Runs before robots so even the robots.txt fetch is gated.
+    // Runs before robots so even the robots.txt fetch is gated (check_robots
+    // additionally gates its own fetch per hop).
     dns_gate(raw_url).await.map_err(|e| anyhow::anyhow!(e))?;
     // Robots gate (D-A4): every provider fetch policy-checks its origin
     // first; a denial surfaces as this board's error/warning, never a fetch.
     check_robots(client, raw_url).await.map_err(|e| anyhow::anyhow!(e))?;
     let mut backoff_ms = 250u64;
     for attempt in 0..MAX_HTTP_ATTEMPTS {
-        let valid = validate_public_url(raw_url).map_err(|e| anyhow::anyhow!(e))?;
-        let resp = build(client, valid).send().await;
+        // gated_send re-validates + DNS-gates + pins every hop (incl. first),
+        // so retries never reuse a stale validation.
+        let resp = gated_send(raw_url, Duration::from_secs(15), initial_as_get, &mut build).await;
         match resp {
             Ok(r) => {
                 let status = r.status();
@@ -220,11 +328,12 @@ where
                     .unwrap_or(backoff_ms);
                 tokio::time::sleep(Duration::from_millis(wait_ms)).await;
             }
-            Err(e) if attempt + 1 < MAX_HTTP_ATTEMPTS => {
-                let _ = e;
+            Err(SendFail::Blocked(m)) => anyhow::bail!("{m}"),
+            Err(SendFail::Transport(m)) if attempt + 1 < MAX_HTTP_ATTEMPTS => {
+                let _ = m;
                 tokio::time::sleep(Duration::from_millis(backoff_ms)).await;
             }
-            Err(e) => return Err(e.into()),
+            Err(SendFail::Transport(m)) => anyhow::bail!("{m}"),
         }
         backoff_ms = (backoff_ms * 2).min(2_000);
     }
@@ -232,8 +341,10 @@ where
 }
 
 /// SSRF-checked HTTP GET returning raw response text with bounded size and retry/backoff on 429/5xx.
+/// Transport is per-hop DNS-gated + IP-pinned (`gated_send`); the passed
+/// client is retained for API compatibility.
 pub async fn fetch_public_json_text(client: &Client, raw_url: &str) -> Result<String> {
-    send_public_with_retry(client, raw_url, |c, u| c.get(u)).await
+    send_public_with_retry(client, raw_url, true, |c, u, _| c.get(u.clone())).await
 }
 
 /// SSRF-checked HTTP POST returning raw response text with bounded size and retry/backoff on 429/5xx.
@@ -245,9 +356,16 @@ pub async fn post_public_json_text(
 ) -> Result<String> {
     let body_owned = json_body.to_string();
     let ref_owned = referer.map(ToString::to_string);
-    send_public_with_retry(client, raw_url, move |c, u| {
+    send_public_with_retry(client, raw_url, false, move |c, u, as_get| {
+        if as_get {
+            let mut req = c.get(u.clone()).header("Accept", "application/json");
+            if let Some(ref r) = ref_owned {
+                req = req.header("Referer", r);
+            }
+            return req;
+        }
         let mut req = c
-            .post(u)
+            .post(u.clone())
             .header("Content-Type", "application/json")
             .header("Accept", "application/json");
         if let Some(ref r) = ref_owned {
@@ -450,6 +568,30 @@ mod tests {
         assert_eq!(iso_date_prefix(Some("2026-12-06T00:00:00Z")), Some("2026-12-06".into()));
         assert!(validate_subdomain_slug("acme-in").is_ok());
         assert!(validate_subdomain_slug("acme.evil.com/x").is_err());
+    }
+
+    #[test]
+    fn redirect_decisions_gate_targets_and_cap_hops() {
+        let cur: reqwest::Url = "https://boards.example.com/jobs/1".parse().unwrap();
+        // Non-redirect and location-less responses pass through untouched.
+        assert_eq!(redirect_decision(200, Some("/x"), &cur, 0).unwrap(), None);
+        assert_eq!(redirect_decision(302, None, &cur, 0).unwrap(), None);
+        // Relative join + method semantics.
+        let (next, preserved) = redirect_decision(302, Some("/jobs/2"), &cur, 0).unwrap().unwrap();
+        assert_eq!(next.path(), "/jobs/2");
+        assert!(!preserved);
+        assert!(redirect_decision(307, Some("/j"), &cur, 0).unwrap().unwrap().1);
+        assert!(redirect_decision(308, Some("/j"), &cur, 0).unwrap().unwrap().1);
+        assert!(redirect_preserves_method(307) && !redirect_preserves_method(301));
+        // Private/metadata literal targets rejected at string stage.
+        assert!(redirect_decision(302, Some("http://169.254.169.254/latest"), &cur, 0).is_err());
+        assert!(redirect_decision(302, Some("http://127.0.0.1/admin"), &cur, 0).is_err());
+        assert!(redirect_decision(302, Some("ftp://example.com/x"), &cur, 0).is_err());
+        // Hop cap.
+        assert!(redirect_decision(302, Some("/loop"), &cur, 5).is_err());
+        // Cross-host public target passes string stage (DNS gate runs in loop).
+        let (next, _) = redirect_decision(301, Some("https://other.example.com/x"), &cur, 0).unwrap().unwrap();
+        assert_eq!(next.host_str(), Some("other.example.com"));
     }
 
     #[tokio::test]

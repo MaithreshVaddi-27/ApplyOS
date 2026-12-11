@@ -9,6 +9,8 @@
 
 use reqwest::Client;
 use std::collections::HashMap;
+
+use super::gated_get;
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
@@ -173,7 +175,7 @@ fn origin_of(url: &url::Url) -> String {
 
 /// May `raw_url` be fetched? Err (with a `robots …` message) means no:
 /// disallowed by policy, or policy could not be read (never cached then).
-pub async fn check_robots(client: &Client, raw_url: &str) -> Result<(), String> {
+pub async fn check_robots(_client: &Client, raw_url: &str) -> Result<(), String> {
     let url = url::Url::parse(raw_url).map_err(|e| format!("robots-unparseable-url:{e}"))?;
     let origin = origin_of(&url);
     let target = {
@@ -203,9 +205,9 @@ pub async fn check_robots(client: &Client, raw_url: &str) -> Result<(), String> 
         Some(r) => r,
         None => {
             let robots_url = format!("{origin}/robots.txt");
-            let mut resp = client
-                .get(&robots_url)
-                .send()
+            // Phase G+: robots fetch goes through the same DNS-gated,
+            // IP-pinned, manually-followed transport as every other fetch.
+            let mut resp = gated_get(&robots_url, Duration::from_secs(10))
                 .await
                 .map_err(|e| format!("robots-unreachable:{e}"))?;
             let status = resp.status().as_u16();

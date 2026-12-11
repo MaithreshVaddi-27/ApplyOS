@@ -6,7 +6,7 @@
 
 | Suite | Result |
 |---|---|
-| Rust workspace | **61 pass / 0 fail** (59 Phase F + SSRF-gate test + resolved-IP test) |
+| Rust workspace | **62 pass / 0 fail** at audit close (59 Phase F + SSRF-gate test + resolved-IP test + redirect-decision test; clippy gate is workspace --all-targets -D warnings) |
 | Clippy (cli/core/docgen/providers) | clean |
 | TS `bun test` | **899 pass / 0 fail** (untouched) |
 | TS typecheck | 9/9 exit 0 |
@@ -22,12 +22,18 @@
 
 ## Known issues / residuals
 
-1. **Redirect-hop SSRF**: string validation only (see `00_…` G1 residual 1).
-2. **DNS rebinding TOCTOU**: gate-then-connect without pinning (residual 2).
-3. **Windows TTY unverified** — no runner; owed by Phase H/CI.
-4. **Public-board timings not measured** — deliberately not fabricated;
+1. **Redirect-hop SSRF + rebinding TOCTOU: CLOSED post-audit** — manual
+   per-hop gated+pinned redirect following (see `00_…` update). Live-redirect
+   integration test still owed (needs a public test origin; decision logic is
+   unit-pinned).
+2. **Windows TTY**: narrowed by CI evidence — `rust-checks` runs the full
+   workspace test suite on `windows-latest`, and `binary-smoke` exercises the
+   non-TTY `setup` path on Windows. Interactive PTY prompting itself cannot
+   run under CI (no PTY harness); wizard prompt logic is covered cross-platform
+   by stdin-cursor unit tests.
+3. **Public-board timings not measured** — deliberately not fabricated;
    offline + local-server numbers are the reproducible evidence.
-5. DNS gate adds a resolver round-trip per fetch to a new host (cached
+4. DNS gate adds a resolver round-trip per fetch to a new host (cached
    thereafter by the OS resolver); on flaky DNS this fails closed, which may
    surface as board errors where previously the connect itself would fail —
    same user-visible outcome class, clearer reason.

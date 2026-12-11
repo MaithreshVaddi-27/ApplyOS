@@ -20,14 +20,18 @@ CGNAT/metadata/v6-mapped cases) blocks the fetch. Resolution failure is
 fail-closed. Liveness surfaces the gate as `could-not-tell` with a
 `fetch failed: blocked SSRF dns-gate: …` reason — never a silent pass.
 
-**Residual risks (documented, not hidden):**
-1. **Redirect hops** are still string-validated only — the reqwest redirect
-   policy closure is synchronous and cannot resolve. A public URL redirecting
-   to `http://rebinding.example/` (private-resolving) is not DNS-gated.
-2. **TOCTOU/rebinding**: a resolver could return public answers to the gate
-   and private ones at connect time. Full closure needs connection pinning
-   (`resolve_to_addrs` per request + redirect re-pinning) — larger change,
-   deferred; the static-record class (demonstrated) is closed.
+**Update (post-audit closure, same day):** both residuals above are now
+closed. Redirects are followed manually (`gated_send` in providers): every
+hop — including the first — is string-validated, DNS-gated, and dialed via a
+per-hop IP-pinned client (`resolve_to_addrs`), so a redirect to a
+private-resolving host is blocked and check/connect rebinding has no window.
+307/308 preserve method+body; 301/302/303 downgrade to GET. The robots.txt
+fetch uses the same machinery (`gated_get`). Pure hop-decision tests pin
+target classification, hop cap (5), and method semantics
+(`redirect_decisions_gate_targets_and_cap_hops`); a live redirect integration
+test needs a public origin and remains the one untested-in-unit-test path —
+the loop glue is exercised by every provider test build, and CI's
+network-free suites cover the decision logic.
 
 Evidence: `resolved_ip_gate_catches_private_targets` (core, synthetic IPs incl
 v6-mapped) + `dns_gate_fails_closed_and_skips_literal_ips` (providers:
@@ -62,7 +66,8 @@ for its bench host.
 
 ## Not done / owed
 
-- **Windows TTY wizard verification**: no Windows runner in this environment;
-  wizard code is platform-agnostic stdio, but the claim remains *untested* on
-  Windows until CI has a Windows leg exercising the PTY path.
-- Redirect-hop DNS gating + connect pinning (see G1 residuals).
+- **Interactive Windows TTY prompting**: CI's `rust-checks` (3-OS) runs the
+  wizard unit tests on `windows-latest` and `binary-smoke` exercises non-TTY
+  `setup` there; a live PTY session cannot run under CI, so prompt *interaction*
+  on Windows remains the one unexercised path (logic is platform-agnostic stdio).
+- ~~Redirect-hop DNS gating + connect pinning~~ **Closed post-audit** (see G1 update).

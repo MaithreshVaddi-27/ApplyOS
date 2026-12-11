@@ -17,7 +17,7 @@ condition satisfied locally (`7b25b2d`…`4c34534`, 7 commits this program).
 | TS `bun test` | **899 pass / 0 fail**, 73 files |
 | TS typecheck | 9/9 exit 0 |
 | Python unittest | 691 OK (1 skipped) |
-| Rust workspace | 61 pass / 0 fail, clippy clean |
+| Rust workspace | 62 pass / 0 fail, clippy clean |
 | spec_parity / security_guards / check_links | OK (0 known differences) |
 
 (LaTeX smoke + dependency-review legs of CI are excluded from the local gate
@@ -44,11 +44,17 @@ by design — see `check_contribution.py` docstring.)
 
 ## Owed / known limitations (carried, not hidden)
 
-1. Push + remote CI + tagged release (user steps; §16 verdict until then).
-2. Windows TTY wizard verification — no Windows runner exercised yet.
-3. Redirect-hop DNS gating + connection pinning (Phase G residuals).
-4. Description-level seniority / degree semantics need their own ADR
-   (Phase E trade-offs; `scoring.json` untouched throughout).
+1. Tagged release (push + remote CI completed 2026-12-11 after this audit;
+   release tag itself remains a maintainer step).
+2. Interactive TTY prompting on Windows cannot run under CI (no PTY harness);
+   Windows is otherwise covered — workspace tests (`rust-checks` matrix) and
+   non-TTY `setup` (`binary-smoke`) both run on `windows-latest`.
+3. ~~Redirect-hop DNS gating + connection pinning~~ **Closed post-audit**:
+   manual per-hop gated+pinned redirects in all fetch paths incl. robots
+   (`docs/phase-g/00_…` update). Live-redirect integration test still owed.
+4. Description-level seniority / degree semantics: recorded as ADR-0013
+   (proposed; `scoring.json` untouched throughout; implementation needs
+   rubric-first eval items + maintainer decision).
 5. `salary_data.json` path remains `PARTIAL` (flag-only honesty; estimates
    intentionally unintegrated).
 6. Resume-import accuracy measured on one synthetic fixture + unit texts;

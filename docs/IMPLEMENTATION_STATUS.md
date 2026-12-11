@@ -46,7 +46,7 @@
 > discount + dimension `source` labels (Phase E); salary advertised/not-advertised
 > labels + report outcome insights + doctor `salaryData` (Phase F); SSRF DNS-resolution
 > gate at both fetch choke points (Phase G). Counts re-verified for the final
-> release audit (Phase H): Python 691 pass / 1 skipped; TS 899 pass; Rust 61 pass;
+> release audit (Phase H): Python 691 pass / 1 skipped; TS 899 pass; Rust 62 pass;
 > `tools/check_contribution.py` 40/40. All Phase A–G work committed locally
 > (`7b25b2d`…`4c34534`); remote CI + tagged release remain user-executed steps,
 > so the §16 verdict stands as **NOT READY for release** until push/CI/release run.
@@ -347,7 +347,7 @@ locally on 2026-11-13 are closed.
 
 ## 9. Summary counts
 
-Counted from the tables above on 2026-12-03 and re-verified at the header on 2026-12-11 (Python 691 pass / 1 skipped; TS 899 pass; Rust 61 pass; `check_contribution.py` 40/40 — Phase H final audit). A `PARTIAL` row is the one stated inline
+Counted from the tables above on 2026-12-03 and re-verified at the header on 2026-12-11 (Python 691 pass / 1 skipped; TS 899 pass; Rust 62 pass; `check_contribution.py` 40/40 — Phase H final audit). A `PARTIAL` row is the one stated inline
 in those tables (`tools/salary_lookup.py`); every other row reads `IMPLEMENTED` there.
 
 | Category | `IMPLEMENTED` | `PARTIAL` | `PROPOSED` | `DEPRECATED` | `MISSING` |

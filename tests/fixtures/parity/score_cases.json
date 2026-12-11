@@ -72,7 +72,7 @@
         "gradYear": 2026
       },
       "title": "Intern",
-      "description": "Monthly stipend \u20b925k/month. Service bond of 2 years with \u20b950,000 indemnity applies.",
+      "description": "Monthly stipend ₹25k/month. Service bond of 2 years with ₹50,000 indemnity applies.",
       "location": "Bengaluru",
       "expected_score": 0
     },
@@ -121,6 +121,132 @@
       "description": "Build Python APIs with PostgreSQL. Salary 18 LPA.",
       "location": "Bengaluru",
       "expected_score": 13
+    },
+    {
+      "name": "adr13 required floor 5+ with skill in title discounts experience once",
+      "candidate": {
+        "stage": "fresher",
+        "skills": [
+          "Python",
+          "SQL"
+        ],
+        "locations": [
+          "Bengaluru"
+        ],
+        "gradYear": 2026
+      },
+      "title": "Python Backend Engineer",
+      "description": "Minimum 5+ years of experience with Python and SQL required.",
+      "location": "Bengaluru",
+      "expected_score": 38
+    },
+    {
+      "name": "adr13 required floor with no skill in title: experience stays not evaluated",
+      "candidate": {
+        "stage": "fresher",
+        "skills": [
+          "Python",
+          "SQL"
+        ],
+        "locations": [
+          "Bengaluru"
+        ],
+        "gradYear": 2026
+      },
+      "title": "Backend Engineer",
+      "description": "Minimum 5+ years of experience with Python and SQL required. Bengaluru team.",
+      "location": "Bengaluru",
+      "expected_score": 35
+    },
+    {
+      "name": "adr13 incidental combined team years never discounts",
+      "candidate": {
+        "stage": "fresher",
+        "skills": [
+          "Python",
+          "SQL"
+        ],
+        "locations": [
+          "Bengaluru"
+        ],
+        "gradYear": 2026
+      },
+      "title": "Python Backend Engineer",
+      "description": "Our founding team brings 50+ years of combined experience. Python and SQL role in Bengaluru; freshers welcome.",
+      "location": "Bengaluru",
+      "expected_score": 45
+    },
+    {
+      "name": "adr13 negated floor never discounts",
+      "candidate": {
+        "stage": "fresher",
+        "skills": [
+          "Python",
+          "SQL"
+        ],
+        "locations": [
+          "Bengaluru"
+        ],
+        "gradYear": 2026
+      },
+      "title": "Python Backend Engineer",
+      "description": "No 5+ years requirement here - freshers with strong projects are encouraged. Python and SQL welcome in Bengaluru.",
+      "location": "Bengaluru",
+      "expected_score": 45
+    },
+    {
+      "name": "adr13 senior title plus floor does not compound the discount",
+      "candidate": {
+        "stage": "fresher",
+        "skills": [
+          "Python",
+          "SQL"
+        ],
+        "locations": [
+          "Bengaluru"
+        ],
+        "gradYear": 2026
+      },
+      "title": "Senior Python Engineer",
+      "description": "Minimum 5+ years of experience with Python and SQL required.",
+      "location": "Bengaluru",
+      "expected_score": 38
+    },
+    {
+      "name": "adr13 student frame floor 4+ discounts with student weight",
+      "candidate": {
+        "stage": "student",
+        "skills": [
+          "Python",
+          "SQL"
+        ],
+        "locations": [
+          "Hyderabad"
+        ],
+        "gradYear": 2027
+      },
+      "title": "Python Intern",
+      "description": "Internship requiring a minimum of 4+ years of experience. Python and SQL work in Hyderabad.",
+      "location": "Hyderabad",
+      "expected_score": 32
+    },
+    {
+      "name": "adr13 degree-only posting: degree unevaluated, no veto (ADR-0012/0013)",
+      "candidate": {
+        "stage": "fresher",
+        "skills": [
+          "Python",
+          "SQL"
+        ],
+        "locations": [
+          "Bengaluru"
+        ],
+        "gradYear": 2026
+      },
+      "title": "Python Engineer",
+      "description": "B.Tech CSE graduates only. Python role in Bengaluru.",
+      "location": "Bengaluru",
+      "expected_score": 28
     }
   ]
 }

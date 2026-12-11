@@ -1195,6 +1195,112 @@ fn normalize_skill_key(raw: &str) -> String {
 
 /// TS `words()` + `titleMatch` (score.ts): title words longer than 2 chars,
 /// skill hits via word set OR substring, capped at 1 over min(skills, 3).
+/// ADR-0013 mirror of TS `requiredYearsFloor`: the sentence (original
+/// casing) stating a REQUIRED floor of 3+ years, or None. Negations, soft
+/// preferences, low range floors, and incidental mentions never count.
+fn required_years_floor(description: &str) -> Option<String> {
+    let mut best: Option<(u32, String)> = None;
+    for raw in description.split(['.', '!', '?', '\n']) {
+        let sentence = raw.trim();
+        if sentence.is_empty() {
+            continue;
+        }
+        let s = sentence.to_lowercase();
+        let Some(floor) = years_floor_in(&s) else { continue };
+        let has_req = ["required", "requires", "requirement", "minimum", "mandatory", "must"]
+            .iter()
+            .any(|w| contains_word_ascii(&s, w))
+            || s.contains("at least");
+        if !has_req || contains_word_ascii(&s, "preferred") {
+            continue;
+        }
+        if negated_require(&s) {
+            continue;
+        }
+        if ["combined", "founded", "years ago", "team has", "across the team"].iter().any(|w| s.contains(w)) {
+            continue;
+        }
+        let fresher_welcome = (contains_word_ascii(&s, "fresher") || contains_word_ascii(&s, "freshers"))
+            && (contains_word_ascii(&s, "welcome") || contains_word_ascii(&s, "encouraged"));
+        let strong = ["minimum", "mandatory"].iter().any(|w| contains_word_ascii(&s, w)) || s.contains("at least");
+        if fresher_welcome && !strong {
+            continue;
+        }
+        if best.as_ref().is_none_or(|(b, _)| floor > *b) {
+            best = Some((floor, sentence.to_string()));
+        }
+    }
+    best.filter(|(f, _)| *f >= 3).map(|(_, sen)| sen)
+}
+
+fn negated_require(s: &str) -> bool {
+    let Some(idx) = s.find("require") else { return false };
+    s[..idx]
+        .split(|c: char| !c.is_ascii_alphabetic())
+        .any(|t| matches!(t, "no" | "not" | "never"))
+}
+
+/// First years-floor in a lowercased sentence: `5+ years`, `5 years or more`,
+/// `2-5 years` (floor = low end). Regex-free mirror of the TS patterns.
+fn years_floor_in(s: &str) -> Option<u32> {
+    let chars: Vec<char> = s.chars().collect();
+    let mut i = 0;
+    while i + 4 <= chars.len() {
+        if chars[i..i + 4] != ['y', 'e', 'a', 'r'] {
+            i += 1;
+            continue;
+        }
+        // Walk back over spaces, an optional '+', or an "or more" suffix.
+        let mut end = i;
+        while end > 0 && chars[end - 1] == ' ' {
+            end -= 1;
+        }
+        let mut head: String = chars[..end].iter().collect();
+        let head_trimmed = head.trim_end().to_string();
+        head = if let Some(stripped) = head_trimmed.strip_suffix("or more") {
+            stripped.trim_end().to_string()
+        } else {
+            head_trimmed
+        };
+        let hc: Vec<char> = head.chars().collect();
+        let mut k = hc.len();
+        while k > 0 && (hc[k - 1] == ' ' || hc[k - 1] == '+') {
+            k -= 1;
+        }
+        let hi_end = k;
+        while k > 0 && hc[k - 1].is_ascii_digit() {
+            k -= 1;
+        }
+        if k == hi_end {
+            i += 4;
+            continue;
+        }
+        let hi: u32 = hc[k..hi_end].iter().collect::<String>().parse().ok()?;
+        // Range low end: `<lo> - <hi> years`.
+        let mut m = k;
+        while m > 0 && hc[m - 1] == ' ' {
+            m -= 1;
+        }
+        if m > 0 && hc[m - 1] == '-' {
+            m -= 1;
+            while m > 0 && hc[m - 1] == ' ' {
+                m -= 1;
+            }
+            let lo_end = m;
+            while m > 0 && hc[m - 1].is_ascii_digit() {
+                m -= 1;
+            }
+            if m < lo_end {
+                if let Ok(lo) = hc[m..lo_end].iter().collect::<String>().parse::<u32>() {
+                    return Some(lo);
+                }
+            }
+        }
+        return Some(hi);
+    }
+    None
+}
+
 fn title_match(title: &str, skills: &[String]) -> f64 {
     if skills.is_empty() {
         return 0.5;
@@ -1367,12 +1473,22 @@ fn evaluate_inner(
     };
     // Phase E mirror of TS: senior-level title discounts (never vetoes) the
     // experience raw score for student/fresher frames (eval r-011).
-    let exp_raw = {
-        let raw = title_match(title, &candidate.skills);
-        let senior_title = ["senior", "principal", "staff", "lead", "manager", "architect", "director", "sr"]
+    // ADR-0013 mirror: a description-level required-years floor discounts the
+    // same dimension once (x0.25 total, never compounded); TS canonical in
+    // applyos/packages/matching/src/score.ts `requiredYearsFloor`.
+    let frame_discountable = candidate.stage == "student" || candidate.stage == "fresher";
+    let senior_title = frame_discountable
+        && ["senior", "principal", "staff", "lead", "manager", "architect", "director", "sr"]
             .iter()
             .any(|w| contains_word_ascii(&title.to_lowercase(), w));
-        if (candidate.stage == "student" || candidate.stage == "fresher") && senior_title {
+    let floor_sentence = if frame_discountable && !senior_title {
+        required_years_floor(description)
+    } else {
+        None
+    };
+    let exp_raw = {
+        let raw = title_match(title, &candidate.skills);
+        if senior_title || floor_sentence.is_some() {
             raw * 0.25
         } else {
             raw
@@ -1395,7 +1511,7 @@ fn evaluate_inner(
         .unwrap_or_default();
     let title_lower = title.to_lowercase();
     let experience_evidence = if candidate.skills.iter().any(|s| title_lower.contains(&s.to_lowercase())) {
-        title.to_string()
+        floor_sentence.clone().unwrap_or_else(|| title.to_string())
     } else {
         String::new()
     };
@@ -1654,6 +1770,15 @@ mod tests {
         assert_eq!(senior_jd.gates.iter().find(|g| g.gate == "eligibility").unwrap().verdict, GateVerdict::PASS);
         assert!(senior_jd.gates.iter().find(|g| g.gate == "stale").is_none(), "stale must not be a gate");
         assert_eq!(senior_jd.gates.len(), 9);
+        // ADR-0013: required-years floor extraction mirrors TS requiredYearsFloor.
+        assert!(required_years_floor("Minimum 5+ years of experience required.").is_some());
+        assert!(required_years_floor("At least 3 years of experience required.").is_some());
+        assert!(required_years_floor("Candidates with 5 years or more of experience required.").is_some());
+        assert!(required_years_floor("Our team brings 50+ years of combined experience.").is_none());
+        assert!(required_years_floor("No 5+ years requirement here.").is_none());
+        assert!(required_years_floor("5+ years preferred, but freshers welcome.").is_none());
+        assert!(required_years_floor("2-5 years of experience required.").is_none());
+        assert!(required_years_floor("Founded in 2019, over 7 years we grew.").is_none());
         let today = chrono::NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
         assert_eq!(stale_gate(Some("2025-01-01"), 30, today).verdict, GateVerdict::FLAG);
     }

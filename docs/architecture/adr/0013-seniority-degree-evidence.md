@@ -1,8 +1,12 @@
 # ADR-0013: Seniority/degree floors are score evidence, not eligibility vetoes
 
 **Date**: 2026-12-11
-**Status**: proposed (records the Phase A/E investigation; implementation
-beyond Phase E's title discount needs a maintainer decision below)
+**Status**: accepted and implemented 2026-12-11 (V1 validation follow-up):
+item (1) description-level floor discount landed in both engines with the
+rubric-first parity cases in `tests/fixtures/parity/score_cases.json`
+(`adr13 *` cases) and unit tests (`adr13-floor.test.ts`, Rust
+`required_years_floor` asserts). Item (2) degree remains deferred — no
+degree field in the scorer `Candidate`, no `scoring.json` change.
 **Deciders**: Maintainer
 
 ## Context

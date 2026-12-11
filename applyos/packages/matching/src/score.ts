@@ -103,6 +103,35 @@ export function titleMatch(title: string, skills: string[]): number {
   return Math.min(1, hits.length / Math.min(skills.length, 3));
 }
 
+/**
+ * ADR-0013: a description-level seniority floor ("Minimum 5+ years …
+ * required") is experience-dimension evidence. Returns the offending
+ * sentence (original casing) when a sentence states a REQUIRED floor of
+ * 3+ years; negations ("no … requirement"), soft preferences ("preferred"),
+ * ranges starting below 3, and incidental mentions ("50+ years combined",
+ * founding history) never count. Sentence-local by design — cross-sentence
+ * negation can false-positive, bounded to a score discount, never a veto.
+ */
+export function requiredYearsFloor(description: string): string | null {
+  let best: { floor: number; sentence: string } | null = null;
+  for (const raw of description.split(/[.!?\n]+/)) {
+    const sentence = raw.trim();
+    if (!sentence) continue;
+    const s = sentence.toLowerCase();
+    const range = s.match(/(\d+)\s*-\s*(\d+)\s*years?\b/);
+    const single = s.match(/(\d+)(?:\s*\+|\s+or more)?\s*years?\b/);
+    const floor = range ? Number(range[1]) : single ? Number(single[1]) : null;
+    if (floor === null) continue;
+    if (!/\b(required|requires|requirement|minimum|at least|mandatory|must)\b/.test(s)) continue;
+    if (/\bpreferred\b/.test(s)) continue;
+    if (/\b(no|not|never)\b[^.!?\n]*\brequire/.test(s)) continue;
+    if (/\b(combined|founded|years ago|team has|across the team)\b/.test(s)) continue;
+    if (/\bfreshers?\b[^.!?\n]*\b(welcome|encouraged)\b/.test(s) && !/\b(minimum|at least|mandatory)\b/.test(s)) continue;
+    if (best === null || floor > best.floor) best = { floor, sentence };
+  }
+  return best !== null && best.floor >= 3 ? best.sentence : null;
+}
+
 /** The posting's own spelling of a skill, quoted from the text it came from. */
 function quoteSkill(skill: string, text: string): string {
   const needle = skill.toLowerCase();
@@ -133,12 +162,18 @@ export function scorePosting(g: GatedPosting, candidate: Candidate, judgment?: J
   // Phase E (eval r-011): a senior-level title is level-misaligned evidence
   // for student/fresher frames (spec §2: function/level alignment). The
   // engine discounts — never vetoes (ADR-0012) — the experience raw score.
+  // ADR-0013: a description-level required-years floor discounts the same
+  // dimension once (×0.25 total, never compounded with the title discount);
+  // its sentence becomes the evidence quote when it is the discount source.
   const SENIOR_TITLE = /\b(senior|principal|staff|lead|manager|architect|director|sr)\b/i;
+  const frameDiscountable = candidate.stage === "student" || candidate.stage === "fresher";
+  const seniorTitle = frameDiscountable && SENIOR_TITLE.test(g.posting.title);
+  const floorSentence = frameDiscountable && !seniorTitle ? requiredYearsFloor(g.description) : null;
   let experienceRaw = titleMatch(g.posting.title, candidate.skills);
-  if ((candidate.stage === "student" || candidate.stage === "fresher") && SENIOR_TITLE.test(g.posting.title)) {
+  if (seniorTitle || floorSentence !== null) {
     experienceRaw *= 0.25;
   }
-  const experienceQuote = titleHits.length ? g.posting.title : "";
+  const experienceQuote = titleHits.length ? (floorSentence ?? g.posting.title) : "";
 
   // Behavioral and career arrive from the agent; the core does not re-derive them.
   const judgmentDimension = (name: string): { raw: number; evidence: string } => {

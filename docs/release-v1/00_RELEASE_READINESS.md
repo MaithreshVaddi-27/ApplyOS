@@ -80,3 +80,18 @@ are only L2 (human validation — cannot be fabricated by an agent) and the
 maintainer release mechanics in `05_…` (version bump, tag). Verdict stands:
 **CONDITIONALLY READY**, conditions now: push + CI green on the fix commit,
 accept L2 explicitly, then tag.
+
+## Execution record (2026-12-11, after this audit)
+
+- Code fixes pushed to `main` (`2054bde`…`8adc1d4`); CI run `48760169051`
+  on `8adc1d4` **success** (only by-design skips: bookworm LaTeX weekly leg,
+  PR-scoped dependency review).
+- Versioned `1.0.0` (10 manifests), CHANGELOG `[1.0.0]`, annotated tag
+  `v1.0.0` pushed; Release workflow run `48760732290` **success**.
+- Assets published and independently checksum-verified (`SHA256SUMS` +
+  per-asset sidecars OK); macOS binary smoke-run from the downloaded
+  artifact (`applyos-rs 1.0.0`, init/setup/doctor OK); Linux ELF x86-64 and
+  Windows zip (`applyos.exe`) verified present.
+- Still owed (cannot be done by an agent): moderated human validation
+  with fresher/student participants (L2), live Windows terminal session
+  (L3), true flipping-resolver attack test (L9).

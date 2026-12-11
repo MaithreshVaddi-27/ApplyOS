@@ -38,6 +38,18 @@
 > document provenance (`contentSha256` in every manifest); Q-C cover mode default-off
 > (`apply --cover` from traced bullets only + governed 1-page template on both TeX legs).
 > Counts below include this round.
+>
+> **Phases C–G (2026-12-11, `docs/phase-c/` … `docs/phase-g/`):** verification
+> labels (`verified` evidence axis separate from `pass`) + `rank --verify N`
+> top-N fetch-verify (Phase C); `setup --from-resume` conservative local PDF
+> import (Phase D); ranking relevance metrics + senior-title experience
+> discount + dimension `source` labels (Phase E); salary advertised/not-advertised
+> labels + report outcome insights + doctor `salaryData` (Phase F); SSRF DNS-resolution
+> gate at both fetch choke points (Phase G). Counts re-verified for the final
+> release audit (Phase H): Python 691 pass / 1 skipped; TS 899 pass; Rust 61 pass;
+> `tools/check_contribution.py` 40/40. All Phase A–G work committed locally
+> (`7b25b2d`…`4c34534`); remote CI + tagged release remain user-executed steps,
+> so the §16 verdict stands as **NOT READY for release** until push/CI/release run.
 > **Rule:** nothing is claimed here that was not read in source, exercised by a test, or
 > observed in a local run.
 
@@ -335,7 +347,7 @@ locally on 2026-11-13 are closed.
 
 ## 9. Summary counts
 
-Counted from the tables above on 2026-12-03 and re-verified at the header on 2026-12-11 (Python 691 pass / 1 skipped; TS 887 pass; Rust 45 pass). A `PARTIAL` row is the one stated inline
+Counted from the tables above on 2026-12-03 and re-verified at the header on 2026-12-11 (Python 691 pass / 1 skipped; TS 899 pass; Rust 61 pass; `check_contribution.py` 40/40 — Phase H final audit). A `PARTIAL` row is the one stated inline
 in those tables (`tools/salary_lookup.py`); every other row reads `IMPLEMENTED` there.
 
 | Category | `IMPLEMENTED` | `PARTIAL` | `PROPOSED` | `DEPRECATED` | `MISSING` |

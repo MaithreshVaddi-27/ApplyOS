@@ -34,6 +34,9 @@ PROMPTS = [
 
 
 def main() -> int:
+    # The stipend prompt contains '₹', which cp1252 consoles cannot encode.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     if len(sys.argv) != 3:
         print("usage: windows_pty_smoke.py <applyos-rs.exe> <workdir>", file=sys.stderr)
         return 2

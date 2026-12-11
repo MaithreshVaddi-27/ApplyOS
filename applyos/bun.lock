@@ -41,7 +41,7 @@
     },
     "evals": {
       "name": "@applyos/evals",
-      "version": "0.1.0",
+      "version": "1.0.0",
       "dependencies": {
         "@applyos/core": "workspace:*",
         "@applyos/matching": "workspace:*",
@@ -54,7 +54,7 @@
     },
     "packages/company-scraper": {
       "name": "@applyos/company-scraper",
-      "version": "0.1.0",
+      "version": "1.0.0",
       "bin": {
         "company-scrape": "src/cli.ts",
       },
@@ -70,7 +70,7 @@
     },
     "packages/core": {
       "name": "@applyos/core",
-      "version": "0.1.0",
+      "version": "1.0.0",
       "devDependencies": {
         "@types/bun": "1.4.3",
         "bun-types": "^1.4.3",
@@ -79,7 +79,7 @@
     },
     "packages/docgen": {
       "name": "@applyos/docgen",
-      "version": "0.1.0",
+      "version": "1.0.0",
       "dependencies": {
         "@applyos/core": "workspace:*",
         "@applyos/matching": "workspace:*",
@@ -92,7 +92,7 @@
     },
     "packages/matching": {
       "name": "@applyos/matching",
-      "version": "0.1.0",
+      "version": "1.0.0",
       "dependencies": {
         "@applyos/core": "workspace:*",
       },
@@ -104,7 +104,7 @@
     },
     "packages/portals": {
       "name": "@applyos/portals",
-      "version": "0.1.0",
+      "version": "1.0.0",
       "dependencies": {
         "@applyos/core": "workspace:*",
         "@applyos/provider": "workspace:*",
@@ -117,7 +117,7 @@
     },
     "packages/provider": {
       "name": "@applyos/provider",
-      "version": "0.1.0",
+      "version": "1.0.0",
       "devDependencies": {
         "@types/bun": "1.4.3",
         "bun-types": "^1.4.3",

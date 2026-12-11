@@ -28,7 +28,7 @@ pub const SUPPORTED_NATIVE_BOARDS: &[&str] = &[
 ];
 
 use anyhow::Result;
-use applyos_core::{classify_liveness, validate_public_url, LivenessResult};
+use applyos_core::{any_disallowed_ip, classify_liveness, validate_public_url, LivenessResult};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -93,6 +93,36 @@ pub fn build_http_client() -> Result<Client> {
         .build()?)
 }
 
+/// Phase G SSRF DNS gate: a public hostname must not resolve into
+/// private/metadata address space. Literal-IP hosts skip resolution (already
+/// validated). Resolution failure is fail-closed. Residual (documented):
+/// redirect hops are string-validated only (the redirect policy is sync), and
+/// a rebinding resolver could swap answers between this check and connect.
+pub async fn dns_gate(raw_url: &str) -> std::result::Result<(), String> {
+    let u = validate_public_url(raw_url)?;
+    let host = u.host_str().ok_or_else(|| "missing hostname".to_string())?;
+    if host.parse::<std::net::IpAddr>().is_ok() {
+        return Ok(());
+    }
+    let host_clean = host.trim_matches(|c| c == '[' || c == ']').to_string();
+    let port = u.port().unwrap_or(if u.scheme() == "https" { 443 } else { 80 });
+    let resolved = tokio::time::timeout(
+        Duration::from_secs(5),
+        tokio::net::lookup_host((host_clean.as_str(), port)),
+    )
+    .await
+    .map_err(|_| format!("blocked SSRF dns-gate: lookup timed out for {host}"))?
+    .map_err(|e| format!("blocked SSRF dns-gate: lookup failed for {host} ({e})"))?;
+    let ips: Vec<std::net::IpAddr> = resolved.map(|a| a.ip()).collect();
+    if ips.is_empty() {
+        return Err(format!("blocked SSRF dns-gate: no addresses for {host}"));
+    }
+    if any_disallowed_ip(&ips) {
+        return Err(format!("blocked SSRF dns-gate: {host} resolves to a private/metadata IP"));
+    }
+    Ok(())
+}
+
 /// Phase 1.3 zero-token liveness probe (Rust mirror of TS `checkLiveness`):
 /// one bounded GET (10 s, SSRF-validated incl. redirects via the shared
 /// client policy), body snippet capped at 8 KiB. Never errors — every
@@ -104,6 +134,9 @@ pub async fn check_liveness(client: &Client, raw_url: &str) -> LivenessResult {
             return classify_liveness(raw_url, None, None, None, Some(&e));
         }
     };
+    if let Err(e) = dns_gate(raw_url).await {
+        return classify_liveness(raw_url, None, None, None, Some(&e));
+    }
     match client.get(valid).send().await {
         Ok(mut resp) => {
             let status = resp.status().as_u16();
@@ -158,6 +191,9 @@ async fn send_public_with_retry<F>(client: &Client, raw_url: &str, mut build: F)
 where
     F: FnMut(&Client, reqwest::Url) -> reqwest::RequestBuilder,
 {
+    // Phase G: DNS must not resolve this host into private/metadata space.
+    // Runs before robots so even the robots.txt fetch is gated.
+    dns_gate(raw_url).await.map_err(|e| anyhow::anyhow!(e))?;
     // Robots gate (D-A4): every provider fetch policy-checks its origin
     // first; a denial surfaces as this board's error/warning, never a fetch.
     check_robots(client, raw_url).await.map_err(|e| anyhow::anyhow!(e))?;
@@ -414,6 +450,24 @@ mod tests {
         assert_eq!(iso_date_prefix(Some("2026-12-06T00:00:00Z")), Some("2026-12-06".into()));
         assert!(validate_subdomain_slug("acme-in").is_ok());
         assert!(validate_subdomain_slug("acme.evil.com/x").is_err());
+    }
+
+    #[tokio::test]
+    async fn dns_gate_fails_closed_and_skips_literal_ips() {
+        // Literal public IP: no resolution needed, already string-validated.
+        assert!(dns_gate("https://93.184.216.34/jobs").await.is_ok());
+        // Literal private IP: rejected by string validation before DNS.
+        assert!(dns_gate("http://127.0.0.1/admin").await.is_err());
+        // Unresolvable reserved TLD: fail-closed, never silently allowed.
+        assert!(dns_gate("https://nonexistent.invalid/jobs").await.is_err());
+        // Loopback-rebinding hostname: blocked whether DNS resolves it to
+        // 127.0.0.1 (gate) or fails outright (fail-closed) — either way Err.
+        assert!(dns_gate("http://127.0.0.1.nip.io/jobs").await.is_err());
+        // And liveness surfaces the gate as could-not-tell, not a fetch.
+        let client = build_liveness_client().expect("client");
+        let r = check_liveness(&client, "https://nonexistent.invalid/jobs").await;
+        assert_eq!(r.status.as_str(), "could-not-tell");
+        assert!(r.reason.contains("dns-gate"), "{}", r.reason);
     }
 
     #[tokio::test]

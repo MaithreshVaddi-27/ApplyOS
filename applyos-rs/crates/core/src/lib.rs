@@ -26,7 +26,7 @@ pub use scoring::{
 };
 pub use integrity::{scan_posting_integrity, IntegrityFinding};
 pub use liveness::{classify_liveness, LivenessResult, LivenessStatus};
-pub use security::{detect_board_host, validate_public_url, BoardKind, DetectedBoard};
+pub use security::{any_disallowed_ip, detect_board_host, validate_public_url, BoardKind, DetectedBoard};
 pub use store::{
     atomic_write, fts_sanitize_query, normalize_tracker_status, sanitize_csv_cell,
     split_csv_records, ApplyosStore, StoredPosting, TrackerEntry,

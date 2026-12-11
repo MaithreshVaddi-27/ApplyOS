@@ -85,6 +85,13 @@ pub fn validate_public_url(raw: &str) -> Result<Url, String> {
     Ok(parsed)
 }
 
+/// Phase G: true when any resolved address is disallowed (SSRF via a public
+/// hostname that resolves to a private/metadata IP). Empty input is allowed
+/// here — callers treat "no addresses" as their own failure mode.
+pub fn any_disallowed_ip(ips: &[IpAddr]) -> bool {
+    ips.iter().any(|ip| is_disallowed_ip(*ip))
+}
+
 /// Exact ATS domain detection (immune to `greenhouse.io.attacker.com` spoofs).
 pub fn detect_board_host(raw: &str) -> DetectedBoard {
     let Ok(u) = validate_public_url(raw) else {
@@ -135,6 +142,18 @@ pub fn detect_board_host(raw: &str) -> DetectedBoard {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resolved_ip_gate_catches_private_targets() {
+        use std::net::Ipv4Addr;
+        // Public hostname resolving (in part) to private/metadata space.
+        assert!(any_disallowed_ip(&[IpAddr::V4(Ipv4Addr::new(93, 184, 216, 34)), IpAddr::V4(Ipv4Addr::new(127, 0, 0, 1))]));
+        assert!(any_disallowed_ip(&[IpAddr::V4(Ipv4Addr::new(169, 254, 169, 254))]));
+        assert!(any_disallowed_ip(&[IpAddr::V4(Ipv4Addr::new(10, 0, 0, 5))]));
+        assert!(any_disallowed_ip(&["::ffff:127.0.0.1".parse().unwrap()]));
+        assert!(!any_disallowed_ip(&[IpAddr::V4(Ipv4Addr::new(93, 184, 216, 34))]));
+        assert!(!any_disallowed_ip(&[]));
+    }
 
     #[test]
     fn blocks_lookalikes_and_ssrf_targets() {

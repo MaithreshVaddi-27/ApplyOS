@@ -1,0 +1,37 @@
+# Phase G — Regression Results & Known Issues
+
+## Gate verdict: **PASS with documented residuals** (next phase awaits approval)
+
+## Regression (post-change)
+
+| Suite | Result |
+|---|---|
+| Rust workspace | **61 pass / 0 fail** (59 Phase F + SSRF-gate test + resolved-IP test) |
+| Clippy (cli/core/docgen/providers) | clean |
+| TS `bun test` | **899 pass / 0 fail** (untouched) |
+| TS typecheck | 9/9 exit 0 |
+| Python | 691 OK (1 skipped) |
+| spec_parity / security_guards / check_links | OK |
+
+## Changed files
+
+`crates/core/src/security.rs` (`any_disallowed_ip` + test),
+`crates/core/src/lib.rs` (re-export), `crates/providers/src/lib.rs`
+(`dns_gate`, two call sites, test), `crates/providers/src/robots.rs`
+(poison recovery). Docs `docs/phase-g/`. Uncommitted.
+
+## Known issues / residuals
+
+1. **Redirect-hop SSRF**: string validation only (see `00_…` G1 residual 1).
+2. **DNS rebinding TOCTOU**: gate-then-connect without pinning (residual 2).
+3. **Windows TTY unverified** — no runner; owed by Phase H/CI.
+4. **Public-board timings not measured** — deliberately not fabricated;
+   offline + local-server numbers are the reproducible evidence.
+5. DNS gate adds a resolver round-trip per fetch to a new host (cached
+   thereafter by the OS resolver); on flaky DNS this fails closed, which may
+   surface as board errors where previously the connect itself would fail —
+   same user-visible outcome class, clearer reason.
+
+## Deviations
+None: no weakening of existing checks (gate is additive), no new commands,
+no schema changes. Phase C bench methodology intentionally obsoleted by the fix.

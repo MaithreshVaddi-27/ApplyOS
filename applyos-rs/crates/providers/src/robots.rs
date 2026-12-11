@@ -189,7 +189,8 @@ pub async fn check_robots(client: &Client, raw_url: &str) -> Result<(), String> 
     };
 
     let fresh = {
-        let map = cache().lock().unwrap();
+        // Poison recovery: a prior panic must not cascade into every fetch.
+        let map = cache().lock().unwrap_or_else(|e| e.into_inner());
         map.get(&origin).and_then(|(at, rules)| {
             if at.elapsed() < ROBOTS_TTL {
                 Some(rules.clone())
@@ -228,7 +229,7 @@ pub async fn check_robots(client: &Client, raw_url: &str) -> Result<(), String> 
             };
             cache()
                 .lock()
-                .unwrap()
+                .unwrap_or_else(|e| e.into_inner())
                 .insert(origin.clone(), (Instant::now(), rules.clone()));
             rules
         }

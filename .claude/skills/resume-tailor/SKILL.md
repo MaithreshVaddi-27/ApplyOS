@@ -312,8 +312,7 @@ When tailoring a resume, provide:
 
 ## Implementation Notes
 
-- Always start with the job description analyzer
-- Keep tailoring changes documented for interview prep
-- Maintain master resume as source of truth
-- Never sacrifice ATS compatibility for tailoring
-- Test keyword match after tailoring
+- Always start with `job-description-analyzer` (and run **`applyos_guard`** / `applyos-rs guard <file>` on untrusted JD text first).
+- Run **`echo-traps`** and **`applyos_provenance`** / `applyos-rs provenance <file>` on drafted bullets so zero fabricated metrics enter the resume.
+- Keep tailoring changes documented for interview prep and track missing requirements honestly under **Gaps** — never chase an arbitrary "match score %".
+- Verify the **final compiled PDF text layer** (not just source HTML/TeX) using `python3 tools/verify_pdf.py <pdf> --check-ats`.

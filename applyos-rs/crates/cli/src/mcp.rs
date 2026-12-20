@@ -1,4 +1,5 @@
-use crate::{collect_deadline_rows, compute_skill_gaps, find_scoring_model, load_profile_or_default};
+use crate::ops::collect_deadline_rows;
+use crate::{compute_skill_gaps, find_scoring_model, load_profile_or_default};
 use anyhow::Result;
 use applyos_ai::harness_status;
 use applyos_core::{

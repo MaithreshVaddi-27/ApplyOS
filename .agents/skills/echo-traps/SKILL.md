@@ -21,8 +21,10 @@ When tailoring a CV, resume, or portal pitch against a job posting, copying adje
 2. **Strip AI & buzzword clichés**:
    - Reject ungrounded intensifiers and corporate filler: *spearheaded, orchestrated, synergized, revolutionized, passionate rockstar, dynamic fast-paced environment, cutting-edge, seamlessly*.
    - Replace with concrete action + artifact + verified outcome (e.g., `"Built FastAPI ingestion service cutting batch latency from 12s to 3s"` only when those numbers exist in the profile).
-3. **Avoid ungrounded quantifiers**:
-   - Never invent percentages, team sizes, latency improvements, or SLA numbers unless present verbatim in the candidate profile.
+3. **Avoid ungrounded quantifiers (run deterministic provenance check)**:
+   - Never invent percentages, team sizes, latency improvements, salaries, or SLA numbers unless present verbatim in the candidate profile.
+   - Run **`applyos_provenance`** (MCP) or **`applyos-rs provenance <file>`** (CLI) on draft story banks, CV notes, and tailored bullets. It checks `%`, `+`, currencies, `x`, `LPA`, `K`/`M`/`B`, unit phrases (`users`, `years`, `hours`), and verifies local `source: <path>` references exist on disk.
+   - Any `derived-unverified` claim must be confirmed by the user or removed before finalizing; `user-cannot-confirm` items stay narrative-only.
 4. **Match register cleanly**:
    - Follow `.claude/skills/job-application-assistant/03-writing-style.md` for active voice, concise one-line bullets (<= 2 lines), and clean keyword alignment without verbatim JD sentence lifting.
 

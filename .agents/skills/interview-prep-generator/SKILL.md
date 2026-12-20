@@ -368,13 +368,13 @@ When generating interview prep:
 ## Implementation Checklist
 
 For complete interview prep:
-1. ✅ Analyze job description for competencies
-2. ✅ Create 8-10 STAR stories covering all competencies
-3. ✅ Write "tell me about yourself" pitch
+1. ✅ Analyze job description for competencies (`applyos_detail` / `applyos_interview_prep` MCP tools)
+2. ✅ Create 8-10 STAR stories covering all competencies — verify every metric with **`applyos_provenance`** / `applyos-rs provenance <file>` (mark unconfirmable items `user-cannot-confirm`)
+3. ✅ Write "tell me about yourself" pitch (grounded strictly in master profile)
 4. ✅ Prepare answers for likely questions
-5. ✅ Research company thoroughly
+5. ✅ Research company thoroughly (with source URLs & dates)
 6. ✅ Prepare thoughtful questions to ask
 7. ✅ Practice out loud (time yourself)
-8. ✅ Prepare logistics (outfit, route, tech check)
+8. ✅ Export interview date/time with **`applyos-rs ics`** and prepare logistics (tech check, notes)
 9. ✅ Review the day before interview
-10. ✅ Send thank you notes after
+10. ✅ Send thank you notes after (human-reviewed and sent manually)

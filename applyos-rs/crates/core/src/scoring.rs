@@ -1328,15 +1328,14 @@ fn title_match(title: &str, skills: &[String]) -> f64 {
         .iter()
         .filter(|s| {
             let l = s.to_lowercase();
-            word_set.contains(&l) || title_lower.contains(&l)
+            word_set.contains(&l) || contains_word_ascii(&title_lower, &l)
         })
         .count();
     (hits as f64 / (skills.len().min(3) as f64)).min(1.0)
 }
 
 /// TS `quoteSkill`: the posting's own spelling of `skill`, char-safe.
-fn quote_skill(text: &str, skill: &str) -> String {
-    let lower = text.to_lowercase();
+fn quote_skill_lower(text: &str, lower: &str, skill: &str) -> String {
     let needle = skill.to_lowercase();
     let Some(pos) = lower.find(&needle) else {
         return String::new();
@@ -1509,12 +1508,24 @@ fn evaluate_inner(
         .unwrap_or(StageWeights { technical: 0.0, experience: 0.0, behavioral: 0.0, career: 0.0 });
 
     // TS quoteSkill: the posting's own spelling of the first hit skill.
+    let title_lower = title.to_lowercase();
     let technical_evidence = cand_hit_skills
         .first()
-        .map(|s| quote_skill(&format!("{title} {description}"), s))
+        .map(|s| {
+            let in_title = quote_skill_lower(title, &title_lower, s);
+            if !in_title.is_empty() {
+                in_title
+            } else {
+                let desc_lower = description.to_lowercase();
+                quote_skill_lower(description, &desc_lower, s)
+            }
+        })
         .unwrap_or_default();
-    let title_lower = title.to_lowercase();
-    let experience_evidence = if candidate.skills.iter().any(|s| title_lower.contains(&s.to_lowercase())) {
+    let experience_evidence = if candidate
+        .skills
+        .iter()
+        .any(|s| contains_word_ascii(&title_lower, &s.to_lowercase()))
+    {
         floor_sentence.clone().unwrap_or_else(|| title.to_string())
     } else {
         String::new()

@@ -1,12 +1,22 @@
 //! ApplyOS Core: cross-platform paths, existing-LaTeX detection, SQLite + FTS5 persistence,
 //! and spec-parity scoring over `framework/scoring.json`.
 
+pub mod deadlines;
 pub mod integrity;
 pub mod liveness;
+pub mod pii;
 pub mod platform;
+pub mod provenance;
 pub mod scoring;
 pub mod security;
 pub mod store;
+
+pub use deadlines::{filter_closing_soon, render_ics_event, CalendarEvent, DeadlineItem};
+pub use pii::{restore_pii, scrub_pii, PiiMap, ScrubResult};
+pub use provenance::{
+    audit_provenance_markdown, extract_quantified_claims, ProvenanceEntry, ProvenanceReport,
+    ProvenanceStatus,
+};
 
 pub use platform::{
     adapt_latex_source, detect_latex_engines, resolve_paths, resolve_runtime_targets, InstallScope,

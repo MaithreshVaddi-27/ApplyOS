@@ -10,6 +10,7 @@ path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
+applyos-ai = { path = "../ai" }
 applyos-core = { path = "../core" }
 applyos-docgen = { path = "../docgen" }
 applyos-providers = { path = "../providers" }

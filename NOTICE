@@ -15,5 +15,13 @@ This edition adds the India + global-remote portal skills, the company
 career-portal scraper, the runtime-agnostic adapter layer, and the
 documentation for them.
 
+ApplyOS v2 additionally adapts selected architectural ideas and patterns
+(posting-guard heuristics, claim provenance markers, reversible workspace
+PII scrubbing, RFC-5545 calendar export, and trait-based local/cloud AI
+provider abstractions with budget controls) from career-ops at
+https://github.com/career-ops-hq/career-ops, an MIT-licensed project:
+  Copyright (c) 2026 Santiago Fernández de Valderrama
+All v2 Rust implementations are newly engineered for ApplyOS.
+
 This file records the factual derivation credit. Copyright in this project
 is held by the ApplyOS contributors under the MIT License.

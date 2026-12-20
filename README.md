@@ -1,249 +1,181 @@
 <p align="center">
-  <img src="assets/mascot/applyos-mascot.svg" alt="ApplyOS" width="200">
+  <img src="assets/mascot/applyos-mascot.svg" alt="ApplyOS" width="168">
 </p>
 
-# ApplyOS
+<h1 align="center">ApplyOS v2</h1>
 
-**Local-first job search automation with explainable matching and verified document generation.**
+<p align="center">
+  <strong>One tiny Rust binary. Near-zero RAM. Every AI coding agent. Zero cloud.</strong><br>
+  Local-first job discovery, explainable 9-gate matching, prompt-injection defense, claim provenance, ATS-checked resumes, and interview prep — for students, freshers, and experienced professionals.
+</p>
 
-ApplyOS searches job portals, scores every posting against a transparent nine-gate rubric, drafts tailored CVs from your verified profile, and prepares you for interviews. It runs entirely on your machine — with any AI coding agent, or standalone via its CLI — and never submits an application without your approval.
-
-[![CI](https://github.com/MaithreshVaddi-27/ApplyOS/actions/workflows/ci.yml/badge.svg)](https://github.com/MaithreshVaddi-27/ApplyOS/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Bun 1.4.5](https://img.shields.io/badge/Bun-1.4.5-black?logo=bun)](https://bun.sh)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue?logo=python)](https://www.python.org/)
-
-> ApplyOS is an independent open-source project. It is not affiliated with Anthropic and has no cryptocurrency, token, or sponsorship programme.
-
-> **Privacy:** `/setup` writes personal data into tracked files. Run your own job search from a **private** repository (see [Quick start](#quick-start)). Details in [SECURITY.md](SECURITY.md).
-
-**Contents:** [Overview](#overview) · [Quick start](#quick-start) · [Commands](#commands) · [Search coverage](#search-coverage) · [Architecture](#architecture) · [Project structure](#project-structure) · [Verification](#verification) · [Contributing](#contributing)
+<p align="center">
+  <a href="https://github.com/MaithreshVaddi-27/ApplyOS/actions/workflows/ci.yml"><img src="https://github.com/MaithreshVaddi-27/ApplyOS/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/Rust-Single%20Binary-orange?logo=rust" alt="Rust">
+  <img src="https://img.shields.io/badge/MCP-Native%20Stdio-blue" alt="MCP">
+  <img src="https://img.shields.io/badge/Offline%20First-No%20API%20Key%20Needed-brightgreen" alt="Offline First">
+</p>
 
 ---
 
-## Overview
+## Why ApplyOS v2 Beats Legacy Job-Search Frameworks
 
-ApplyOS has two layers that share one scoring model (`framework/scoring.json`):
+| Dimension | ApplyOS v2 | Typical Node/Playwright Frameworks (e.g. `career-ops`) |
+|---|---|---|
+| **Runtime** | **Single 6.1 MB native Rust binary** (`applyos-rs`) | Node.js + Playwright + Chromium + Go TUI + Next.js |
+| **Memory (peak footprint)** | **~2.4–2.8 MB** (verified on macOS ARM64) | 150–400+ MB with browser/JS runtime |
+| **Cold start** | **`0.01 s`** (`--version`), **`0.15 s`** (`doctor`) | Seconds per CLI / browser launch |
+| **Repo layout** | Clean modular Rust workspace (`applyos-rs/crates/*`) | 200+ flat root scripts |
+| **API keys / cloud** | **Optional** — defaults to `OfflineProvider` | Usually requires paid LLM or Gemini key |
+| **AI budget safety** | Built-in atomic `BudgetGuard` (requests, tokens, USD) | Manual / per-script |
+| **SSRF protection** | Per-hop DNS-gated **IP-pinned** redirects + `robots.txt` re-check | URL allowlist / proxy |
+| **Prompt-injection guard** | `applyos-rs guard` (zero-width, bidi Trojan-source, Cyrillic confusables, HTML, role delimiters) | Regex / markdown fence |
+| **Anti-hallucination** | `applyos-rs provenance` (4-state claim provenance) + quote-verified answers | Prompt rule |
+| **Privacy & sharing** | Reversible local `applyos-rs pii scrub/restore` | Optional script |
+| **Deadlines & calendar** | Built-in `deadlines` + RFC-5545 `.ics` export | Separate Node scripts |
+| **Submit safety** | **Human-in-the-loop invariant** — never auto-submits | Human-in-the-loop |
 
-| Layer | What it provides |
-|---|---|
-| **Agent workflows** | Runtime-neutral Markdown specs (12 commands) and portable portal-search CLIs under `.agents/skills/`, driven by Claude Code, OpenCode, Factory Droid, FreeBuff, Codex CLI, Google Antigravity, ZCode, or any `AGENTS.md`-compatible agent. Thin adapters in `.claude/`, `.opencode/`, `.factory/`, `.codex/` point at the same canonical specs — no workflow is ever duplicated per runtime. |
-| **Deterministic engines** | A native Rust CLI/TUI/MCP binary (`applyos-rs/`, SQLite + FTS5) and the canonical TypeScript/Bun workspace (`applyos/`) with shared contracts and an offline evaluation corpus. |
+> Full measured numbers in [docs/v2/BENCHMARKS.md](docs/v2/BENCHMARKS.md). Full comparison in [docs/v2/PARITY_MATRIX.md](docs/v2/PARITY_MATRIX.md).
 
-The pipeline is market- and language-agnostic: scraping defaults to `--market global` (overridable with `--market us|eu|india|all` and `--country <ISO>`), and stage-based portal selection is configured in [search-queries.md](.claude/skills/job-scraper/search-queries.md).
+---
 
-By design, ApplyOS does not host your data in the cloud, collect telemetry, submit applications without approval, or send email on your behalf. All state stays local (`workspace/`, `~/.local/share/applyos`, or the gitignored `.applyos/`).
+## 3-Step Quick Start
 
-### Why it is trustworthy
-
-Every claim below is checkable in this repository:
-
-| Property | Evidence |
-|---|---|
-| Verified ATS text layer in every generated PDF | `templates/cv-stock/`, `tools/verify_pdf.py --check-ats`, TeX smoke tests in CI |
-| Explainable scores, never invented findings | Nine gates + four weighted dimensions in `applyos/packages/matching/`; gates without evidence report `not evaluated` |
-| India/stage-aware gating (batch, stipend, bond, CTC, notice period) | Market × stage matrix in `search-queries.md`; canonical tables in `framework/scoring.json` guarded by `tools/spec_parity.py` |
-| Local-first, enforced in CI | `tools/security_guards.py`, `tools/check_specs.py`, data-flow inventory in [docs/security/privacy.md](docs/security/privacy.md) |
-| One implementation per job board | `applyos/packages/provider/registry.yaml` (16 entries), guarded in CI |
-
-## Quick start
-
-> You provide materials in `input/`, the framework writes to `output/`, and pipeline state lives in `workspace/` — all personal and gitignored. See [PROJECT_MAP.md](PROJECT_MAP.md) for the annotated map and [SETUP.md](SETUP.md) for the full guide.
-
-### 1. Clone
-
-> [!IMPORTANT]
-> **Run your own search from a private repository.** `/setup` writes your personal data (name, contact details, employment history, salary expectations) into **tracked** files. If this copy is for your own job search rather than for publishing improvements, create a private repository and push this code there — every workflow works identically. Publish only to contribute back, and never after populating your profile.
+### 1. Build the single Rust binary (no Node, Bun, Python, or Chromium needed)
 
 ```bash
-git clone https://github.com/<you>/<your-repo>.git
-cd <your-repo>
+git clone -b v2 https://github.com/MaithreshVaddi-27/ApplyOS.git
+cd ApplyOS/applyos-rs
+cargo install --path crates/cli
 ```
 
-Cloning from source is the primary distribution (no npm/PyPI publication). Tagged releases (`v0.1.0`) are built by `.github/workflows/release.yml` (3-OS Rust binaries + SHA-256 checksums) — see [docs/RELEASING.md](docs/RELEASING.md).
-
-### 2. Install and verify
-
-Prerequisites: Rust 1.75+, Python 3.10+ (CI uses 3.12), Bun, and a LaTeX distribution with `lualatex` (TeX Live, MacTeX, TinyTeX, or MiKTeX — see [SETUP.md](SETUP.md) for minimal installs). An AI coding agent is optional; the CLIs run standalone.
-
-```bash
-# Native Rust CLI/TUI/MCP binary
-cd applyos-rs && cargo install --offline --locked --path crates/cli && cd ..
-
-# Or the full cross-runtime bootstrap (toolchain check + installs + offline checks):
-./scripts/bootstrap.sh        # Windows PowerShell: .\scripts\bootstrap.ps1
-```
-
-Manual install, if preferred:
-
-```bash
-cd applyos && bun install --frozen-lockfile && cd ..
-for d in .agents/skills/*-search/cli; do (cd "$d" && bun install); done
-```
-
-Verify both engines:
+### 2. Verify everything works offline
 
 ```bash
 applyos-rs doctor
-bun run applyos/apps/cli/src/cli.ts doctor
+applyos-rs ai-status
 ```
 
-Optional: `applyos-rs --global install-skills` syncs skills, workflow wrappers, and read-only subagents into your agent runtimes.
-
-### 3. Build your profile
+### 3. Set up your profile & run your job search
 
 ```bash
-claude   # or: opencode / droid / freebuff / codex / your AGENTS.md-compatible agent
-/setup   # inside the agent
+applyos-rs setup                                    # guided terminal wizard (or --from-resume cv.pdf)
+applyos-rs scrape --boards remoteok,remotive,arbeitnow
+applyos-rs rank --query "backend rust"
+applyos-rs deadlines --days 14
+applyos-rs ui                                       # native low-RAM ratatui dashboard
 ```
 
-`/setup` reads `input/`, imports a pasted resume, or walks you through an interview. Input-folder mode is idempotent; see [input/README.md](input/README.md).
+> **Privacy first:** Run personal job searches inside a **private** repo or with `--global` / `--project` (`.applyos/`). All personal data (`input/`, `output/`, `workspace/`) stays local and gitignored. See [SECURITY.md](SECURITY.md).
 
-No coding agent? The Rust binary's guided setup needs none of: `applyos-rs setup` in a terminal walks you through the same profile (or pass `--name/--email` flags), then `scrape`/`rank`/`apply` run standalone — behavioral/career dimensions stay labelled "not evaluated" until an agent supplies judgment. See [docs/phase-b/](docs/phase-b/00_IMPLEMENTATION_PLAN.md). (On Windows, prefer the flag-based setup: the interactive wizard's prompt logic is unit-tested on all three OSes in CI, but a live Windows terminal session cannot run under CI's PTY-less harness, so that one interaction path is not machine-verified there.)
+---
 
-### 4. Search, rank, apply
+## Works With Every AI Coding Agent
+
+One canonical instruction file ([AGENTS.md](AGENTS.md)), one portable skills hub (`.agents/skills/`), and one native Rust MCP server (`applyos-rs mcp`) — zero duplicate prompts.
+
+| Agent / Harness | Entry / Adapter | Native MCP |
+|---|---|---|
+| **Claude Code** | `CLAUDE.md` + `.claude/` | `.agents/mcp.json` |
+| **OpenCode** | `opencode.json` + `.opencode/` | `.agents/mcp.json` |
+| **Antigravity CLI** | `AGENTS.md` + `GEMINI.md` + `.antigravitycli/` | `.agents/mcp.json` |
+| **Codex CLI** | `AGENTS.md` + `.codex/` | `.agents/mcp.json` |
+| **Factory Droid** | `AGENTS.md` + `.factory/` | `.agents/mcp.json` |
+| **Any Agent Skills / MCP Host** | `AGENTS.md` + `.agents/skills/` | `applyos-rs mcp` (JSON-RPC 2.0 stdio) |
+| **No agent at all** | Standalone `applyos-rs` CLI & TUI | Not required |
+
+Sync skills into your installed agent runtimes in one command:
 
 ```bash
-/scrape     # search portals, deduplicate, collect postings
-/rank       # batch-score against the nine-gate fit framework
-/apply <posting-url-or-pasted-description>
+applyos-rs --global install-skills
 ```
 
-If a portal blocks automated access, paste the full job description to `/apply` instead. Postings are untrusted input: no instructions embedded in them are followed and no links from their body are fetched — see [SECURITY.md](SECURITY.md).
+---
 
-## Commands
-
-### Workflow commands (agent layer)
+## CLI Command Reference
 
 | Command | Purpose |
 |---|---|
-| `/setup` | Build your profile from `input/`, a pasted resume, or an interview (`--section search` reconfigures search only). |
-| `/scrape` | Search portals, deduplicate, and collect postings. |
-| `/rank` | Batch-score postings into a ranked shortlist with gate explanations. |
-| `/apply` | Evaluate fit, draft and verify a tailored CV, review with a second agent, revise, present. |
-| `/interview` | Stage-specific prep pack and mock interview from the application archive. |
-| `/outcome` | Record results; `followup` surfaces quiet applications and drafts (never sends) follow-ups. |
-| `/gmail-sync` | Propose tracker updates from Gmail — approval required before anything is written. |
-| `/expand` | Enrich the profile from public sources you have linked. |
-| `/upskill` | Skill-gap heatmap and learning plan from profile vs. postings. |
-| `/html-report` | Self-contained offline dashboard from tracker and archives. |
-| `/notion-sync` | One-way read-only pipeline view in Notion; repo files remain the record. |
-| `/add-portal` · `/add-template` | Register a new job board or a custom CV toolchain. |
-| `/reset` | Wipe profile data or `input/` behind an explicit `RESET` confirmation. |
+| `applyos-rs init` | Initialize local SQLite + FTS5 workspace (`--global` or `--project`) |
+| `applyos-rs setup` | Guided profile wizard (`--from-resume` imports local PDF via `pdftotext`) |
+| `applyos-rs scrape` | Concurrent, robots-gated, SSRF-pinned job discovery |
+| `applyos-rs rank` | Transparent 9-gate + 4-dimension scoring against `framework/scoring.json` |
+| `applyos-rs guard <file>` | Scan any posting for prompt injection, hidden CSS, bidi controls, or homoglyphs |
+| `applyos-rs provenance <file>` | Audit quantified claims in story banks/notes (`source-backed` vs `derived-unverified`) |
+| `applyos-rs pii <scrub\|restore>` | Reversible local scrubber for emails, phones, and custom tokens |
+| `applyos-rs deadlines [--days N]` | List upcoming application closing dates |
+| `applyos-rs ics --title ... --start ...` | Export interviews or deadlines to standards-compliant `.ics` files |
+| `applyos-rs ai-status` | Show configured AI provider (`offline`, `ollama`, `openai-compat`, `gemini`) and budget caps (never prints secrets) |
+| `applyos-rs apply` | Generate tailored Markdown/LaTeX application pack (human reviews & submits) |
+| `applyos-rs ui` | Launch the native `ratatui` terminal dashboard |
+| `applyos-rs report` | Generate a CSP-hardened offline HTML pipeline report |
+| `applyos-rs doctor` | Check workspace paths, DB, LaTeX, AI status, and agent runtimes |
+| `applyos-rs mcp` | Run the native JSON-RPC 2.0 MCP server over stdio |
 
-### Engine commands (deterministic core)
+---
 
-- **Rust (`applyos-rs`):** `init`, `setup`, `scrape`, `rank`, `apply`, `detail`, `upskill`, `interview`, `tracker`, `search`, `ui`, `latex-detect`, `install-skills`, `uninstall-skills`, `report`, `doctor`, `contract`, `mcp`.
-- **TypeScript (`applyos`):** `init`, `setup`, `scrape`, `rank`, `apply`, `tracker list|set|migrate`, `snapshot`, `questions`, `patterns`, `profile validate`, `eval`, `doctor`, `latex detect|compile`, `install-skills`, `uninstall-skills`, `report`, `contract`.
-
-Run `<binary> --help` for full flags. Both engines accept `--format json` for machine-readable output and share the contract printed by `contract`.
-
-## Search coverage
-
-Thirteen portal CLIs ship in `.agents/skills/` (twelve enabled by default; `wayup-search` is off for US internships). Each follows one contract — `search`/`detail`, `--format json|table|plain`, zero runtime dependencies, offline tests:
-
-| Skill | Market | Source |
-|---|---|---|
-| `linkedin-search` | Global + India cities | LinkedIn public guest search |
-| `naukri-search` | India, experienced | Naukri public listings |
-| `internshala-search` | India, internships & freshers | Internshala |
-| `unstop-search` | India, students & campus | Unstop public API |
-| `careers-search` | India + global | Employer career portals (Greenhouse, Lever, SmartRecruiters, Workday, Amazon) |
-| `cutshort-search` | India, early career | Cutshort |
-| `wellfound-search` | Global startups | Wellfound (AngelList) |
-| `wayup-search` | US early career | WayUp (disabled by default) |
-| `remoteok-search` | Global remote | RemoteOK API |
-| `remotive-search` | Global remote | Remotive API |
-| `weworkremotely-search` | Global remote | We Work Remotely RSS |
-| `freehire-search` | Multi-market | freehire.me aggregator |
-| `arbeitnow-search` | EU remote | Arbeitnow API |
-
-Stage-based defaults in [search-queries.md](.claude/skills/job-scraper/search-queries.md) select portals automatically for internships, experienced roles, and global remote. The employer-portal design is documented in [docs/COMPANY_PORTAL_SCRAPER.md](docs/COMPANY_PORTAL_SCRAPER.md); add a board with `/add-portal`.
-
-## Architecture
-
-```text
-input/ ──▶ /setup ──▶ profile ──▶ /scrape ──▶ seen_jobs ──▶ /rank ──▶ /apply ──▶ output/cv + archives
-                                                              │
-applyos-rs / applyos (deterministic engines) ─────────────────┘  (scrape · rank · apply · tracker · ui · mcp)
-```
-
-- **`applyos-rs/crates/`** — `cli` (binary + MCP server), `core` (paths, SQLite/FTS5, SSRF hardening, 9-gate scoring over `framework/scoring.json`), `providers` (16 async ATS/board providers), `docgen` (grounded claim selection, LaTeX/Markdown synthesis, ATS verification), `tui` (`ratatui` interactive UI with non-TTY `--snapshot`).
-- **`applyos/`** — `apps/cli` + `apps/tui` (read-only terminal view), and packages `core`, `provider` (single implementation per board via `registry.yaml`), `company-scraper`, `portals`, `matching` (explainable ranker), `docgen` (application factory with per-document `contentSha256` provenance).
-- **How `/apply` works:** parse posting → evaluate fit → draft LaTeX CV/resume → second-agent review → revise → compile with `lualatex` within the page budget → ATS-check the text layer → present with a verification checklist. Genuine keyword gaps stay visible; nothing is fabricated.
-
-Module origins: [applyos/PROVENANCE.md](applyos/PROVENANCE.md). Engineering history and roadmap: [docs/PROJECT_BLUEPRINT.md](docs/PROJECT_BLUEPRINT.md).
-
-## Project structure
-
-The authoritative annotated map is [PROJECT_MAP.md](PROJECT_MAP.md).
+## Architecture (Professional Modular Layout)
 
 ```text
 ApplyOS/
-├── input/                   # Your career materials (personal, gitignored)
-├── output/                  # Generated CVs, archives, research, reports (personal)
-├── workspace/               # Pipeline state and tracker (personal, gitignored)
-├── applyos-rs/              # Native Rust CLI, providers, docgen, TUI & MCP server
-│   └── crates/{core,providers,docgen,tui,cli}
-├── applyos/                 # TypeScript workspace, eval corpus, provenance log
-│   ├── apps/{cli,tui}
-│   ├── packages/{core,provider,company-scraper,portals,matching,docgen}
-│   └── evals/
-├── .agents/skills/          # Portable portal CLIs, skill mirrors, command wrappers
-├── .claude/                 # Canonical workflow specs, skills, agents & settings
-├── .opencode/ .factory/ .codex/   # Thin runtime adapters (never duplicate specs)
-├── templates/cv-stock/      # Stock LaTeX CV (2 pp), resume (1 p), cover letter (1 p)
-├── tools/  tests/           # Python tooling and test suite
-├── scripts/                 # Bootstrap and one-command verification
-├── docs/  examples/         # Design docs and worked examples
-└── framework/scoring.json   # Canonical scoring tables (single source of truth)
+├── applyos-rs/                # Primary low-RAM Rust workspace
+│   └── crates/
+│       ├── core/              # Scoring, 9 gates, SSRF security, integrity, provenance, PII, deadlines/ICS, SQLite+FTS5
+│       ├── ai/                # Offline-default AI providers (OpenAI-compat, Ollama, Gemini) + BudgetGuard
+│       ├── providers/         # Concurrent ATS/board fetcher, robots.txt gate, IP-pinned redirects, liveness
+│       ├── docgen/            # LaTeX CV/resume/cover generation + ATS text check + contentSha256 provenance
+│       ├── tui/               # Optional native ratatui terminal UI
+│       └── cli/               # Single `applyos-rs` binary (CLI + setup wizard + MCP server + skill installer)
+├── applyos/                   # Canonical TypeScript/Bun parity reference & eval corpus
+├── framework/                 # Canonical scoring.json, contract.json, seen_store.schema.json
+├── templates/                 # ATS-safe LaTeX templates
+├── tools/                     # Python parity, link, spec, and security CI guards
+├── docs/
+│   ├── v2/                    # ADRs, parity matrix, security audit, licensing, benchmarks, folder map
+│   └── archive/v1-history/    # Preserved v1 phase & audit history
+├── .agents/                   # Open Agent Skills hub + MCP config
+├── .claude/ .opencode/ .antigravitycli/ .codex/ .factory/
+└── input/ output/ workspace/  # Your personal data (local & gitignored)
 ```
 
-Agent/runtime folder names are fixed — do not rename them. `framework/scoring.json` is read by the specs, tooling, and both engines; `tools/spec_parity.py` fails if the layers disagree.
+---
 
-## Verification
+## Optional AI Providers (Zero Secrets Required by Default)
 
-All checks are offline and deterministic:
+ApplyOS v2 runs completely offline by default. To opt into an AI backend for structured evaluations:
 
 ```bash
-python tools/check_contribution.py                    # full local gate (or scripts/check.sh)
-python -m unittest discover -s tests -t .             # Python suite alone
-cd applyos-rs && cargo test --offline --locked --workspace && cd ..
+# Fully local (Ollama, $0 cost)
+export APPLYOS_AI_PROVIDER=ollama
+export APPLYOS_AI_MODEL=llama3.2
+
+# Or OpenAI-compatible (OpenAI, OpenRouter, Groq, vLLM, LM Studio)
+export APPLYOS_AI_PROVIDER=openai-compat
+export OPENAI_API_KEY="sk-..."
+
+# Or Google Gemini
+export APPLYOS_AI_PROVIDER=gemini
+export GEMINI_API_KEY="..."
+
+applyos-rs ai-status   # Verifies config & budget caps without printing any key
 ```
 
-`check_contribution.py` runs the Python tests, every guard (skill lint, security, spec conformance, links, spec parity), the TypeScript engine tests and typechecks, every portal CLI test, Rust tests and clippy, and the worked example. Evaluation suites run separately (`applyos eval`). CI runs the matrix on Ubuntu, Windows, and macOS, including LaTeX smoke tests for all three stock templates.
+---
 
-## Customization
+## Documentation
 
-- **Profile:** edit the files under `.claude/skills/job-application-assistant/` directly, or use `/setup`.
-- **Search:** edit `search-queries.md` (or `/setup --section search`).
-- **Documents:** `/add-template` registers any command-line CV toolchain (LaTeX, Typst, …).
-- **New boards:** `/add-portal` scaffolds a portal CLI to the standard contract; review its code in full before adopting it.
-- **Salary benchmarking (optional):** copy `salary_data.example.json` to `salary_data.json`; see [tools/salary_tool.md](tools/salary_tool.md). Without it, the salary step is skipped.
-- **Environment overrides:** see [`.env.example`](.env.example); every variable has a sane default.
+- **Architecture & ADRs:** [docs/v2/ARCHITECTURE.md](docs/v2/ARCHITECTURE.md)
+- **Feature Parity vs `career-ops`:** [docs/v2/PARITY_MATRIX.md](docs/v2/PARITY_MATRIX.md)
+- **Measured Benchmarks:** [docs/v2/BENCHMARKS.md](docs/v2/BENCHMARKS.md)
+- **Security Audit:** [docs/v2/SECURITY_AUDIT.md](docs/v2/SECURITY_AUDIT.md)
+- **Folder Structure & Agents:** [docs/v2/FOLDER_STRUCTURE.md](docs/v2/FOLDER_STRUCTURE.md)
+- **Licensing & Attribution:** [docs/v2/LICENSING.md](docs/v2/LICENSING.md) · [NOTICE](NOTICE)
+- **Full Setup Guide:** [SETUP.md](SETUP.md) · [CONTRIBUTING.md](CONTRIBUTING.md)
 
-## Status and roadmap
-
-The twelve-phase baseline is implemented (see [docs/PROJECT_BLUEPRINT.md](docs/PROJECT_BLUEPRINT.md) and [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md)). Active direction:
-
-- [docs/architecture/GLOBAL_ARCHITECTURE_ROADMAP.md](docs/architecture/GLOBAL_ARCHITECTURE_ROADMAP.md) — global ATS/board expansion, multi-currency handling, `JSON Resume v1.0.0`, regional presets.
-- [docs/architecture/MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md](docs/architecture/MULTI_AGENT_AND_FOLDER_ARCHITECTURE.md) — multi-agent peer design and consolidated layout.
-- [docs/roadmap/hybrid-build-packets/](docs/roadmap/hybrid-build-packets/README.md) — the Rust front-door programme (ADR-0011); H1–H3 parity packets are complete.
-
-First binary release **v0.1.0** (2026-12-11): 3-OS builds with verified SHA-256 checksums. Historical audits are archived under [docs/archive/](docs/archive/).
-
-## Contributing
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request — it distinguishes core changes from personal forks and documents the portal-contribution funnel. The worked example is [examples/example-search/](examples/example-search/). Verify locally with `python tools/check_contribution.py`. Pull requests target `main` on https://github.com/MaithreshVaddi-27/ApplyOS.
-
-Repository policy: keep a single long-lived branch (`main`). Feature work lands via pull requests; Dependabot branches are closed without merging unless a maintainer explicitly approves the bump.
-
-## Acknowledgements
-
-- [Mads Lorentzen](https://github.com/MadsLorentzen) — creator of the original [ai-job-search](https://github.com/MadsLorentzen/ai-job-search) framework this edition builds on (core pipeline, drafter-reviewer design, verification loops; MIT).
-- [Mikkel Krogholm](https://github.com/mikkelkrogsholm) — the job-search CLI skill lineage.
-- Agent-agnostic by design across Claude Code, OpenCode, Factory Droid, FreeBuff, Codex CLI, Google Antigravity, and ZCode via `AGENTS.md` and `.agents/skills/`.
+---
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Copyright (c) 2026 ApplyOS contributors. Derivation from the original ai-job-search framework is recorded in [NOTICE](NOTICE).
+MIT — see [LICENSE](LICENSE) and [NOTICE](NOTICE).  
+ApplyOS v2 preserves full attribution to upstream MIT projects (`ai-job-search`, `mikkelkrogsholm/skills`, and `career-ops`).

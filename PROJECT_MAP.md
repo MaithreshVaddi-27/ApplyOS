@@ -84,6 +84,7 @@ See [`input/README.md`](input/README.md) for formats and the step-by-step.
 | `.opencode/` | OpenCode | Command adapters (`command/`) + read-only subagents (`agent/`), thin pointers to `.claude/` specs |
 | `.factory/` | Factory Droid (`droid`) | Read-only custom droids (`droids/*.md`); commands and skills load natively via `.agents/skills/` and `AGENTS.md` |
 | `.codex/` | Codex CLI | Agent mirrors (`agents/*.toml`) |
+| `.antigravitycli/` | Antigravity CLI | Thin pointer to `AGENTS.md`, `.agents/skills/`, and `applyos-rs mcp` (plus root `GEMINI.md`) |
 | `.github/` | CI | Lint + security guards + Python/TS/Rust suites on 3 OSes + docs/link check + LaTeX smoke (incl. bookworm leg) + isolated binary smoke; tag-gated `release.yml`; single long-lived branch (`main`) only — no Dependabot branch automation |
 
 The workflow logic lives in the markdown specs (`.claude/commands/` and
@@ -94,7 +95,7 @@ holds the runnable Bun CLIs that touch the job boards.
 
 | Path | Role |
 |---|---|
-| `applyos-rs/` | Native Rust workspace (`crates/{core,providers,docgen,tui,cli}`) powering `applyos-rs` CLI, TUI (`ratatui`), and `mcp` stdio server |
+| `applyos-rs/` | Native Rust workspace (`crates/{core,ai,providers,docgen,tui,cli}`) powering `applyos-rs` CLI, TUI (`ratatui`), and `mcp` stdio server |
 | `applyos/` | TypeScript/Bun workspace (`apps/{cli,tui}`, `packages/{core,provider,company-scraper,portals,matching,docgen}`, `evals/`) — the canonical reference contracts |
 | `framework/` | Canonical scoring tables (`scoring.json`) and the seen-store schema, read by specs, Python tooling, and both engines |
 | `.applyos/` (gitignored) | Project-isolated workspace created by `applyos-rs --project` (`profile/`, `workspace/applyos.db`, `input/`, `output/`) |

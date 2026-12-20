@@ -33,7 +33,9 @@
 | **AI cost / billing** | **Zero in-app billing** — uses your coding harness (free/included tiers) | Paid per-token API scripts |
 | **SSRF protection** | Per-hop DNS-gated **IP-pinned** redirects + `robots.txt` re-check | URL allowlist / proxy |
 | **Prompt-injection guard** | `applyos-rs guard` (zero-width, bidi Trojan-source, Cyrillic confusables, HTML, role delimiters) | Regex / markdown fence |
-| **Anti-hallucination** | `applyos-rs provenance` (4-state claim provenance) + quote-verified answers | Prompt rule |
+| **Anti-hallucination** | `applyos-rs provenance` (4-state claims + local `source:` file check) + `eval_trust` suite | Prompt rule |
+| **Ghost / scam vetting** | `ghost-job-vetter` skill + liveness + `guard` + explicit evidence badges | Manual / mixed |
+| **MCP server** | **9 read-only/pure tools** + `initialize` safety instructions (`applyos-rs mcp`) | Varies per host |
 | **Privacy & sharing** | Reversible local `applyos-rs pii scrub/restore` | Optional script |
 | **Deadlines & calendar** | Built-in `deadlines` + RFC-5545 `.ics` export | Separate Node scripts |
 | **Submit safety** | **Human-in-the-loop invariant** — never auto-submits | Human-in-the-loop |
@@ -93,7 +95,7 @@ One canonical instruction file ([AGENTS.md](AGENTS.md)), one portable skills hub
 | **Any Agent Skills / MCP Host** | `AGENTS.md` + `.agents/skills/` | `applyos-rs mcp` (JSON-RPC 2.0 stdio) |
 | **No agent at all** | Standalone `applyos-rs` CLI & TUI | Not required |
 
-Sync skills into your installed agent runtimes in one command:
+Sync the **16 portable methodology skills** (including `ghost-job-vetter`, `cover-letter-grounded`, `company-brief`, `posting-guard`, `echo-traps`, `resume-tailor`, `interview-prep-generator`, `upskill`, and more) into your installed agent runtimes in one command:
 
 ```bash
 applyos-rs --global install-skills
@@ -129,17 +131,22 @@ applyos-rs --global install-skills
 ApplyOS/
 ├── applyos-rs/                # Primary low-RAM Rust workspace
 │   └── crates/
-│       ├── core/              # Scoring, 9 gates, SSRF security, integrity, provenance, PII, deadlines/ICS, SQLite+FTS5
+│       ├── core/              # Scoring, 9 gates, SSRF security, integrity, provenance, PII, deadlines/ICS, SQLite+FTS5, eval_trust suite
 │       ├── ai/                # Harness-only status/detection + untrusted-text fencing + JSON parsing
 │       ├── providers/         # Concurrent ATS/board fetcher, robots.txt gate, IP-pinned redirects, liveness
 │       ├── docgen/            # LaTeX CV/resume/cover generation + ATS text check + contentSha256 provenance
 │       ├── tui/               # Optional native ratatui terminal UI
-│       └── cli/               # Single `applyos-rs` binary (CLI + setup wizard + MCP server + skill installer)
+│       └── cli/               # Single `applyos-rs` binary (CLI + `ops.rs` + wizard + 9-tool MCP server + skill installer)
 ├── applyos/                   # Canonical TypeScript/Bun parity reference & eval corpus
 ├── framework/                 # Canonical scoring.json, contract.json, seen_store.schema.json
 ├── templates/                 # ATS-safe LaTeX templates
 ├── tools/                     # Python parity, link, spec, and security CI guards
 ├── docs/
+│   ├── strategy/              # Product vision, Candimark naming audit, competitive analysis
+│   ├── architecture/          # System design, repo structure, tech stack, agents & skills
+│   ├── quality/               # Accuracy, evaluation & security architecture
+│   ├── roadmap/               # P0–P4 implementation roadmap
+│   ├── guides/                # Harness setup guide (OpenCode, Claude Code, Codex, Antigravity, Droid)
 │   ├── v2/                    # ADRs, parity matrix, security audit, licensing, benchmarks, folder map
 │   └── archive/v1-history/    # Preserved v1 phase & audit history
 ├── .agents/                   # Open Agent Skills hub + MCP config

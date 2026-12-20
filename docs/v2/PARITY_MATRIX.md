@@ -12,9 +12,9 @@ Target base: `MaithreshVaddi-27/ApplyOS` (`main` @ `984078a7`, v1.0.0, MIT).
 | Human-in-the-loop submit gate | Never submits | Never submits | **Preserved** invariant | P0 |
 | MIT attribution | `ai-job-search` + `mikkelkrogsholm/skills` | `Santiago Fernández de Valderrama` | **Updated** `NOTICE` | P0 |
 | Multi-agent harness compatibility | `.claude/`, `.opencode/`, `.codex/`, `.factory/`, `.agents/` | `.claude/`, `.antigravitycli/`, `GEMINI.md` | **Added** `.antigravitycli/README.md` + `GEMINI.md` thin pointer | P1 |
-| AI provider layer (offline + local + cloud) | Agent harness / manual JSON only | `gemini`/`ollama`/`openai` `.mjs` scripts | **Implemented** `crates/ai` (`Offline`, `OpenAiCompat`, `Ollama`, `Gemini`) + `BudgetGuard` + `applyos-rs ai-status` | P2 |
-| Local PII scrub / restore | Gitignore guards only | `pii-workspace.mjs` | **Implemented** `crates/core/src/pii.rs` + `applyos-rs pii` | P2 |
-| Deadlines & RFC-5545 `.ics` export | Deadline field in JSON | `closing-soon.mjs`, `ics-interview.mjs` | **Implemented** `crates/core/src/deadlines.rs` + `applyos-rs deadlines` + `applyos-rs ics` | P2 |
+| AI layer (zero-key harness-only) | Agent harness / manual JSON only | `gemini`/`ollama`/`openai` `.mjs` scripts | **Implemented** lean `crates/ai` (harness detection, case-insensitive fence, JSON parse) + **MCP (`9` tools + `initialize` instructions)** — zero API keys, no weak small local Ollama models | P1 |
+| Local PII scrub / restore | Gitignore guards only | `pii-workspace.mjs` | **Implemented** collision-free `crates/core/src/pii.rs` + `applyos-rs pii` (never mutates CV in place) | P2 |
+| Deadlines & RFC-5545 `.ics` export | Deadline field in JSON | `closing-soon.mjs`, `ics-interview.mjs` | **Implemented** unified SQLite (`tracker` + `postings`) `collect_deadline_rows` + `applyos-rs deadlines` + `applyos_deadlines` MCP + `applyos-rs ics` | P2 |
 | Next.js `web/` alpha UI | Offline HTML report + Rust TUI | 1,135 files | **Skipped** (keeps RAM & install footprint tiny) | SKIP |
 | Go `dashboard/` TUI | Native Rust `ratatui` TUI | 145 files | **Skipped** (eliminates duplicate runtime) | SKIP |
 | 204 flat root `.mjs` scripts | Clean modular workspaces | 11 MB root | **Skipped** (zero sprawl) | SKIP |

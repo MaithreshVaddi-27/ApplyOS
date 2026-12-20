@@ -1,7 +1,7 @@
 # Master Roadmap
 
 > Twelve phases. Each is independently shippable and ends with a green-CI repository.
-> The per-phase plans live in [../phases/](../phases/README.md).
+> The per-phase plans live in [../archive/v1-history/phases/](../archive/v1-history/phases/README.md).
 > **Status:** `IMPLEMENTED` — all twelve phases are complete; the only outstanding evidence is the
 > three-OS CI matrix. See [../IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md) for current
 > state and [../OPEN_QUESTIONS.md](../OPEN_QUESTIONS.md) for the decisions that were resolved.
@@ -12,18 +12,18 @@
 
 | # | Phase | Outcome | Key modules | Depends on |
 |---|---|---|---|---|
-| 1 | [Repository baseline](../phases/phase-01-repository-baseline.md) | A clone installs and verifies in one command; docs tell the truth | `README.md`, `SETUP.md`, `docs/`, CI | — |
-| 2 | [Architecture convergence](../phases/phase-02-architecture-convergence.md) | One core, two consumers | `applyos/**`, `.claude/commands/*` | 1, **ADR-0007** |
-| 3 | [Deterministic core](../phases/phase-03-deterministic-core.md) | One `JobPosting`, one provider contract, one state contract | `packages/core`, `tools/rank_state.py` | 2 |
-| 4 | [Provider SDK](../phases/phase-04-provider-sdk.md) | One implementation per board | `.agents/skills/*/cli`, `packages/portals` | 3, **ADR-0008** |
-| 5 | [Job intelligence](../phases/phase-05-job-intelligence.md) | One explainable scoring model | `packages/matching`, `04-job-evaluation.md` | 3, 4, **Q2** |
-| 6 | [Profile + documents](../phases/phase-06-profiles-and-documents.md) | Machine-readable profile; machine-checkable claims | `01-candidate-profile.md`, `packages/docgen`, `05-cv-templates.md` | 2, 3 |
-| 7 | [Applications + tracking](../phases/phase-07-application-workflows.md) | A versioned tracker contract | `tools/rank_state.py`, `/outcome`, `/apply` | 2, 6 |
-| 8 | [Agents + runtimes](../phases/phase-08-ai-agents-and-runtimes.md) | One invocation shape for every runtime | `AGENTS.md`, `.opencode/`, `.claude/` | 1, 2 |
-| 9 | [Evaluation](../phases/phase-09-evaluation.md) | Reproducible offline measurements | `applyos/evals/` (new), CI | 3, 4, 5, 6 |
-| 10 | [CLI, TUI, dashboard](../phases/phase-10-cli-tui-dashboard.md) | An optional local UI over the same core | `applyos/apps/cli`, `output/reports/` | 3, 7, 9 |
-| 11 | [Security hardening](../phases/phase-11-security-hardening.md) | A documented threat model; the known gaps closed | `tools/security_guards.py`, `SECURITY.md` | 1–10 |
-| 12 | [Packaging + ecosystem](../phases/phase-12-packaging-distribution.md) | An installable provider SDK; a contribution funnel | `applyos/`, `CONTRIBUTING.md` | 4, 9, 11 |
+| 1 | [Repository baseline](../archive/v1-history/phases/phase-01-repository-baseline.md) | A clone installs and verifies in one command; docs tell the truth | `README.md`, `SETUP.md`, `docs/`, CI | — |
+| 2 | [Architecture convergence](../archive/v1-history/phases/phase-02-architecture-convergence.md) | One core, two consumers | `applyos/**`, `.claude/commands/*` | 1, **ADR-0007** |
+| 3 | [Deterministic core](../archive/v1-history/phases/phase-03-deterministic-core.md) | One `JobPosting`, one provider contract, one state contract | `packages/core`, `tools/rank_state.py` | 2 |
+| 4 | [Provider SDK](../archive/v1-history/phases/phase-04-provider-sdk.md) | One implementation per board | `.agents/skills/*/cli`, `packages/portals` | 3, **ADR-0008** |
+| 5 | [Job intelligence](../archive/v1-history/phases/phase-05-job-intelligence.md) | One explainable scoring model | `packages/matching`, `04-job-evaluation.md` | 3, 4, **Q2** |
+| 6 | [Profile + documents](../archive/v1-history/phases/phase-06-profiles-and-documents.md) | Machine-readable profile; machine-checkable claims | `01-candidate-profile.md`, `packages/docgen`, `05-cv-templates.md` | 2, 3 |
+| 7 | [Applications + tracking](../archive/v1-history/phases/phase-07-application-workflows.md) | A versioned tracker contract | `tools/rank_state.py`, `/outcome`, `/apply` | 2, 6 |
+| 8 | [Agents + runtimes](../archive/v1-history/phases/phase-08-ai-agents-and-runtimes.md) | One invocation shape for every runtime | `AGENTS.md`, `.opencode/`, `.claude/` | 1, 2 |
+| 9 | [Evaluation](../archive/v1-history/phases/phase-09-evaluation.md) | Reproducible offline measurements | `applyos/evals/` (new), CI | 3, 4, 5, 6 |
+| 10 | [CLI, TUI, dashboard](../archive/v1-history/phases/phase-10-cli-tui-dashboard.md) | An optional local UI over the same core | `applyos/apps/cli`, `output/reports/` | 3, 7, 9 |
+| 11 | [Security hardening](../archive/v1-history/phases/phase-11-security-hardening.md) | A documented threat model; the known gaps closed | `tools/security_guards.py`, `SECURITY.md` | 1–10 |
+| 12 | [Packaging + ecosystem](../archive/v1-history/phases/phase-12-packaging-distribution.md) | An installable provider SDK; a contribution funnel | `applyos/`, `CONTRIBUTING.md` | 4, 9, 11 |
 
 ---
 

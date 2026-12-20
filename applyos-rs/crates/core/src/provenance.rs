@@ -7,6 +7,7 @@
 //! Adapted in concept from career-ops `story-provenance-check.mjs` (MIT).
 
 use serde::{Deserialize, Serialize};
+use std::path::Path;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
@@ -56,7 +57,21 @@ fn extract_marker(section: &str) -> Option<String> {
     None
 }
 
-fn classify_marker(marker: Option<&str>) -> ProvenanceStatus {
+fn extract_source_path(marker: &str) -> Option<&str> {
+    let trimmed = marker.trim();
+    let lower = trimmed.to_lowercase();
+    let idx = lower.find("source:")?;
+    let rest = trimmed[idx + "source:".len()..].trim();
+    let first = rest.split_whitespace().next()?;
+    let cleaned = first.trim_matches(|c: char| matches!(c, '`' | '"' | '\'' | ',' | ';'));
+    if cleaned.is_empty() || cleaned.starts_with("http://") || cleaned.starts_with("https://") {
+        None
+    } else {
+        Some(cleaned)
+    }
+}
+
+fn classify_marker(marker: Option<&str>, base_dir: Option<&Path>) -> ProvenanceStatus {
     let Some(m) = marker else {
         return ProvenanceStatus::DerivedUnverified;
     };
@@ -66,6 +81,17 @@ fn classify_marker(marker: Option<&str>) -> ProvenanceStatus {
     } else if lower.contains("derived-unverified") {
         ProvenanceStatus::DerivedUnverified
     } else if lower.starts_with("source:") || lower.contains("source: cv") {
+        if let (Some(base), Some(rel)) = (base_dir, extract_source_path(m)) {
+            let candidate = Path::new(rel);
+            let exists = if candidate.is_absolute() {
+                candidate.is_file()
+            } else {
+                base.join(candidate).is_file()
+            };
+            if !exists {
+                return ProvenanceStatus::DerivedUnverified;
+            }
+        }
         ProvenanceStatus::SourceBacked
     } else if lower.starts_with("user-stated") {
         ProvenanceStatus::UserStated
@@ -74,26 +100,41 @@ fn classify_marker(marker: Option<&str>) -> ProvenanceStatus {
     }
 }
 
-/// Detect conservative quantified claims (e.g. `40%`, `3x`, `$1.2M`, `10,000+`, `15 LPA`, `200ms`).
+fn is_numeric_stem(s: &str) -> bool {
+    !s.is_empty()
+        && s.chars().any(|c| c.is_ascii_digit())
+        && s.chars().all(|c| c.is_ascii_digit() || c == '.' || c == ',')
+}
+
+/// Detect conservative quantified claims (e.g. `40%`, `3x`, `$1.2M`, `50K`, `10,000+`, `15 LPA`, `200ms`, `5 years`, `100 users`).
 pub fn extract_quantified_claims(text: &str) -> Vec<String> {
     let mut claims = Vec::new();
+    let unit_words = [
+        "lpa", "ctc", "users", "customers", "clients", "requests", "rps", "qps",
+        "years", "year", "months", "month", "engineers", "people", "teams", "team",
+        "services", "endpoints", "repos", "hrs", "hours", "days", "weeks",
+    ];
     for line in text.lines() {
         let trimmed = line.trim();
         let lower = trimmed.to_lowercase();
         if lower.starts_with("**provenance:**") || lower.starts_with("provenance:") {
             continue;
         }
-        for raw_tok in trimmed.split_whitespace() {
-            let tok = raw_tok.trim_matches(|c: char| {
-                matches!(c, ',' | '.' | ';' | ':' | '(' | ')' | '[' | ']' | '"' | '\'')
-            });
-            if tok.is_empty() {
-                continue;
-            }
+        let tokens: Vec<&str> = trimmed
+            .split_whitespace()
+            .map(|raw| {
+                raw.trim_matches(|c: char| {
+                    matches!(c, ',' | '.' | ';' | ':' | '(' | ')' | '[' | ']' | '"' | '\'')
+                })
+            })
+            .filter(|t| !t.is_empty())
+            .collect();
+        for (idx, tok) in tokens.iter().enumerate() {
             let has_digit = tok.chars().any(|c| c.is_ascii_digit());
             if !has_digit {
                 continue;
             }
+            let tok_lower = tok.to_ascii_lowercase();
             let looks_metric = tok.ends_with('%')
                 || tok.ends_with('+')
                 || tok.starts_with('$')
@@ -101,14 +142,29 @@ pub fn extract_quantified_claims(text: &str) -> Vec<String> {
                 || tok.starts_with('€')
                 || tok.starts_with('£')
                 || (tok.len() >= 2
-                    && (tok.ends_with('x') || tok.ends_with('X'))
-                    && tok[..tok.len() - 1].chars().all(|c| c.is_ascii_digit() || c == '.'))
+                    && matches!(tok_lower.as_bytes().last(), Some(b'x' | b'k' | b'm' | b'b'))
+                    && is_numeric_stem(&tok[..tok.len() - 1]))
                 || (tok.len() >= 3
-                    && (tok.ends_with("ms") || tok.ends_with("kb") || tok.ends_with("mb") || tok.ends_with("gb"))
-                    && tok[..tok.len() - 2].chars().all(|c| c.is_ascii_digit() || c == '.'))
-                || tok.contains(',');
-            if looks_metric && !claims.contains(&tok.to_string()) {
-                claims.push(tok.to_string());
+                    && (tok_lower.ends_with("ms")
+                        || tok_lower.ends_with("kb")
+                        || tok_lower.ends_with("mb")
+                        || tok_lower.ends_with("gb"))
+                    && is_numeric_stem(&tok[..tok.len() - 2]))
+                || (tok.contains(',') && is_numeric_stem(tok));
+            if looks_metric && !claims.contains(&(*tok).to_string()) {
+                claims.push((*tok).to_string());
+                continue;
+            }
+            if is_numeric_stem(tok) {
+                if let Some(next) = tokens.get(idx + 1) {
+                    let next_lower = next.to_ascii_lowercase();
+                    if unit_words.contains(&next_lower.as_str()) {
+                        let phrase = format!("{tok} {next}");
+                        if !claims.contains(&phrase) {
+                            claims.push(phrase);
+                        }
+                    }
+                }
             }
         }
     }
@@ -117,6 +173,15 @@ pub fn extract_quantified_claims(text: &str) -> Vec<String> {
 
 /// Audit a markdown story bank or prep note file for claim provenance.
 pub fn audit_provenance_markdown(markdown: &str) -> ProvenanceReport {
+    audit_provenance_markdown_with_base(markdown, None)
+}
+
+/// Audit markdown provenance and, when `base_dir` is provided, verify local `source: <path>`
+/// references exist on disk (downgrading missing source files to `DerivedUnverified`).
+pub fn audit_provenance_markdown_with_base(
+    markdown: &str,
+    base_dir: Option<&Path>,
+) -> ProvenanceReport {
     let mut sections: Vec<(String, usize, String)> = Vec::new();
     let mut current_heading: Option<String> = None;
     let mut current_start = 1usize;
@@ -149,7 +214,7 @@ pub fn audit_provenance_markdown(markdown: &str) -> ProvenanceReport {
 
     for (heading, line_start, body) in sections {
         let marker = extract_marker(&body);
-        let status = classify_marker(marker.as_deref());
+        let status = classify_marker(marker.as_deref(), base_dir);
         let quantified_claims = extract_quantified_claims(&body);
         match status {
             ProvenanceStatus::SourceBacked => source_backed += 1,
@@ -214,5 +279,25 @@ Saved team roughly 30% time during onboarding.
         let report = audit_provenance_markdown("");
         assert_eq!(report.total_entries, 0);
         assert!(report.entries.is_empty());
+    }
+
+    #[test]
+    fn detects_lpa_k_m_units_and_missing_source_paths() {
+        let claims = extract_quantified_claims(
+            "Raised CTC to 18 LPA serving 50K users across 3 years and 1.2M requests.",
+        );
+        assert!(claims.contains(&"18 LPA".to_string()), "{claims:?}");
+        assert!(claims.contains(&"50K".to_string()), "{claims:?}");
+        assert!(claims.contains(&"3 years".to_string()), "{claims:?}");
+        assert!(claims.contains(&"1.2M".to_string()), "{claims:?}");
+
+        let dir = std::env::temp_dir().join(format!("applyos_prov_test_{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        std::fs::write(dir.join("cv.md"), "real source").unwrap();
+        let doc = "## Good\n**Provenance:** source: cv.md\nSaved 10 hours.\n## Bad\n**Provenance:** source: ghost.md\nSaved 20 hours.\n";
+        let rep = audit_provenance_markdown_with_base(doc, Some(&dir));
+        assert_eq!(rep.entries[0].status, ProvenanceStatus::SourceBacked);
+        assert_eq!(rep.entries[1].status, ProvenanceStatus::DerivedUnverified);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

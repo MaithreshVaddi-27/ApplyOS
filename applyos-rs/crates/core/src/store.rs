@@ -110,6 +110,9 @@ pub struct ApplyosStore {
     conn: Connection,
 }
 
+/// `(company, role, deadline, url)` row returned by unified deadline queries.
+pub type DeadlineRow = (String, String, Option<String>, String);
+
 impl ApplyosStore {
     pub fn open(db_path: &Path) -> Result<Self> {
         if let Some(parent) = db_path.parent() {
@@ -148,6 +151,7 @@ impl ApplyosStore {
                 description TEXT NOT NULL DEFAULT '',
                 rank_score  REAL,
                 verdict     TEXT,
+                deadline    TEXT,
                 updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
             );
 
@@ -209,7 +213,44 @@ impl ApplyosStore {
                 [],
             );
         }
+        let _ = self
+            .conn
+            .execute("ALTER TABLE postings ADD COLUMN deadline TEXT", []);
         Ok(())
+    }
+
+    /// Return unified deadline rows from both `tracker` and `postings` tables.
+    /// Each tuple is `(company, role, deadline, url)`.
+    pub fn list_deadline_rows(&self) -> Result<Vec<DeadlineRow>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT company, role, NULLIF(TRIM(deadline), ''), url
+               FROM tracker
+              WHERE TRIM(deadline) != ''
+             UNION
+             SELECT company, title, NULLIF(TRIM(deadline), ''), url
+               FROM postings
+              WHERE deadline IS NOT NULL AND TRIM(deadline) != ''",
+        )?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                    row.get::<_, String>(3)?,
+                ))
+            })?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        Ok(rows)
+    }
+
+    /// Set or clear a deadline on an existing posting by `dedupe_key`.
+    pub fn set_posting_deadline(&self, dedupe_key: &str, deadline: Option<&str>) -> Result<usize> {
+        let n = self.conn.execute(
+            "UPDATE postings SET deadline = ?1, updated_at = datetime('now') WHERE dedupe_key = ?2",
+            params![deadline, dedupe_key],
+        )?;
+        Ok(n)
     }
 
     pub fn upsert_posting(&self, p: &StoredPosting) -> Result<()> {
@@ -699,6 +740,17 @@ mod tests {
         assert!(raw_exp.contains("'+cmd|'/C calc'"));
         assert!(raw_exp.contains("cv.pdf"));
         assert!(raw_exp.contains("2026-12-20"));
+
+        // Unified deadlines query spans both tracker and postings tables.
+        assert_eq!(
+            store
+                .set_posting_deadline("https://acme.example/jobs/1", Some("2026-12-25"))
+                .unwrap(),
+            1
+        );
+        let dls = store.list_deadline_rows().unwrap();
+        assert!(dls.iter().any(|r| r.2.as_deref() == Some("2026-12-20")));
+        assert!(dls.iter().any(|r| r.2.as_deref() == Some("2026-12-25")));
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

@@ -1,9 +1,9 @@
 # Phase 10 — CLI, TUI and dashboard
 
 > **Status:** `IMPLEMENTED` · **Depends on:** Phases 3, 7, 9 ·
-> **Risks:** [R-22, R-23](../roadmap/risks.md) ·
-> **Resolves:** [Q8](../OPEN_QUESTIONS.md#q8--is-there-a-performance-budget-and-where-is-it-enforced--non-blocking),
-> [Q10](../OPEN_QUESTIONS.md#q10--is-there-a-consumer-of-the-applyos-cli-other-than-a-person--non-blocking)
+> **Risks:** [R-22, R-23](../../../roadmap/risks.md) ·
+> **Resolves:** [Q8](../../../OPEN_QUESTIONS.md#q8--is-there-a-performance-budget-and-where-is-it-enforced--non-blocking),
+> [Q10](../../../OPEN_QUESTIONS.md#q10--is-there-a-consumer-of-the-applyos-cli-other-than-a-person--non-blocking)
 
 ---
 
@@ -26,7 +26,7 @@ to communicate uncertainty.
 
 **Scope discipline.** This phase is `IMPLEMENTED` and its scope was deliberately narrow. A TUI was
 the highest-value increment; a web UI is explicitly out of scope (see the non-goals in
-[../architecture/target-architecture.md](../architecture/target-architecture.md#7-explicit-non-goals)).
+[../architecture/target-architecture.md](../../../architecture/target-architecture.md#7-explicit-non-goals)).
 
 ---
 
@@ -64,7 +64,7 @@ the highest-value increment; a web UI is explicitly out of scope (see the non-go
   `applyos tracker list|set|migrate` (Phase 7), `applyos eval` (Phase 9),
   `applyos profile validate` (Phase 6).
 - Every command supports `--format json|table|plain` and exits 0/1 per
-  [../design/public-api.md](../design/public-api.md#2-the-cli-surface).
+  [../design/public-api.md](../../../design/public-api.md#2-the-cli-surface).
 - `--version` prints the core version.
 
 **Requirement.** The surface is **stable** from here. Additive changes only within a major
@@ -129,7 +129,7 @@ forgotten.
 ### 10.5 — Define the performance budgets, now that they can be measured
 
 **Deliverable (done).** Replace the `PROPOSED` budgets in
-[../engineering/performance.md](../engineering/performance.md#6-measured-budgets-phase-10) with
+[../engineering/performance.md](../../../engineering/performance.md#6-measured-budgets-phase-10) with
 measured values — five runs each for the four offline commands, with ceilings in that section.
 
 **Requirements.**

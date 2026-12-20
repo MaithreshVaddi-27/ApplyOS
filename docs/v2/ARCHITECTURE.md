@@ -10,10 +10,10 @@
 - **Decision:** Make `applyos-rs` the primary runtime (single static-ish binary, zero Node/Chromium runtime required for core discovery, scoring, integrity checks, provenance, PII scrubbing, deadlines, ICS export, and TUI). Keep `applyos/` (TS) only as the canonical parity reference.
 - **Consequences:** Single-digit MB RAM footprint and millisecond startup (measured in `docs/v2/BENCHMARKS.md`).
 
-## ADR-2003: Trait-Based AI Crate with Budget Controls & Offline Default (`crates/ai`)
-- **Context:** Paid APIs and cloud accounts must remain strictly optional.
-- **Decision:** Introduce `applyos-ai` with `OfflineProvider` as default, plus `OpenAiCompat` (OpenAI, OpenRouter, Groq, vLLM, LM Studio), `Ollama` (local loopback), and `Gemini`. Enforce `BudgetGuard` (max requests, tokens, estimated USD) before every outbound request and fence all untrusted text via `fence_untrusted_text`.
-- **Consequences:** Core product works 100% offline with zero API keys; AI never prints secrets or exceeds configured budget.
+## ADR-2003: Harness-Only AI + Untrusted-Content Safety Layer (`crates/ai`)
+- **Context:** Many students and developers use free/included coding-agent harnesses (such as OpenCode, Claude Code, Codex CLI, Antigravity CLI, or Factory Droid), while paid per-token API keys add cost barriers and small local Ollama models are slow and unreliable on typical laptops.
+- **Decision:** Keep AI reasoning **harness-only** via `applyos-rs mcp` (`initialize` instructions + 9 typed read-only/pure tools), `AGENTS.md`, and `.agents/skills/`. Remove paid API-key HTTP billing code and Ollama defaults from the CLI; keep `crates/ai` lean for `harness_status()`, `detect_harnesses()`, case-insensitive `fence_untrusted_text()`, and `parse_structured_json()`.
+- **Consequences:** Zero API keys, zero billing risk, smaller codebase, and stronger reasoning across all major coding harnesses. Deterministic core works 100% offline with no harness at all.
 
 ## ADR-2004: Zero-Trust External Content & Claim Provenance
 - **Context:** Job postings can contain prompt injection, hidden HTML, bidi Trojan-source chars, or homoglyphs; AI-written prep notes can drift into fabricated numbers.

@@ -1,7 +1,7 @@
 # Phase 9 — Evaluation and benchmarking
 
 > **Status:** `IMPLEMENTED` · **Depends on:** Phases 3, 4, 5, 6 ·
-> **Risks:** [R-02, R-06](../roadmap/risks.md)
+> **Risks:** [R-02, R-06](../../../roadmap/risks.md)
 
 ---
 
@@ -164,7 +164,7 @@ real numbers, and the document's "no metric is measured" caveat is removed.
 
 **Requirement (done).** The job is green from the first run and its runtime is small enough to sit
 on every PR. Measured at 55 ms median / 57 ms worst of five runs, with a 500 ms ceiling in
-[../engineering/performance.md](../engineering/performance.md#6-measured-budgets-phase-10). The
+[../engineering/performance.md](../../../engineering/performance.md#6-measured-budgets-phase-10). The
 earlier "under 30 seconds" proposal was superseded by measurement.
 
 ### 9.9 — Add the `eval` command

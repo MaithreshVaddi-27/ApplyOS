@@ -1,7 +1,7 @@
 # Phase 7 — Application workflows and tracking
 
 > **Status:** `IMPLEMENTED` · **Depends on:** Phases 2, 3, 6 ·
-> **Risks:** [R-03](../roadmap/risks.md)
+> **Risks:** [R-03](../../../roadmap/risks.md)
 
 ---
 

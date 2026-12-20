@@ -46,12 +46,12 @@ Every phase in this directory follows the same structure, so a reader always kno
 ## How to work a phase
 
 1. **Read the phase document in full.** It names the affected modules, and
-   [../CHANGE_IMPACT_MATRIX.md](../CHANGE_IMPACT_MATRIX.md) tells you what else consumes them.
+   [../CHANGE_IMPACT_MATRIX.md](../../../CHANGE_IMPACT_MATRIX.md) tells you what else consumes them.
 2. **Check the gate.** If the phase has a decision gate, the decision must be recorded in
-   [../DECISION_LOG.md](../DECISION_LOG.md) before work starts.
+   [../DECISION_LOG.md](../../../DECISION_LOG.md) before work starts.
 3. **Work in order.** The tasks are sequenced so that each one leaves the repository green.
 4. **Verify with the phase's own commands.** Do not rely on "CI will tell me".
-5. **Update the ledger.** [../IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md) moves the
+5. **Update the ledger.** [../IMPLEMENTATION_STATUS.md](../../../IMPLEMENTATION_STATUS.md) moves the
    relevant rows from `PROPOSED` to `IMPLEMENTED`, with the PR link.
 6. **Update the rest.** The decision log, the impact matrix, and the open questions.
 

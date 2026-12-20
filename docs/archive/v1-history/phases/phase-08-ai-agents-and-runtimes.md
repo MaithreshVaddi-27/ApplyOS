@@ -1,8 +1,8 @@
 # Phase 8 — AI agents and runtime adapters
 
 > **Status:** `IMPLEMENTED` · **Depends on:** Phases 1, 2 ·
-> **Risks:** [R-23](../roadmap/risks.md) ·
-> **Resolves:** [Q11](../OPEN_QUESTIONS.md#q11--do-the-gmail-sync-and-notion-sync-mcp-dependencies-have-a-portable-fallback--non-blocking)
+> **Risks:** [R-23](../../../roadmap/risks.md) ·
+> **Resolves:** [Q11](../../../OPEN_QUESTIONS.md#q11--do-the-gmail-sync-and-notion-sync-mcp-dependencies-have-a-portable-fallback--non-blocking)
 
 ---
 

@@ -106,4 +106,4 @@ its output is compared, not consumed. Only after the comparison passes does a st
 - **The prose becomes a thin call wrapper with no value.** Mitigation: the specs keep every
   invariant, every judgment instruction, and every contract. Only arithmetic moves.
 - **Phase 2 stalls.** Mitigation: the phase is scoped so that a decision to stop still leaves a
-  working repository (see [../../phases/phase-02-architecture-convergence.md](../../phases/phase-02-architecture-convergence.md)).
+  working repository (see [../../archive/v1-history/phases/phase-02-architecture-convergence.md](../../archive/v1-history/phases/phase-02-architecture-convergence.md)).

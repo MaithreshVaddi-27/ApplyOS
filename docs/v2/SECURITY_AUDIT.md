@@ -10,7 +10,8 @@
 
 2. **Prompt Injection Defense (`crates/core/src/integrity.rs`, `crates/ai`)**
    - Detects zero-width chars, Unicode bidirectional override/isolate controls (Trojan-source), mixed-script Cyrillic/Latin confusables, HTML comments, hidden CSS (`display:none`, `visibility:hidden`, `font-size:0`, white text), fake LLM role delimiters (`system:`, `assistant:`, `<|im_start|>`, `[INST]`), and imperative override phrases.
-   - `fence_untrusted_text` neutralizes embedded closing tags and wraps postings as explicit untrusted data before any AI call.
+   - Char-boundary-safe slicing protects against multi-byte UTF-8 and case-expansion panics (e.g., `İ`).
+   - `fence_untrusted_text` performs case-insensitive closing-tag neutralization and wraps postings as explicit untrusted data before any AI call.
    - Exposed directly via `applyos-rs guard <file>`.
 
 3. **Claim Provenance & Anti-Fabrication (`crates/core/src/provenance.rs`)**
@@ -20,12 +21,12 @@
 
 4. **Secret Hygiene & Local PII Protection (`crates/ai`, `crates/core/src/pii.rs`)**
    - `AiConfig::status_summary()` reports only boolean `api_key_configured`; secret keys are never logged or printed.
-   - Reversible local PII scrubber replaces emails, phone numbers, and custom tokens via `applyos-rs pii scrub/restore`.
+   - Reversible local PII scrubber uses collision-free placeholders and skips ISO dates/timestamps via `applyos-rs pii scrub/restore`.
    - All writes use `atomic_write` (sibling temp file + `sync_all` + `rename`).
 
-5. **Budget & Cost Safety (`crates/ai`)**
-   - `BudgetGuard` atomically enforces `max_requests`, `max_tokens`, and `max_cost_usd` before outbound API calls.
-   - Defaults to `OfflineProvider` (zero network, zero cost).
+5. **Zero-Key Harness-Only AI (`crates/ai`, `crates/cli/src/mcp.rs`)**
+   - No API keys, outbound LLM HTTP clients, or billing risk exist in the binary — `ai-status` reports `mode: "harness"`, `api_key_required: false`, `offline_core: true`, and detected harnesses (`opencode`, `claude-code`, `codex`, `antigravity`, `factory-droid`).
+   - `applyos-rs mcp` sends concise security/truthfulness `instructions` on `initialize` and marks `applyos_detail` payloads with `untrustedExternalContent: true` + `integrityFindings`.
 
 6. **Human-in-the-Loop Submit Gate**
    - No automated form submission or email sending exists anywhere in ApplyOS v2.

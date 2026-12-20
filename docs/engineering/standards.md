@@ -187,7 +187,7 @@ either, it is the strongest kind.
 | Rule | Where it is enforced |
 |---|---|
 | Every claim carries a status marker | The status legend in [../IMPLEMENTATION_STATUS.md](../IMPLEMENTATION_STATUS.md) |
-| Every phase names tasks, dependencies, tests, acceptance criteria, risks, and a rollback | The phase template in [../phases/README.md](../phases/README.md) |
+| Every phase names tasks, dependencies, tests, acceptance criteria, risks, and a rollback | The phase template in [../archive/v1-history/phases/README.md](../archive/v1-history/phases/README.md) |
 | Every link is relative | Phase 1 adds a CI link check |
 | No invented benchmarks | [performance.md](./performance.md) marks every unmeasured value |
 | Diagrams are Mermaid | Phase 1 renders them in CI to catch syntax errors |

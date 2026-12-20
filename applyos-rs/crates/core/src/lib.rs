@@ -14,8 +14,8 @@ pub mod store;
 pub use deadlines::{filter_closing_soon, render_ics_event, CalendarEvent, DeadlineItem};
 pub use pii::{restore_pii, scrub_pii, PiiMap, ScrubResult};
 pub use provenance::{
-    audit_provenance_markdown, extract_quantified_claims, ProvenanceEntry, ProvenanceReport,
-    ProvenanceStatus,
+    audit_provenance_markdown, audit_provenance_markdown_with_base, extract_quantified_claims,
+    ProvenanceEntry, ProvenanceReport, ProvenanceStatus,
 };
 
 pub use platform::{
@@ -39,5 +39,5 @@ pub use liveness::{classify_liveness, LivenessResult, LivenessStatus};
 pub use security::{any_disallowed_ip, detect_board_host, validate_public_url, BoardKind, DetectedBoard};
 pub use store::{
     atomic_write, fts_sanitize_query, normalize_tracker_status, sanitize_csv_cell,
-    split_csv_records, ApplyosStore, StoredPosting, TrackerEntry,
+    split_csv_records, ApplyosStore, DeadlineRow, StoredPosting, TrackerEntry,
 };

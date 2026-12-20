@@ -1,8 +1,8 @@
 # Phase 2 — Architecture convergence
 
 > **Status:** `IMPLEMENTED` (2026-11-13) · **Gate:** **ADR-0007 accepted 2026-11-13** ·
-> **Risks:** [R-01, R-02, R-05](../roadmap/risks.md) ·
-> **Decision:** [ADR-0007](../architecture/adr/0007-converge-engine-and-workflows.md) — accepted
+> **Risks:** [R-01, R-02, R-05](../../../roadmap/risks.md) ·
+> **Decision:** [ADR-0007](../../../architecture/adr/0007-converge-engine-and-workflows.md) — accepted
 
 ## What shipped
 
@@ -51,7 +51,7 @@ its output against the current spec behaviour — with no change to what a candi
 The repository has two independent implementations of scrape, rank, and apply. The engine's 168
 tests protect code no workflow reaches; the spec's rules are the ones a candidate experiences.
 Until they are reconciled, every deterministic rule is maintained twice, and the two copies
-already disagree (see [R-02](../roadmap/risks.md#r-02--two-incompatible-scoring-models--likelihood-certain--impact-high)).
+already disagree (see [R-02](../../../roadmap/risks.md#r-02--two-incompatible-scoring-models--likelihood-certain--impact-high)).
 
 Doing this before the provider SDK (Phase 4) avoids building the SDK over an unsettled contract.
 

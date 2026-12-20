@@ -2,7 +2,7 @@
 
 > **Status:** `IMPLEMENTED` · **Depends on:** Phases 3, 4 ·
 > **Gate:** **Q2 answered and resolved 2026-11-26** ·
-> **Risks:** [R-02, R-06](../roadmap/risks.md)
+> **Risks:** [R-02, R-06](../../../roadmap/risks.md)
 
 ---
 
@@ -56,7 +56,7 @@ made once, deliberately.
 Q2 was answered by evidence on 2026-11-13 (the tooling matches the spec value for value; the engine
 is the outlier) and resolved on 2026-11-26. The decision — the spec's four dimensions are canonical,
 combined with a versioned engine judgment input — is recorded in `docs/OPEN_QUESTIONS.md` and
-[ADR-0009](../architecture/adr/0009-one-scoring-model.md).
+[ADR-0009](../../../architecture/adr/0009-one-scoring-model.md).
 
 **The options, honestly.**
 

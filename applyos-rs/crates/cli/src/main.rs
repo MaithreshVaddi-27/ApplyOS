@@ -3,7 +3,7 @@ mod skills;
 mod wizard;
 
 use anyhow::Result;
-use applyos_ai::AiConfig;
+use applyos_ai::harness_status;
 use applyos_core::{
     atomic_write, audit_provenance_markdown, collapse_plan, compute_dedupe_key,
     contains_word_ascii, detect_board_host, detect_latex_engines,
@@ -568,6 +568,58 @@ fn safe_slug(company: &str, role: &str, ref_url: &str) -> String {
         hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
     format!("{base}-{:06x}", hash & 0x00ff_ffff)
+}
+
+pub(crate) fn collect_deadline_rows(
+    paths: &applyos_core::ResolvedPaths,
+) -> Result<Vec<applyos_core::DeadlineRow>> {
+    let mut rows: Vec<applyos_core::DeadlineRow> = Vec::new();
+    let mut seen_keys: std::collections::HashSet<(String, String, String)> =
+        std::collections::HashSet::new();
+    if paths.db_path.is_file() {
+        if let Ok(store) = ApplyosStore::open(&paths.db_path) {
+            if let Ok(db_rows) = store.list_deadline_rows() {
+                for row in db_rows {
+                    if let Some(ref dl) = row.2 {
+                        seen_keys.insert((row.0.to_lowercase(), row.1.to_lowercase(), dl.clone()));
+                    }
+                    rows.push(row);
+                }
+            }
+        }
+    }
+    if paths.seen_json_path.is_file() {
+        let raw = std::fs::read_to_string(&paths.seen_json_path)?;
+        let parsed: serde_json::Value = serde_json::from_str(&raw)?;
+        let iter: Box<dyn Iterator<Item = &serde_json::Value>> = match &parsed {
+            serde_json::Value::Array(arr) => Box::new(arr.iter()),
+            serde_json::Value::Object(map) => {
+                if let Some(serde_json::Value::Array(arr)) = map.get("jobs") {
+                    Box::new(arr.iter())
+                } else {
+                    Box::new(map.values())
+                }
+            }
+            _ => Box::new(std::iter::empty()),
+        };
+        for item in iter {
+            let company = item["company"].as_str().unwrap_or("Unknown").to_string();
+            let role = item["title"]
+                .as_str()
+                .or_else(|| item["role"].as_str())
+                .unwrap_or("Role")
+                .to_string();
+            let deadline = item["deadline"].as_str().map(ToString::to_string);
+            let url = item["url"].as_str().unwrap_or("").to_string();
+            if let Some(ref dl) = deadline {
+                if !seen_keys.insert((company.to_lowercase(), role.to_lowercase(), dl.clone())) {
+                    continue;
+                }
+            }
+            rows.push((company, role, deadline, url));
+        }
+    }
+    Ok(rows)
 }
 
 #[tokio::main]
@@ -1497,7 +1549,7 @@ async fn main() -> Result<()> {
             let runtimes = resolve_runtime_targets(paths.is_global, &cwd, &home);
             let latex = detect_latex_engines(None);
             let store = ApplyosStore::open(&paths.db_path)?;
-            let ai_status = AiConfig::from_env().status_summary();
+            let ai_status = harness_status();
             let summary = serde_json::json!({
                 "scope": if paths.is_global { "global" } else { "project" },
                 "dbPath": paths.db_path,
@@ -1590,33 +1642,7 @@ async fn main() -> Result<()> {
         }
         Commands::Deadlines { days } => {
             let today = chrono::Utc::now().date_naive();
-            let mut rows: Vec<(String, String, Option<String>, String)> = Vec::new();
-            if paths.seen_json_path.is_file() {
-                let raw = std::fs::read_to_string(&paths.seen_json_path)?;
-                let parsed: serde_json::Value = serde_json::from_str(&raw)?;
-                let iter: Box<dyn Iterator<Item = &serde_json::Value>> = match &parsed {
-                    serde_json::Value::Array(arr) => Box::new(arr.iter()),
-                    serde_json::Value::Object(map) => {
-                        if let Some(serde_json::Value::Array(arr)) = map.get("jobs") {
-                            Box::new(arr.iter())
-                        } else {
-                            Box::new(map.values())
-                        }
-                    }
-                    _ => Box::new(std::iter::empty()),
-                };
-                for item in iter {
-                    let company = item["company"].as_str().unwrap_or("Unknown").to_string();
-                    let role = item["title"]
-                        .as_str()
-                        .or_else(|| item["role"].as_str())
-                        .unwrap_or("Role")
-                        .to_string();
-                    let deadline = item["deadline"].as_str().map(ToString::to_string);
-                    let url = item["url"].as_str().unwrap_or("").to_string();
-                    rows.push((company, role, deadline, url));
-                }
-            }
+            let rows = collect_deadline_rows(&paths)?;
             let upcoming = filter_closing_soon(&rows, today, days);
             if cli.format == "json" {
                 println!("{}", serde_json::to_string_pretty(&upcoming)?);
@@ -1658,7 +1684,7 @@ async fn main() -> Result<()> {
             }
         }
         Commands::AiStatus => {
-            let status = AiConfig::from_env().status_summary();
+            let status = harness_status();
             println!("{}", serde_json::to_string_pretty(&status)?);
         }
         Commands::Mcp => {

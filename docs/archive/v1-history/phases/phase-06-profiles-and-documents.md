@@ -1,7 +1,7 @@
 # Phase 6 — Candidate profiles and the document engine
 
 > **Status:** `IMPLEMENTED` · **Depends on:** Phases 2, 3 ·
-> **Risks:** [R-06, R-09](../roadmap/risks.md)
+> **Risks:** [R-06, R-09](../../../roadmap/risks.md)
 
 ---
 

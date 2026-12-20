@@ -158,7 +158,7 @@ engine workspace by the provider CLIs.
 **Not yet done.** The remaining boards (`weworkremotely`, `unstop`, `freehire`),
 `arbeitnow`, the `careers-search` / `company-scraper` reconciliation, the unified registry, and
 `/add-portal` scaffolding are all still open. See
-[../../phases/phase-04-provider-sdk.md](../../phases/phase-04-provider-sdk.md).
+[../../archive/v1-history/phases/phase-04-provider-sdk.md](../../archive/v1-history/phases/phase-04-provider-sdk.md).
 
 ### 4.4 — `remotive` (Phase 4, 2026-11-14)
 
@@ -359,4 +359,4 @@ the same commands, flags and JSON shape.
 
 The whole suite on three operating systems (CI). All connectors, the unified registry and the
 generator are done. See
-[../../phases/phase-04-provider-sdk.md](../../phases/phase-04-provider-sdk.md).
+[../../archive/v1-history/phases/phase-04-provider-sdk.md](../../archive/v1-history/phases/phase-04-provider-sdk.md).

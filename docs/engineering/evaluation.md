@@ -4,7 +4,7 @@
 > gates, dedupe, documents and ranking, and a CI gate fails on a tolerance breach. The numbers below
 > are **measured**, not targets: they were produced by `applyos eval` against corpus hash
 > `f1818a027457b9dc` with scoring model `1.0.0` on 2026-11-26.
-> **Phase:** 9. See [../phases/phase-09-evaluation.md](../phases/phase-09-evaluation.md).
+> **Phase:** 9. See [../archive/v1-history/phases/phase-09-evaluation.md](../archive/v1-history/phases/phase-09-evaluation.md).
 
 ---
 

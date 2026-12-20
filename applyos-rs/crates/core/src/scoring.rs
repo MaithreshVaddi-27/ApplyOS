@@ -398,7 +398,11 @@ pub fn contains_word_ascii(haystack_lower: &str, word_lower: &str) -> bool {
         if before_ok && after_ok {
             return true;
         }
-        start = abs + 1;
+        let step = haystack_lower[abs..]
+            .chars()
+            .next()
+            .map_or(1, char::len_utf8);
+        start = abs + step;
     }
     false
 }
@@ -1698,6 +1702,16 @@ mod tests {
     fn language_gate_vetoes_non_english_fluency_without_false_positive() {
         assert_eq!(language_gate("Fluent in Hindi required for field visits").verdict, GateVerdict::FAIL);
         assert_eq!(language_gate("Strong English communication skills").verdict, GateVerdict::PASS);
+    }
+
+    #[test]
+    fn contains_word_ascii_prevents_substring_traps_and_utf8_panics() {
+        assert!(contains_word_ascii("seeking a rust engineer", "rust"));
+        assert!(!contains_word_ascii("zero trust engineer", "rust"));
+        assert!(!contains_word_ascii("software defined networking", "defi"));
+        // Multi-byte needle / haystack must advance by full UTF-8 char length, never panic.
+        assert!(!contains_word_ascii("cafés and résumés", "café"));
+        assert!(contains_word_ascii("work at café studio", "café"));
     }
 
     #[test]

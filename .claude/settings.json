@@ -24,7 +24,8 @@
       "Bash(pdftotext:*)",
       "Bash(pdfinfo:*)",
       "Bash(python tools/robots_check.py:*)",
-      "Bash(python3 tools/robots_check.py:*)"
+      "Bash(python3 tools/robots_check.py:*)",
+      "Bash(applyos-rs:*)"
     ]
   }
 }

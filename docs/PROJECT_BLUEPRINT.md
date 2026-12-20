@@ -4,7 +4,7 @@
 > **Status of this document:** `IMPLEMENTED` — this was the plan; all twelve phases are now complete.
 > It remains the authoritative record of *why* each decision was made. Current state is in
 > [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) and the per-phase results in
-> [phases/](./phases/README.md).
+> [phases/](./archive/v1-history/phases/README.md).
 > **Evidence basis:** repository state at commit `add2c23` (2026-10-13); execution verified through
 > Phase 12 (2026-11-26).
 > **Companion documents:** [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) · [DECISION_LOG.md](./DECISION_LOG.md) · [OPEN_QUESTIONS.md](./OPEN_QUESTIONS.md) · [CHANGE_IMPACT_MATRIX.md](./CHANGE_IMPACT_MATRIX.md)
@@ -203,7 +203,7 @@ Full records live in [architecture/adr/](./architecture/adr/README.md); the one-
 | Understand the test strategy | [engineering/testing.md](./engineering/testing.md) |
 | Understand why a change is hard | [CHANGE_IMPACT_MATRIX.md](./CHANGE_IMPACT_MATRIX.md) |
 | See what is planned | [roadmap/master-roadmap.md](./roadmap/master-roadmap.md) |
-| Start implementing | [phases/README.md](./phases/README.md) → Phase 1 |
+| Start implementing | [phases/README.md](./archive/v1-history/phases/README.md) → Phase 1 |
 | Assess security posture | [security/threat-model.md](./security/threat-model.md) |
 | Understand the privacy model | [security/privacy.md](./security/privacy.md) |
 | See what is true vs. aspirational | [IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md) |
@@ -274,18 +274,18 @@ produce it.
 
 | Phase | Name | Primary outcome | Depends on |
 |---|---|---|---|
-| [1](phases/phase-01-repository-baseline.md) | Repository baseline and developer setup | A clone that runs green in one command | — |
-| [2](phases/phase-02-architecture-convergence.md) | Architecture convergence | One core, two consumers | 1 |
-| [3](phases/phase-03-deterministic-core.md) | Deterministic core and shared contracts | One `JobPosting`, one provider contract | 2 |
-| [4](phases/phase-04-provider-sdk.md) | Provider SDK and integrations | One implementation per board | 3 |
-| [5](phases/phase-05-job-intelligence.md) | Job intelligence and matching | One explainable scoring model | 3, 4 |
-| [6](phases/phase-06-profiles-and-documents.md) | Candidate profiles and document engine | Machine-readable profile; document pipeline hardened | 2, 3 |
-| [7](phases/phase-07-application-workflows.md) | Application workflows and tracking | Tracker + archive as one contract | 2, 6 |
-| [8](phases/phase-08-ai-agents-and-runtimes.md) | AI agents and runtime adapters | Runtime-agnostic invocation surface | 1, 2 |
-| [9](phases/phase-09-evaluation.md) | Evaluation and benchmarking | Reproducible offline measurements | 3, 4, 5 |
-| [10](phases/phase-10-cli-tui-dashboard.md) | CLI, TUI and dashboard | Optional local UI over the same core | 3, 7, 9 |
-| [11](phases/phase-11-security-hardening.md) | Security and production hardening | Documented threat model; hardened boundaries | 1–10 |
-| [12](phases/phase-12-packaging-distribution.md) | Packaging, distribution and ecosystem | Installable SDK; contribution funnel | 4, 9, 11 |
+| [1](archive/v1-history/phases/phase-01-repository-baseline.md) | Repository baseline and developer setup | A clone that runs green in one command | — |
+| [2](archive/v1-history/phases/phase-02-architecture-convergence.md) | Architecture convergence | One core, two consumers | 1 |
+| [3](archive/v1-history/phases/phase-03-deterministic-core.md) | Deterministic core and shared contracts | One `JobPosting`, one provider contract | 2 |
+| [4](archive/v1-history/phases/phase-04-provider-sdk.md) | Provider SDK and integrations | One implementation per board | 3 |
+| [5](archive/v1-history/phases/phase-05-job-intelligence.md) | Job intelligence and matching | One explainable scoring model | 3, 4 |
+| [6](archive/v1-history/phases/phase-06-profiles-and-documents.md) | Candidate profiles and document engine | Machine-readable profile; document pipeline hardened | 2, 3 |
+| [7](archive/v1-history/phases/phase-07-application-workflows.md) | Application workflows and tracking | Tracker + archive as one contract | 2, 6 |
+| [8](archive/v1-history/phases/phase-08-ai-agents-and-runtimes.md) | AI agents and runtime adapters | Runtime-agnostic invocation surface | 1, 2 |
+| [9](archive/v1-history/phases/phase-09-evaluation.md) | Evaluation and benchmarking | Reproducible offline measurements | 3, 4, 5 |
+| [10](archive/v1-history/phases/phase-10-cli-tui-dashboard.md) | CLI, TUI and dashboard | Optional local UI over the same core | 3, 7, 9 |
+| [11](archive/v1-history/phases/phase-11-security-hardening.md) | Security and production hardening | Documented threat model; hardened boundaries | 1–10 |
+| [12](archive/v1-history/phases/phase-12-packaging-distribution.md) | Packaging, distribution and ecosystem | Installable SDK; contribution funnel | 4, 9, 11 |
 
 Phases are **sequential and independently shippable**. Each phase ends with a merged,
 green-CI state; a phase may be stopped after without leaving the repository broken.
@@ -303,4 +303,4 @@ See [roadmap/master-roadmap.md](./roadmap/master-roadmap.md) for sequencing rati
 - [x] Internally consistent and navigable via relative links
 - [x] Supports incremental implementation and external contribution
 
-**Next step:** [phases/phase-01-repository-baseline.md](./phases/phase-01-repository-baseline.md).
+**Next step:** [phases/phase-01-repository-baseline.md](./archive/v1-history/phases/phase-01-repository-baseline.md).

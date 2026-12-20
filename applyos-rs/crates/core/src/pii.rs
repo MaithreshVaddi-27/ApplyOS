@@ -60,6 +60,28 @@ fn extract_emails(text: &str) -> Vec<String> {
     found
 }
 
+fn is_iso_date_like(raw: &str) -> bool {
+    let b = raw.as_bytes();
+    // YYYY-MM-DD or YYYY-MM-DD HH...
+    b.len() >= 10
+        && b[0..4].iter().all(u8::is_ascii_digit)
+        && b[4] == b'-'
+        && b[5..7].iter().all(u8::is_ascii_digit)
+        && b[7] == b'-'
+        && b[8..10].iter().all(u8::is_ascii_digit)
+}
+
+fn next_free_placeholder(text: &str, map: &PiiMap, prefix: &str, start_idx: usize) -> String {
+    let mut n = start_idx.max(1);
+    loop {
+        let candidate = format!("[{prefix}_{n}]");
+        if !text.contains(&candidate) && !map.mappings.contains_key(&candidate) {
+            return candidate;
+        }
+        n += 1;
+    }
+}
+
 fn extract_phones(text: &str) -> Vec<String> {
     let mut found = Vec::new();
     let chars: Vec<(usize, char)> = text.char_indices().collect();
@@ -85,9 +107,10 @@ fn extract_phones(text: &str) -> Vec<String> {
             let digit_count = raw.chars().filter(|c| c.is_ascii_digit()).count();
             let has_sep = raw.contains('+') || raw.contains('-') || raw.contains(' ') || raw.contains('(');
             // Require >=10 digits (and <=15 per E.164) and at least one phone separator
-            // or leading '+' so bare IDs/timestamps are not falsely scrubbed.
+            // or leading '+' so bare IDs/timestamps/ISO dates are not falsely scrubbed.
             if (10..=15).contains(&digit_count)
                 && has_sep
+                && !is_iso_date_like(raw)
                 && !found.contains(&raw.to_string())
             {
                 found.push(raw.to_string());
@@ -108,7 +131,7 @@ pub fn scrub_pii(input: &str, custom_tokens: &[String]) -> ScrubResult {
 
     for (idx, token) in custom_tokens.iter().filter(|t| !t.trim().is_empty()).enumerate() {
         if out.contains(token.as_str()) {
-            let placeholder = format!("[TOKEN_{}]", idx + 1);
+            let placeholder = next_free_placeholder(&out, &map, "TOKEN", idx + 1);
             let count = out.matches(token.as_str()).count();
             out = out.replace(token.as_str(), &placeholder);
             map.mappings.insert(placeholder, token.clone());
@@ -117,7 +140,7 @@ pub fn scrub_pii(input: &str, custom_tokens: &[String]) -> ScrubResult {
     }
 
     for (idx, email) in extract_emails(&out).into_iter().enumerate() {
-        let placeholder = format!("[EMAIL_{}]", idx + 1);
+        let placeholder = next_free_placeholder(&out, &map, "EMAIL", idx + 1);
         let count = out.matches(&email).count();
         out = out.replace(&email, &placeholder);
         map.mappings.insert(placeholder, email);
@@ -125,7 +148,7 @@ pub fn scrub_pii(input: &str, custom_tokens: &[String]) -> ScrubResult {
     }
 
     for (idx, phone) in extract_phones(&out).into_iter().enumerate() {
-        let placeholder = format!("[PHONE_{}]", idx + 1);
+        let placeholder = next_free_placeholder(&out, &map, "PHONE", idx + 1);
         let count = out.matches(&phone).count();
         out = out.replace(&phone, &placeholder);
         map.mappings.insert(placeholder, phone);
@@ -166,9 +189,19 @@ mod tests {
 
     #[test]
     fn leaves_clean_text_and_bare_ids_untouched() {
-        let input = "Applied to Backend Engineer (req 2026122012) at Acme Corp.";
+        let input = "Applied to Backend Engineer (req 2026122012) at Acme Corp on 2026-12-20 1230.";
         let res = scrub_pii(input, &[]);
         assert_eq!(res.scrubbed, input);
         assert_eq!(res.replacements, 0);
+    }
+
+    #[test]
+    fn avoids_placeholder_collisions_with_literal_markers() {
+        let input = "Literal [EMAIL_1] alongside real user@example.org";
+        let res = scrub_pii(input, &[]);
+        assert!(res.scrubbed.contains("[EMAIL_1]"));
+        assert!(res.scrubbed.contains("[EMAIL_2]"));
+        assert!(!res.scrubbed.contains("user@example.org"));
+        assert_eq!(restore_pii(&res.scrubbed, &res.map), input);
     }
 }

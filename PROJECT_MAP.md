@@ -34,12 +34,12 @@ flowchart LR
     archive --> outcome["/outcome\ntracker + follow-ups"]
     outcome --> tracker["workspace/job_search_tracker.csv"]
     tracker --> report["/html-report\ndashboard"]
-    subgraph engine["applyos/ engine"]
-        escrape["scrape"] --> erank["rank"] --> eapply["apply"]
-        erank --> esnapshot["snapshot / tracker / eval"]
+    subgraph engine["applyos-rs/ native Rust core"]
+        escrape["scrape"] --> erank["rank / guard / provenance"] --> eapply["apply / deadlines / ics"]
+        erank --> emcp["mcp (9 tools) / tui / ai-status"]
     end
     engine -.-> scrape
-    esnapshot -.-> tui["apps/tui (read-only)"]
+    emcp -.-> tui["ratatui TUI + harness MCP"]
 ```
 
 ## Folders
@@ -95,8 +95,8 @@ holds the runnable Bun CLIs that touch the job boards.
 
 | Path | Role |
 |---|---|
-| `applyos-rs/` | Native Rust workspace (`crates/{core,ai,providers,docgen,tui,cli}`) powering `applyos-rs` CLI, TUI (`ratatui`), and `mcp` stdio server |
-| `applyos/` | TypeScript/Bun workspace (`apps/{cli,tui}`, `packages/{core,provider,company-scraper,portals,matching,docgen}`, `evals/`) — the canonical reference contracts |
+| `applyos-rs/` | Primary native Rust workspace (`crates/{core,ai,providers,docgen,tui,cli}`) powering `applyos-rs` CLI (`guard`, `provenance`, `pii`, `deadlines`, `ics`, `ai-status`), TUI (`ratatui`), and harness-only `mcp` stdio server (9 tools) |
+| `applyos/` | Legacy TypeScript/Bun workspace (`apps/{cli,tui}`, `packages/*`, `evals/`) — retained as canonical parity reference until `evals/parity/` migration completes |
 | `framework/` | Canonical scoring tables (`scoring.json`) and the seen-store schema, read by specs, Python tooling, and both engines |
 | `.applyos/` (gitignored) | Project-isolated workspace created by `applyos-rs --project` (`profile/`, `workspace/applyos.db`, `input/`, `output/`) |
 | `templates/cv-stock/` | The stock LaTeX CV, resume, and governed cover-letter template the framework compiles and tailors from |
@@ -106,7 +106,7 @@ holds the runnable Bun CLIs that touch the job boards.
 | `tools/` | Python tooling: `rank_state.py` (state engine), `security_guards.py`, `verify_pdf.py`, `lint_skills.py`, `robots_check.py`, `check_links.py` |
 | `tests/` | The Python test suite pinning the contracts above |
 | `scripts/` | `bootstrap.sh` / `bootstrap.ps1` (one-command setup), `check.sh` / `check.ps1` (one-command verification), `hybrid-smoke.sh` / `hybrid-smoke.ps1` (isolated binary smoke, mirrored) |
-| `docs/` | Design docs, audits, the engineering blueprint, and `examples/` (shareable sample outputs) |
+| `docs/` | `strategy/` (vision, `Candimark` naming audit, competitive audit), `architecture/` (system, repo structure, tech stack, agents/skills, ADRs), `quality/` (accuracy & security), `roadmap/`, `guides/` (`HARNESS-SETUP.md`), `v2/`, and `archive/v1-history/` |
 | `tools/salary_lookup.py` + `salary_data.json` (you create, at the repo root) | Salary benchmarking; `salary_data.example.json` at the root is the starter. Invocation is `python tools/salary_lookup.py …` (`/setup`, `/apply`, permission allowlists pin this path) |
 
 ## Who writes where (quick reference)

@@ -8,9 +8,9 @@ It is a **record**, not a live backlog: numeric baselines in the earlier
 files are superseded by [`17_FINAL_PRODUCT_AUDIT.md`](17_FINAL_PRODUCT_AUDIT.md)
 and the addenda of 2026-12-11 in `09`, `14_SECURITY_REAUDIT.md`, `16`, and
 `17`. The live status ledgers are
-[`../IMPLEMENTATION_STATUS.md`](../IMPLEMENTATION_STATUS.md),
-[`../FEATURE_MATRIX.md`](../FEATURE_MATRIX.md), and
-[`../OPEN_QUESTIONS.md`](../OPEN_QUESTIONS.md).
+[`../IMPLEMENTATION_STATUS.md`](../../../IMPLEMENTATION_STATUS.md),
+[`../FEATURE_MATRIX.md`](../../../FEATURE_MATRIX.md), and
+[`../OPEN_QUESTIONS.md`](../../../OPEN_QUESTIONS.md).
 
 ## Reading order
 

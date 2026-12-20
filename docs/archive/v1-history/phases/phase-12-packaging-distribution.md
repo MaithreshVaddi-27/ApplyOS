@@ -1,8 +1,8 @@
 # Phase 12 — Packaging, distribution and ecosystem
 
 > **Status:** `IMPLEMENTED` · **Depends on:** Phases 4, 9, 11 ·
-> **Risks:** [R-13, R-14, R-22, R-24](../roadmap/risks.md) ·
-> **Resolves:** [Q6](../OPEN_QUESTIONS.md#q6--should-applyos-be-published-to-npm--non-blocking-for-phases-19-relevant-to-phase-12)
+> **Risks:** [R-13, R-14, R-22, R-24](../../../roadmap/risks.md) ·
+> **Resolves:** [Q6](../../../OPEN_QUESTIONS.md#q6--should-applyos-be-published-to-npm--non-blocking-for-phases-19-relevant-to-phase-12)
 
 ---
 

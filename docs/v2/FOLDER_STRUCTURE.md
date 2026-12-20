@@ -10,7 +10,7 @@ ApplyOS/
 │   ├── Cargo.toml             # Workspace manifest (core, ai, providers, docgen, tui, cli)
 │   └── crates/
 │       ├── core/              # Scoring, 9 gates, SSRF security, integrity, provenance, PII, deadlines/ICS, SQLite+FTS5
-│       ├── ai/                # Trait-based AI providers (offline default, OpenAI-compat, Ollama, Gemini) + BudgetGuard
+│       ├── ai/                # Harness-only status/detection (`opencode`, `claude-code`, `codex`, `antigravity`, `droid`), untrusted-text fencing, JSON parse
 │       ├── providers/         # Concurrent ATS/board ingestion, robots.txt gate, per-hop DNS-pinned redirects, liveness
 │       ├── docgen/            # LaTeX CV/resume/cover generation + ATS check + contentSha256 provenance
 │       ├── tui/               # Optional native ratatui terminal UI
@@ -20,9 +20,12 @@ ApplyOS/
 ├── templates/                 # ATS-safe LaTeX templates
 ├── tools/                     # Python CI verification, spec parity, and security guards
 ├── docs/
+│   ├── strategy/              # Product vision, Candimark naming audit, competitive analysis
+│   ├── architecture/          # System architecture, repo structure, tech stack, agent/skill design
+│   ├── quality/               # Accuracy/evaluation, security & privacy architecture
+│   ├── roadmap/               # P0–P4 implementation roadmap
 │   ├── v2/                    # ApplyOS v2 ADRs, parity matrix, security, licensing, benchmarks
-│   ├── decisions/             # Historical ADRs (ADR-0001..0013)
-│   └── ...                    # Release & engineering audit history
+│   └── archive/v1-history/    # Archived v1 phases, audits, and release history
 ├── input/                     # User-provided resumes, diplomas, postings (gitignored)
 ├── output/                    # Generated CVs, packs, reports, archives (gitignored)
 ├── workspace/                 # Local canonical state (seen_jobs.json, tracker CSV) (gitignored)

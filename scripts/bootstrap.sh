@@ -8,9 +8,10 @@
 # script.
 #
 # Usage:
-#   ./scripts/bootstrap.sh              # check, install, verify
-#   ./scripts/bootstrap.sh --skip-tests # check and install only
-#   ./scripts/bootstrap.sh --global     # also link `applyos` CLI and install global skills/agents
+#   ./scripts/bootstrap.sh                # check, install, verify
+#   ./scripts/bootstrap.sh --install-deps # install missing tools via Homebrew (macOS/Linux) when present
+#   ./scripts/bootstrap.sh --skip-tests   # check and install only
+#   ./scripts/bootstrap.sh --global       # also link CLI and install global skills/agents
 #
 # Exit 0 when every REQUIRED tool is present and the installs succeeded.
 # A missing optional tool is a warning, not a failure — but the script says
@@ -23,12 +24,14 @@ cd "$REPO_ROOT" || exit 1
 
 SKIP_TESTS=0
 INSTALL_GLOBAL=0
+INSTALL_DEPS=0
 for arg in "$@"; do
   case "$arg" in
     --skip-tests) SKIP_TESTS=1 ;;
     --global) INSTALL_GLOBAL=1 ;;
+    --install-deps) INSTALL_DEPS=1 ;;
     -h|--help)
-      sed -n '2,15p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+      sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *) printf 'unknown argument: %s\n' "$arg" >&2; exit 1 ;;
@@ -46,6 +49,27 @@ step()  { printf '\n== %s\n' "$1"; }
 # ---------------------------------------------------------------- toolchain
 
 step "Checking the toolchain"
+
+# Detect Homebrew on macOS and Linux (preferred system package manager).
+OS_NAME="$(uname -s 2>/dev/null || echo unknown)"
+HAS_BREW=0
+if { [ "$OS_NAME" = "Darwin" ] || [ "$OS_NAME" = "Linux" ]; } && command -v brew >/dev/null 2>&1; then
+  HAS_BREW=1
+  ok "homebrew ($(brew --version 2>/dev/null | head -n 1))"
+fi
+
+brew_install_or_hint() {
+  local pkg="$1"
+  if [ "$HAS_BREW" -eq 1 ]; then
+    if [ "$INSTALL_DEPS" -eq 1 ]; then
+      printf '  ...   brew install %s\n' "$pkg"
+      brew install "$pkg" && return 0
+    else
+      printf '        hint: brew install %s (or re-run with --install-deps)\n' "$pkg"
+    fi
+  fi
+  return 1
+}
 
 if command -v python3 >/dev/null 2>&1; then
   PY=python3
@@ -65,8 +89,13 @@ if [ -n "$PY" ]; then
     ok "python $PY_VERSION"
   fi
 else
-  fail "python — not found. Install Python 3.10+ (https://www.python.org/downloads/)"
-  PY=""
+  if brew_install_or_hint "python@3.13" && command -v python3 >/dev/null 2>&1; then
+    PY=python3
+    ok "python $("$PY" --version 2>&1 | awk '{print $2}') (installed via brew)"
+  else
+    fail "python — not found. Install Python 3.10+ (https://www.python.org/downloads/)"
+    PY=""
+  fi
 fi
 
 # Resolve a command, accepting the Windows .exe form too. Git Bash inherits
@@ -97,7 +126,11 @@ if BUN_BIN="$(resolve bun)"; then
     ok "bun $BUN_VERSION"
   fi
 else
-  fail "bun — not found. Install Bun (https://bun.sh) — the engine and every portal CLI need it"
+  if brew_install_or_hint "oven-sh/bun/bun" && BUN_BIN="$(resolve bun)"; then
+    ok "bun $("$BUN_BIN" --version 2>/dev/null | tr -d 'v') (installed via brew)"
+  else
+    fail "bun — not found. Install Bun (https://bun.sh) — the engine and every portal CLI need it"
+  fi
 fi
 
 LATEX_FOUND=""
@@ -123,7 +156,11 @@ if command -v pdftotext >/dev/null 2>&1; then
 elif [ -n "$PY" ] && "$PY" -c "import pypdf" >/dev/null 2>&1; then
   ok "pypdf (PDF text layer)"
 else
-  fail "no PDF text extractor — install poppler-utils, or run: pip install pypdf"
+  if brew_install_or_hint "poppler" && command -v pdftotext >/dev/null 2>&1; then
+    ok "pdftotext (poppler, installed via brew)"
+  else
+    fail "no PDF text extractor — install poppler-utils (or via brew: poppler), or run: pip install pypdf"
+  fi
 fi
 
 # ---------------------------------------------------------------- installs

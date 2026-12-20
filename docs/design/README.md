@@ -19,7 +19,7 @@ what interfaces it exposes**, independent of how the work is sequenced (see
 - **Design** — the *what*. Interfaces, contracts, user-visible behaviour.
 - [../architecture/](../architecture/README.md) — the *why* and the *shape*. Decisions and topology.
 - [../engineering/](../engineering/README.md) — the *how well*. Standards, testing, performance.
-- [../phases/](../phases/README.md) — the *when*. Sequenced implementation plans.
+- [../archive/v1-history/phases/](../archive/v1-history/phases/README.md) — the *when*. Sequenced implementation plans.
 - [../developer/](../developer/README.md) — the *how to*. Onboarding and extension guides.
 
 ## Design principles

@@ -10,7 +10,7 @@ start at the top, and treat the historical section as an archive.
 - **[IMPLEMENTATION_STATUS.md](./IMPLEMENTATION_STATUS.md)** — verified `IMPLEMENTED` / `PARTIAL` / `PROPOSED` status across all twelve phases.
 - **[FEATURE_MATRIX.md](./FEATURE_MATRIX.md)** — the verified capability comparison against career-ops, ai-job-search, and OfferOS (2026-12-11).
 - **[RELEASING.md](./RELEASING.md)** — how a release is vetted and cut (tag-gated binary builds; v0.1.0 cut 2026-12-11).
-- **[phases/](./phases/README.md)** — the detailed plan and result for each phase.
+- **[phases/](./archive/v1-history/phases/README.md)** — the detailed plan and result for each phase.
 - **[architecture/HYBRID_UPDATE_PROPOSAL_2026-12-08.md](./architecture/HYBRID_UPDATE_PROPOSAL_2026-12-08.md)** + **[roadmap/hybrid-build-packets/](./roadmap/hybrid-build-packets/README.md)** — approved hybrid (ADR-0011) architecture and the small-model build packets that execute it, one gate-checked packet at a time.
 
 ## Reference by topic
@@ -42,7 +42,7 @@ start at the top, and treat the historical section as an archive.
 
 ## Dated audit packs
 
-- [strategy-audit/](./strategy-audit/README.md) — the 2026-12-10/11 product, security, performance, and release audits (`00`–`17`) plus the target architecture/product spec they produced. Read it as a dated evidence pack: `17_FINAL_PRODUCT_AUDIT.md` supersedes the numeric baselines in the earlier files, and the live backlog lives in `IMPLEMENTATION_STATUS.md` / `OPEN_QUESTIONS.md`, not here.
+- [strategy-audit/](./archive/v1-history/strategy-audit/README.md) — the 2026-12-10/11 product, security, performance, and release audits (`00`–`17`) plus the target architecture/product spec they produced. Read it as a dated evidence pack: `17_FINAL_PRODUCT_AUDIT.md` supersedes the numeric baselines in the earlier files, and the live backlog lives in `IMPLEMENTATION_STATUS.md` / `OPEN_QUESTIONS.md`, not here.
 
 ## Historical records (closed — not a live backlog)
 

@@ -4,8 +4,8 @@
 > parity manifest is empty, and `/add-portal` scaffolds SDK providers. Only the three-operating-system
 > CI evidence remains external, as on every phase ·
 > **Gate:** ADR-0008 **accepted** · **Depends on:** Phase 3 (Complete) ·
-> **Risks:** [R-03, R-04, R-05, R-14, R-19, R-24](../roadmap/risks.md) ·
-> **Resolves:** [Q5](../OPEN_QUESTIONS.md#q5--which-boards-should-have-exactly-one-implementation--blocking-for-phase-4)
+> **Risks:** [R-03, R-04, R-05, R-14, R-19, R-24](../../../roadmap/risks.md) ·
+> **Resolves:** [Q5](../../../OPEN_QUESTIONS.md#q5--which-boards-should-have-exactly-one-implementation--blocking-for-phase-4)
 
 ---
 
@@ -99,7 +99,7 @@ possible.
 ### 4.2 — Build the SDK package — **DONE**
 
 **Deliverable.** `applyos/packages/provider/` implementing the interface in
-[../design/provider-sdk.md](../design/provider-sdk.md#2-the-provider-interface).
+[../design/provider-sdk.md](../../../design/provider-sdk.md#2-the-provider-interface).
 
 **Requirements.**
 - **Zero runtime dependencies.** Done — `package.json` declares `dependencies: {}`, and the
@@ -111,7 +111,7 @@ possible.
 - `ProviderError` with the codes from Phase 3. Done — `src/errors.ts` maps each provider error
   to the CLI code it becomes, so a surface forwards `err.cliCode` rather than re-deriving it.
 - A `ProviderTestHarness` — a reusable suite that asserts the contract (the five assertions in
-  [../engineering/testing.md](../engineering/testing.md#3-layer-1--contract-tests)) so every
+  [../engineering/testing.md](../../../engineering/testing.md#3-layer-1--contract-tests)) so every
   provider's own suite is a thin case file. Done — `src/contract.ts`, exported as
   `contractSuite(provider, fixture)`.
 
@@ -503,7 +503,7 @@ a folder with zero runtime dependencies. Only the internal shape changes.
 | The SDK becomes a second contract that drifts from the CLI contract | medium | high | The CLI is a *surface over* the SDK, not a parallel implementation |
 | The four tokenizer modes get flattened | medium | high | The modes encode observed per-CLI behaviour and are pinned by tests. The SDK must preserve them |
 | The `careers-search` / `company-scraper` reconciliation is too large to review | high | medium | A separate PR, after the aggregator migrations, with its own design note |
-| A third-party provider now has a broader interface to abuse | low | critical | The SDK adds no new trust; the provider already ran with the agent's file access. See [../design/plugin-architecture.md](../design/plugin-architecture.md) |
+| A third-party provider now has a broader interface to abuse | low | critical | The SDK adds no new trust; the provider already ran with the agent's file access. See [../design/plugin-architecture.md](../../../design/plugin-architecture.md) |
 | The SDK's relative-path import breaks the CLI's zero-dependency promise | low | high | `cli-shared` already proves the pattern; no package.json change is needed |
 
 ---

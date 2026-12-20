@@ -160,7 +160,7 @@ Independent validation pack: `docs/release-v1/`.
   vocabulary and a CLI-code mapping, a shared fetch policy (20 s timeout, one retry, honest
   User-Agent), and `contractSuite` — a reusable suite that asserts the contract every provider
   must pass, so a board's own suite is only its own cases. It is the extension point
-  [Phase 12](./docs/phases/phase-12-packaging-distribution.md) needs.
+  [Phase 12](./docs/archive/v1-history/phases/phase-12-packaging-distribution.md) needs.
 - **ADR-0008 is accepted**: each board has exactly one implementation, behind the SDK, exposed
   through two thin surfaces — the provider CLI and the engine.
 - **The threat model is written down and the known gaps are closed (Phase 11).** Three new security

@@ -264,7 +264,7 @@ flowchart LR
 **The safety rule that was followed.** In Phase 2 the engine ran in **shadow mode** — it
 executed the same operation as the spec and its output was compared, not consumed. Only after
 the comparison passed did a spec step switch from "agent does it" to "agent calls the core".
-The implementation followed the [phase plan](../phases/phase-02-architecture-convergence.md)
+The implementation followed the [phase plan](../archive/v1-history/phases/phase-02-architecture-convergence.md)
 with an explicit rollback for every step; by Phase 4 every board had one implementation.
 
 ---

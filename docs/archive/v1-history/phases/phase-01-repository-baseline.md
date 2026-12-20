@@ -1,9 +1,9 @@
 # Phase 1 — Repository baseline and developer setup
 
 > **Status:** `IMPLEMENTED` (2026-11-13) · **Gate:** none ·
-> **Risks:** [R-07, R-09, R-16, R-17, R-18](../roadmap/risks.md) ·
-> **Resolves:** [Q4](../OPEN_QUESTIONS.md#q4--is-project_mapmd82-correct-about-a-zcode-directory--non-blocking--resolved-2026-11-13),
-> [Q7](../OPEN_QUESTIONS.md#q7--what-is-the-actual-install-experience-on-a-fresh-machine--non-blocking--resolved-2026-11-13)
+> **Risks:** [R-07, R-09, R-16, R-17, R-18](../../../roadmap/risks.md) ·
+> **Resolves:** [Q4](../../../OPEN_QUESTIONS.md#q4--is-project_mapmd82-correct-about-a-zcode-directory--non-blocking--resolved-2026-11-13),
+> [Q7](../../../OPEN_QUESTIONS.md#q7--what-is-the-actual-install-experience-on-a-fresh-machine--non-blocking--resolved-2026-11-13)
 
 ## What shipped
 
@@ -115,7 +115,7 @@ failures.
 **Tests.** Unit tests for the check functions with a fake environment; a CLI-level test for the
 exit code.
 
-**Evidence.** The design is in [../design/cli-design.md](../design/cli-design.md#7-the-doctor-command-proposed).
+**Evidence.** The design is in [../design/cli-design.md](../../../design/cli-design.md#7-the-doctor-command-proposed).
 
 ### 1.3 — Add a link and path checker
 
@@ -140,7 +140,7 @@ is red on day one and stays red gets ignored.
 
 | Document | Correction |
 |---|---|
-| `PROJECT_MAP.md:96` | "456-test suite" → the actual number, or a link to the command. **Prefer the command** — see [../engineering/standards.md](../engineering/standards.md#32-the-drift-problem-and-the-rules-that-address-it) |
+| `PROJECT_MAP.md:96` | "456-test suite" → the actual number, or a link to the command. **Prefer the command** — see [../engineering/standards.md](../../../engineering/standards.md#32-the-drift-problem-and-the-rules-that-address-it) |
 | `PROJECT_MAP.md:78` | "the three methodology skills" → the actual set, or "the methodology skills" |
 | `PROJECT_MAP.md:82` | Remove the `.zcode/` row, or create the directory. **Decision:** the evidence (`AGENTS.md` routes ZCode through the routing table; no `.zcode/` exists) says remove the row. Record it in Q4's resolution. |
 | `PROJECT_MAP.md:83` | ".github/ — Lint + security guards + 456 tests" → the command |

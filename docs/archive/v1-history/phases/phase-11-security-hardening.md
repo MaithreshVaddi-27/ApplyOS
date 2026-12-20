@@ -1,7 +1,7 @@
 # Phase 11 — Security and production hardening
 
 > **Status:** `IMPLEMENTED` · **Depends on:** Phase 8 (and every other phase informs it) ·
-> **Risks:** [R-09 through R-15, R-20, R-21](../roadmap/risks.md)
+> **Risks:** [R-09 through R-15, R-20, R-21](../../../roadmap/risks.md)
 
 ---
 
@@ -80,7 +80,7 @@ the other phases and should be landed as they are found.
    outside the Bash allowlist's reach).
 2. **A provider runs with the agent's file access.** It is code in the candidate's own fork,
    reviewed by them. If a registry is ever built, this becomes a much larger problem — see
-   [../design/plugin-architecture.md](../design/plugin-architecture.md).
+   [../design/plugin-architecture.md](../../../design/plugin-architecture.md).
 3. **The profile lives in tracked files.** A candidate who ignores the `/setup` privacy warning can
    publish it. The warning is not a block, and the reason it is not a block is recorded.
 

@@ -2,12 +2,14 @@
   <img src="assets/mascot/applyos-mascot.svg" alt="ApplyOS" width="168">
 </p>
 
-<h1 align="center">ApplyOS v2</h1>
+<h1 align="center">ApplyOS v2 <small>(Working Brand: Candimark)</small></h1>
 
 <p align="center">
-  <strong>One tiny Rust binary. Near-zero RAM. Every AI coding agent. Zero cloud.</strong><br>
-  Local-first job discovery, explainable 9-gate matching, prompt-injection defense, claim provenance, ATS-checked resumes, and interview prep — for students, freshers, and experienced professionals.
+  <strong>One tiny Rust binary. Near-zero RAM. Harness-only AI. Zero API keys.</strong><br>
+  Local-first job discovery, explainable 9-gate matching, prompt-injection defense, claim provenance, ATS-checked resumes, and interview prep — for students, freshers, career switchers, and experienced professionals.
 </p>
+
+> **Brand transition note:** **`Candimark`** is the selected working brand direction pending live registry, domain, and official trademark clearance (IP India, WIPO, USPTO — Nice Classes 9, 35, 42 + Class 5 phonetic check). See [docs/strategy/BRAND-NAMING-AUDIT.md](docs/strategy/BRAND-NAMING-AUDIT.md). The GitHub repository name and crate names will rename in one atomic commit only after clearance and P1 restructuring complete.
 
 <p align="center">
   <a href="https://github.com/MaithreshVaddi-27/ApplyOS/actions/workflows/ci.yml"><img src="https://github.com/MaithreshVaddi-27/ApplyOS/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -27,8 +29,8 @@
 | **Memory (peak footprint)** | **~2.4–2.8 MB** (verified on macOS ARM64) | 150–400+ MB with browser/JS runtime |
 | **Cold start** | **`0.01 s`** (`--version`), **`0.15 s`** (`doctor`) | Seconds per CLI / browser launch |
 | **Repo layout** | Clean modular Rust workspace (`applyos-rs/crates/*`) | 200+ flat root scripts |
-| **API keys / cloud** | **Optional** — defaults to `OfflineProvider` | Usually requires paid LLM or Gemini key |
-| **AI budget safety** | Built-in atomic `BudgetGuard` (requests, tokens, USD) | Manual / per-script |
+| **API keys / cloud** | **None required** — harness-only AI (OpenCode, Claude Code, Codex, etc.) + offline core | Usually requires paid LLM or Gemini key |
+| **AI cost / billing** | **Zero in-app billing** — uses your coding harness (free/included tiers) | Paid per-token API scripts |
 | **SSRF protection** | Per-hop DNS-gated **IP-pinned** redirects + `robots.txt` re-check | URL allowlist / proxy |
 | **Prompt-injection guard** | `applyos-rs guard` (zero-width, bidi Trojan-source, Cyrillic confusables, HTML, role delimiters) | Regex / markdown fence |
 | **Anti-hallucination** | `applyos-rs provenance` (4-state claim provenance) + quote-verified answers | Prompt rule |
@@ -42,12 +44,18 @@
 
 ## 3-Step Quick Start
 
-### 1. Build the single Rust binary (no Node, Bun, Python, or Chromium needed)
+### 1. Install system dependencies (Homebrew on macOS & Linux) & build Rust binary
 
 ```bash
 git clone -b v2 https://github.com/MaithreshVaddi-27/ApplyOS.git
-cd ApplyOS/applyos-rs
-cargo install --path crates/cli
+cd ApplyOS
+
+# macOS & Linux: uses Homebrew (`brew`) when present for python, bun, and poppler
+./scripts/bootstrap.sh --install-deps --skip-tests
+
+# Single native Rust binary (no Node, Bun, Python, or Chromium required for core CLI/TUI/MCP)
+cd applyos-rs
+cargo install --locked --path crates/cli
 ```
 
 ### 2. Verify everything works offline
@@ -106,7 +114,7 @@ applyos-rs --global install-skills
 | `applyos-rs pii <scrub\|restore>` | Reversible local scrubber for emails, phones, and custom tokens |
 | `applyos-rs deadlines [--days N]` | List upcoming application closing dates |
 | `applyos-rs ics --title ... --start ...` | Export interviews or deadlines to standards-compliant `.ics` files |
-| `applyos-rs ai-status` | Show configured AI provider (`offline`, `ollama`, `openai-compat`, `gemini`) and budget caps (never prints secrets) |
+| `applyos-rs ai-status` | Show harness-only mode (`api_key_required: false`), MCP command, and detected harnesses |
 | `applyos-rs apply` | Generate tailored Markdown/LaTeX application pack (human reviews & submits) |
 | `applyos-rs ui` | Launch the native `ratatui` terminal dashboard |
 | `applyos-rs report` | Generate a CSP-hardened offline HTML pipeline report |
@@ -122,7 +130,7 @@ ApplyOS/
 ├── applyos-rs/                # Primary low-RAM Rust workspace
 │   └── crates/
 │       ├── core/              # Scoring, 9 gates, SSRF security, integrity, provenance, PII, deadlines/ICS, SQLite+FTS5
-│       ├── ai/                # Offline-default AI providers (OpenAI-compat, Ollama, Gemini) + BudgetGuard
+│       ├── ai/                # Harness-only status/detection + untrusted-text fencing + JSON parsing
 │       ├── providers/         # Concurrent ATS/board fetcher, robots.txt gate, IP-pinned redirects, liveness
 │       ├── docgen/            # LaTeX CV/resume/cover generation + ATS text check + contentSha256 provenance
 │       ├── tui/               # Optional native ratatui terminal UI
@@ -141,31 +149,37 @@ ApplyOS/
 
 ---
 
-## Optional AI Providers (Zero Secrets Required by Default)
+## AI Architecture (Harness-Only — Zero API Keys, Zero Billing)
 
-ApplyOS v2 runs completely offline by default. To opt into an AI backend for structured evaluations:
+This project **does not** require paid API keys or weak small local Ollama models:
+
+- **Use the coding agent you already have** (**OpenCode** incl. free options, **Claude Code**, **Codex CLI**, **Antigravity CLI**, **Factory Droid**, or any MCP host) connected via `applyos-rs mcp` + `AGENTS.md` + `.agents/skills/`.
+- **Deterministic offline core:** Scraping, SSRF/`robots.txt` checks, scoring arithmetic, 9 gates, `guard`, `provenance`, `pii`, SQLite, deadlines, and `.ics` run completely locally with zero AI.
+- **Full setup guide:** [docs/guides/HARNESS-SETUP.md](docs/guides/HARNESS-SETUP.md).
 
 ```bash
-# Fully local (Ollama, $0 cost)
-export APPLYOS_AI_PROVIDER=ollama
-export APPLYOS_AI_MODEL=llama3.2
-
-# Or OpenAI-compatible (OpenAI, OpenRouter, Groq, vLLM, LM Studio)
-export APPLYOS_AI_PROVIDER=openai-compat
-export OPENAI_API_KEY="sk-..."
-
-# Or Google Gemini
-export APPLYOS_AI_PROVIDER=gemini
-export GEMINI_API_KEY="..."
-
-applyos-rs ai-status   # Verifies config & budget caps without printing any key
+applyos-rs ai-status   # Reports mode="harness", api_key_required=false, and detected harnesses
 ```
 
 ---
 
 ## Documentation
 
-- **Architecture & ADRs:** [docs/v2/ARCHITECTURE.md](docs/v2/ARCHITECTURE.md)
+### Strategy, Architecture & Quality (v2 Redesign)
+- **Product Vision:** [docs/strategy/PRODUCT-VISION.md](docs/strategy/PRODUCT-VISION.md)
+- **Brand Naming Audit (`Candimark`):** [docs/strategy/BRAND-NAMING-AUDIT.md](docs/strategy/BRAND-NAMING-AUDIT.md)
+- **Competitive Analysis (vs `career-ops` & peers):** [docs/strategy/COMPETITIVE-ANALYSIS.md](docs/strategy/COMPETITIVE-ANALYSIS.md)
+- **System Architecture:** [docs/architecture/SYSTEM-ARCHITECTURE.md](docs/architecture/SYSTEM-ARCHITECTURE.md)
+- **Proposed Repository Structure:** [docs/architecture/REPOSITORY-STRUCTURE.md](docs/architecture/REPOSITORY-STRUCTURE.md)
+- **Tech Stack & Benchmarks Plan:** [docs/architecture/TECH-STACK-EVALUATION.md](docs/architecture/TECH-STACK-EVALUATION.md)
+- **Agent & Skill Architecture:** [docs/architecture/AGENT-AND-SKILL-ARCHITECTURE.md](docs/architecture/AGENT-AND-SKILL-ARCHITECTURE.md)
+- **Accuracy & Evaluation:** [docs/quality/ACCURACY-AND-EVALUATION.md](docs/quality/ACCURACY-AND-EVALUATION.md)
+- **Security & Privacy:** [docs/quality/SECURITY-AND-PRIVACY.md](docs/quality/SECURITY-AND-PRIVACY.md)
+- **Implementation Roadmap:** [docs/roadmap/IMPLEMENTATION-ROADMAP.md](docs/roadmap/IMPLEMENTATION-ROADMAP.md)
+- **Harness Setup Guide (`OpenCode`, `Claude Code`, `Codex`, `Antigravity`, `Droid`):** [docs/guides/HARNESS-SETUP.md](docs/guides/HARNESS-SETUP.md)
+
+### Current `v2` Reference
+- **ADRs:** [docs/v2/ARCHITECTURE.md](docs/v2/ARCHITECTURE.md)
 - **Feature Parity vs `career-ops`:** [docs/v2/PARITY_MATRIX.md](docs/v2/PARITY_MATRIX.md)
 - **Measured Benchmarks:** [docs/v2/BENCHMARKS.md](docs/v2/BENCHMARKS.md)
 - **Security Audit:** [docs/v2/SECURITY_AUDIT.md](docs/v2/SECURITY_AUDIT.md)

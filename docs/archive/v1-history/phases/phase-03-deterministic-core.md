@@ -1,8 +1,8 @@
 # Phase 3 — Deterministic core and shared contracts
 
 > **Status:** `IMPLEMENTED` (2026-11-13) · **Depends on:** Phase 2 ·
-> **Risks:** [R-03, R-06, R-08](../roadmap/risks.md) ·
-> **Resolves:** [Q9](../OPEN_QUESTIONS.md#q9---should-the-seen_jobsjson-store-grow-without-bound--resolved-2026-11-13)
+> **Risks:** [R-03, R-06, R-08](../../../roadmap/risks.md) ·
+> **Resolves:** [Q9](../../../OPEN_QUESTIONS.md#q9---should-the-seen_jobsjson-store-grow-without-bound--resolved-2026-11-13)
 
 ## What shipped
 
@@ -153,7 +153,7 @@ export interface ApplyOSError { code: ErrorCode; message: string; retryable?: bo
   `profile-not-found`, `profile-invalid`, `missing-arg`, `unknown-command`, `apply-failed`) are
   **preserved exactly**. They are already in use; changing them breaks consumers.
 - The provider codes are new and mirror the SDK design
-  ([../design/provider-sdk.md](../design/provider-sdk.md#3-errors)).
+  ([../design/provider-sdk.md](../../../design/provider-sdk.md#3-errors)).
 - **Codes are stable; messages are not.** A message may be reworded; a code may not.
 
 **Tests.** A test that every CLI's emitted code is in the vocabulary. This is a cross-layer

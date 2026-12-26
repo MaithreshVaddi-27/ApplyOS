@@ -5,8 +5,8 @@
 // cannot pin DNS to the validated answer, so hostname rebinding between
 // check and connect remains possible — first-hop origins here are fixed
 // portal hosts, and every redirect hop is re-validated before connecting.
-// Mirrored copies: applyos/packages/provider/src/fetch.ts,
-// applyos/packages/core/src/fetch.ts (repo policy-mirroring pattern).
+// Mirrored copies: koorpu/packages/provider/src/fetch.ts,
+// koorpu/packages/core/src/fetch.ts (repo policy-mirroring pattern).
 
 function isDisallowedIpv4(host: string): boolean | null {
   const parts = host.split(".");

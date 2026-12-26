@@ -186,7 +186,7 @@ export const SCORING_SOURCE = {
 export function contractDocument(): Record<string, unknown> {
   return {
     contractVersion: 1,
-    source: "applyos/packages/core/src/contract.ts",
+    source: "koorpu/packages/core/src/contract.ts",
     note:
       "These are the field names each boundary uses. The shapes differ on purpose: " +
       "the provider result says `date`, the engine row says `postedDate`, the seen " +
@@ -201,7 +201,7 @@ export function contractDocument(): Record<string, unknown> {
     },
     seenStoreSchema: {
       file: "framework/seen_store.schema.json",
-      validatedBy: ["applyos/packages/core/src/schema.ts", "tools/seen_schema.py"],
+      validatedBy: ["koorpu/packages/core/src/schema.ts", "tools/seen_schema.py"],
       command: "python3 tools/rank_state.py validate",
       note:
         "One schema, read by both runtimes. Unknown fields are allowed and ignored: " +

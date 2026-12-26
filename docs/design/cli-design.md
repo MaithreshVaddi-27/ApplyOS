@@ -164,7 +164,7 @@ one pack was built and 1 when none was (`cli.ts:246-248`).
 
 ## 7. The `doctor` command
 
-**`IMPLEMENTED`** (Phase 1, 2026-11-13) — `applyos/apps/cli/src/doctor.ts`.
+**`IMPLEMENTED`** (Phase 1, 2026-11-13) — `koorpu/apps/cli/src/doctor.ts`.
 
 The single most useful command for a new user, and the answer to "why does nothing work".
 
@@ -174,7 +174,7 @@ applyos doctor
 
 | Check | Reports |
 |---|---|
-| `bun` | Version; warn if it differs from `applyos/.bun-version` |
+| `bun` | Version; warn if it differs from `koorpu/.bun-version` |
 | `python` | Version; warn below 3.10 |
 | `lualatex` | Present? Version? Warn if `moderncv` is missing |
 | `pdftotext` / `pdfinfo` | Present? (or `pypdf` importable) |
@@ -215,5 +215,5 @@ Exit 0 when every required check passes; exit 1 when a required check fails, lis
 `cd "$SCRATCHPAD" && curl` retry patterns — audit finding T-M4, recorded as **not yet fixed** in
 the 2026-10-09 audit. Phase 11 addresses it.
 
-**Runtime version pinning.** `applyos/.bun-version` pins **1.4.5**; CI installs from that file.
+**Runtime version pinning.** `koorpu/.bun-version` pins **1.4.5**; CI installs from that file.
 A local Bun of a different patch version will warn via `doctor` but will still run.

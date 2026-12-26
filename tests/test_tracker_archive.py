@@ -9,12 +9,12 @@ COMMANDS = REPO / ".claude" / "commands"
 
 class SharedArchiveRule(unittest.TestCase):
     def test_the_rule_is_defined_once_in_code(self):
-        src = (REPO / "applyos" / "packages" / "core" / "src" / "archive.ts").read_text(encoding="utf-8")
+        src = (REPO / "koorpu" / "packages" / "core" / "src" / "archive.ts").read_text(encoding="utf-8")
         self.assertIn("archiveSlug", src)
         self.assertIn("archiveDir", src)
         self.assertIn("never overwritten", src)
         readme = (REPO / "input" / "README.md").read_text(encoding="utf-8")
-        self.assertIn("applyos/packages/core/src/archive.ts", readme)
+        self.assertIn("koorpu/packages/core/src/archive.ts", readme)
         self.assertIn("copied, never moved", readme)
 
     def test_all_four_consumers_reference_the_rule(self):

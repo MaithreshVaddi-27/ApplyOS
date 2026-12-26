@@ -69,7 +69,7 @@ cd Koorpu
 # macOS & Linux: uses Homebrew (`brew`) when present for python, bun, and poppler
 ./scripts/bootstrap.sh --install-deps --skip-tests
 # the script installs the engine with a frozen lockfile
-# (bun install --frozen-lockfile inside applyos/) plus every portal CLI
+# (bun install --frozen-lockfile inside koorpu/) plus every portal CLI
 
 # Single native Rust binary (no Node, Bun, Python, or Chromium required for core CLI/TUI/MCP)
 cd koorpu
@@ -154,7 +154,7 @@ ApplyOS/
 │       ├── docgen/            # LaTeX CV/resume/cover generation + ATS text check + contentSha256 provenance
 │       ├── tui/               # Optional native ratatui terminal UI
 │       └── cli/               # Single `koorpu` binary (CLI + `ops.rs` + wizard + 10-tool MCP server + skill installer)
-├── applyos/                   # Canonical TypeScript/Bun parity reference & eval corpus
+├── koorpu/                   # Canonical TypeScript/Bun parity reference & eval corpus
 ├── framework/                 # Canonical scoring.json, contract.json, seen_store.schema.json
 ├── templates/                 # ATS-safe LaTeX templates
 ├── tools/                     # Python parity, link, spec, and security CI guards

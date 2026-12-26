@@ -15,15 +15,15 @@ Every component in the repository, what it owns, and what it must not do.
 | C1 | Workflow specs | `.claude/commands/*.md`, `.claude/skills/*/SKILL.md` | The definition of every workflow step | Contain executable logic that belongs in the core |
 | C2 | Runtime adapters | `.opencode/`, `.codex/`, `.agents/skills/source-command-*` | Routing to C1 | Duplicate any of C1's content |
 | C3 | Universal routing table | `AGENTS.md` | The runtime→command mapping | Describe workflow steps |
-| C4 | Engine CLI | `applyos/apps/cli` | Command surface, argument parsing, output formatting | Contain business rules (gates, scoring, dedupe) |
-| C5 | Engine core | `applyos/packages/core` | Types, fetch policy, robots gate, dedupe, stage filters, formatting | Know about specific boards |
-| C6 | Engine company scraper | `applyos/packages/company-scraper` | ATS connectors, board detection, the company registry | Know about the CLI's argument shape |
-| C7 | Engine portals | `applyos/packages/portals` | Aggregator adapters | Know about the CLI or the tracker |
-| C8 | Engine matching | `applyos/packages/matching` | The nine gates, the scoring model | Fetch anything |
-| C9 | Engine docgen | `applyos/packages/docgen` | Building the application pack | Fetch anything |
+| C4 | Engine CLI | `koorpu/apps/cli` | Command surface, argument parsing, output formatting | Contain business rules (gates, scoring, dedupe) |
+| C5 | Engine core | `koorpu/packages/core` | Types, fetch policy, robots gate, dedupe, stage filters, formatting | Know about specific boards |
+| C6 | Engine company scraper | `koorpu/packages/company-scraper` | ATS connectors, board detection, the company registry | Know about the CLI's argument shape |
+| C7 | Engine portals | `koorpu/packages/portals` | Aggregator adapters | Know about the CLI or the tracker |
+| C8 | Engine matching | `koorpu/packages/matching` | The nine gates, the scoring model | Fetch anything |
+| C9 | Engine docgen | `koorpu/packages/docgen` | Building the application pack | Fetch anything |
 | C10 | Provider CLIs | `.agents/skills/*-search/cli` | One board each, to the portal-skill contract | Know about the workflow |
 | C11 | Shared CLI plumbing | `.agents/skills/cli-shared/src` | Flags, errors, entities, text | Contain board-specific logic |
-| C12 | Provider registry | `applyos/packages/company-scraper/registry.yaml` | Which companies to query | Contain credentials |
+| C12 | Provider registry | `koorpu/packages/company-scraper/registry.yaml` | Which companies to query | Contain credentials |
 | C13 | State engine | `tools/rank_state.py` | The seen store: select, sweep, write-back | Score anything |
 | C14 | PDF verifier | `tools/verify_pdf.py` | Page count, text layer, ATS check | Compile documents |
 | C15 | Security guard | `tools/security_guards.py` | Repository policy enforcement | Fetch anything |

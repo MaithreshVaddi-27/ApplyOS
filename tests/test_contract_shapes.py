@@ -4,7 +4,7 @@ Phase 2 of docs/PROJECT_BLUEPRINT.md established that the spec layer and the
 engine use different field names for the same thing — `date` in a provider
 result, `postedDate` in an engine row, `posted_date` in the seen store. A
 guessed field name produces wrong data silently, so the contract
-(`applyos/packages/core/src/contract.ts`) states every boundary's shape.
+(`koorpu/packages/core/src/contract.ts`) states every boundary's shape.
 
 Two things have to hold:
 
@@ -28,7 +28,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "tools"))
 
 FIXTURE = REPO / "tests" / "fixtures" / "seen_jobs.json"
-CONTRACT = REPO / "applyos" / "packages" / "core" / "src" / "contract.ts"
+CONTRACT = REPO / "koorpu" / "packages" / "core" / "src" / "contract.ts"
 
 
 class SeenStoreFixtureTests(unittest.TestCase):

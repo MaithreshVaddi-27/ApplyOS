@@ -1,7 +1,7 @@
 """Every error code the repository emits must be registered.
 
 Phase 3 of docs/PROJECT_BLUEPRINT.md. The vocabulary lives in
-applyos/packages/core/src/errors.ts. Two layers emit errors and they use
+koorpu/packages/core/src/errors.ts. Two layers emit errors and they use
 different conventions - the engine uses kebab-case, the provider CLIs use
 SCREAMING_CASE - and both are preserved. What this test guarantees is that
 neither layer can emit a code nobody has documented.
@@ -16,10 +16,10 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
-VOCABULARY = REPO / "applyos" / "packages" / "core" / "src" / "errors.ts"
-ENGINE_ROOT = REPO / "applyos"
+VOCABULARY = REPO / "koorpu" / "packages" / "core" / "src" / "errors.ts"
+ENGINE_ROOT = REPO / "koorpu"
 PROVIDER_CLI_SRC = REPO / ".agents" / "skills"
-PROVIDER_SDK_SRC = REPO / "applyos" / "packages" / "provider" / "src"
+PROVIDER_SDK_SRC = REPO / "koorpu" / "packages" / "provider" / "src"
 
 
 def registered_codes() -> dict:
@@ -64,7 +64,7 @@ def provider_emitted_codes() -> set:
 
     - the provider CLIs, in writeError(message, code) calls
     - the provider SDK, which maps a ProviderError to the CLI code it becomes
-      (applyos/packages/provider/src/errors.ts) - this is where a migrated
+      (koorpu/packages/provider/src/errors.ts) - this is where a migrated
       board's codes are actually decided
     - the CLI surfaces that pass a code through from a provider error
 

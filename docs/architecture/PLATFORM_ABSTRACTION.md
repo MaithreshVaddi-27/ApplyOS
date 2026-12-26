@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-06  
 **Parent Doc:** [CROSS_PLATFORM_ARCHITECTURE.md](CROSS_PLATFORM_ARCHITECTURE.md)  
-**Target Package:** `@applyos/platform` (new internal workspace package under `applyos/packages/platform/`) + shared Python parity guards in `tools/`.
+**Target Package:** `@applyos/platform` (new internal workspace package under `koorpu/packages/platform/`) + shared Python parity guards in `tools/`.
 
 ---
 
@@ -24,7 +24,7 @@ export interface ResolvedPaths {
   1. `--home <path>` flag or `APPLYOS_HOME` env var -> all 3 (`config`, `data`, `cache`) live under `<APPLYOS_HOME>/{config,data,cache}` (ideal for CI, portable USB, multi-profile testing).
   2. Repo/project checkout detection -> if `cwd` (or ancestor) contains `.applyos/` or legacy `workspace/seen_jobs.json` / `workspace/job_search_tracker.csv`, keep project-local paths for zero-surprise backward compatibility.
   3. Standard OS user directories:
-     - **macOS (`darwin`):** `~/Library/Application Support/applyos/{config,data}` (or `$XDG_CONFIG_HOME`/`$XDG_DATA_HOME` if explicitly exported) and `~/Library/Caches/applyos`.
+     - **macOS (`darwin`):** `~/Library/Application Support/koorpu/{config,data}` (or `$XDG_CONFIG_HOME`/`$XDG_DATA_HOME` if explicitly exported) and `~/Library/Caches/applyos`.
      - **Linux (`linux`):** `$XDG_CONFIG_HOME/applyos` (`~/.config/applyos`), `$XDG_DATA_HOME/applyos` (`~/.local/share/applyos`), `$XDG_CACHE_HOME/applyos` (`~/.cache/applyos`).
      - **Windows (`win32`):** `%APPDATA%\applyos\config`, `%LOCALAPPDATA%\applyos\data`, `%LOCALAPPDATA%\applyos\cache` (falling back to `os.homedir()` if env vars are unset).
 - **Path Safety:** All user-supplied or archive-derived path segments (`<company>_<role>`, template names) pass through `sanitizePathSegment()` rejecting Windows reserved device names (`CON`, `PRN`, `AUX`, `NUL`, `COM1..9`, `LPT1..9`), trailing dots/spaces, path separators (`/` and `\`), `..`, and `~<digit>` 8.3 collision forms.

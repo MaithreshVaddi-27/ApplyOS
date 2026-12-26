@@ -163,5 +163,5 @@ framework/{scoring.json,contract.json,seen_store.schema.json}
 opencode.json          ← UPDATE (add thin mcp entry → applyos-rs mcp)
 tools/                 ← Python verify_pdf, security_guards, spec_parity, lint_skills
 tests/fixtures/parity/ ← shared canonical parity corpus (Rust + TS + Python)
-applyos/               ← TS engine retired UNIT-BY-UNIT only after full parity gate
+koorpu/               ← TS engine retired UNIT-BY-UNIT only after full parity gate
 ```

@@ -1,5 +1,5 @@
 //! Remaining 7 native ATS/board providers achieving full 16/16 parity with
-//! `applyos/packages/provider/registry.yaml`:
+//! `koorpu/packages/provider/registry.yaml`:
 //! `freehire`, `unstop`, `weworkremotely`, `workday`, `amazon`, `salesforce`, and `eightfold`.
 
 use crate::{

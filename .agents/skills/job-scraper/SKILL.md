@@ -77,7 +77,7 @@ If this fails (bun not installed), skip to **1c (WebSearch fallback)** for all p
 
 **How much of the search the engine runs** is set by the Stage Profile's `engine:` line
 (`off` | `shadow` | `on`): `off` (default, agent runs CLIs directly), `shadow` (run engine fan-in
-and report diffs, write nothing), or `on` (`bun run applyos/apps/cli/src/cli.ts scrape --format json --stage <stage> --type <type>`).
+and report diffs, write nothing), or `on` (`bun run koorpu/apps/cli/src/cli.ts scrape --format json --stage <stage> --type <type>`).
 Scoring stays with `04-job-evaluation.md` / `/rank`. Check `contract --format json` for boundary
 field names (`date` vs `postedDate` vs `posted_date`). See `references/details.md` for full engine notes.
 

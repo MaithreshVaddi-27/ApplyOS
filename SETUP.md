@@ -163,8 +163,8 @@ dependency surface, and verifies the repository is green:
 It reports what is missing and how to install it, and it never touches anything under `input/`,
 `output/`, or `workspace/`.
 
-**Or do it by hand.** The engine (`applyos/`) is a Bun workspace and needs its **own** install —
-the portal-CLI loop below alone leaves `bun test` inside `applyos/` failing on a fresh clone with
+**Or do it by hand.** The engine (`koorpu/`) is a Bun workspace and needs its **own** install —
+the portal-CLI loop below alone leaves `bun test` inside `koorpu/` failing on a fresh clone with
 `Cannot find module '@applyos/core'`.
 
 - PowerShell:
@@ -191,7 +191,7 @@ All CLI tools are built with zero runtime dependencies and run directly with `bu
 Then check your setup:
 
 ```bash
-bun run applyos/apps/cli/src/cli.ts doctor
+bun run koorpu/apps/cli/src/cli.ts doctor
 ```
 
 `doctor` checks the toolchain, the workspace, the profile, and whether your git remote is safe to

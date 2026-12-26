@@ -3,7 +3,7 @@
 **Date**: 2026-10-07
 **Status**: accepted
 **Deciders**: ApplyOS maintainers
-**Origin**: clean-room engine rebuild recorded in `applyos/PROVENANCE.md`
+**Origin**: clean-room engine rebuild recorded in `koorpu/PROVENANCE.md`
 
 ## Context
 

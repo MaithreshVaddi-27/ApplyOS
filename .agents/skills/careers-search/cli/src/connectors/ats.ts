@@ -1,7 +1,7 @@
 // The four hosted-ATS platforms, as thin surfaces over the provider SDK.
 //
 // The board endpoints, fetch policy and neutral parsers live ONCE in
-// applyos/packages/provider/src/{greenhouse,lever,ashby,smartrecruiters}.ts.
+// koorpu/packages/provider/src/{greenhouse,lever,ashby,smartrecruiters}.ts.
 // Phase 4.7 stage six. What stays here is this CLI's own row conventions:
 // 1200-character descriptions, the "Remote" place for a remote-only Ashby job,
 // per-board URL fallbacks and the detail strings readers have always seen.
@@ -10,25 +10,25 @@ import {
   fetchGreenhouseJobs,
   fetchGreenhousePayload,
   mapGreenhouseJob,
-} from "../../../../../../applyos/packages/provider/src/greenhouse.js"
+} from "../../../../../../koorpu/packages/provider/src/greenhouse.js"
 import {
   fetchLeverPostings,
   mapLeverJob,
-} from "../../../../../../applyos/packages/provider/src/lever.js"
+} from "../../../../../../koorpu/packages/provider/src/lever.js"
 import {
   fetchAshbyPostings,
   mapAshbyJob,
   ashbyBody,
-} from "../../../../../../applyos/packages/provider/src/ashby.js"
+} from "../../../../../../koorpu/packages/provider/src/ashby.js"
 import {
   fetchSmartRecruitersPage,
   fetchSmartRecruitersPayload,
   mapSmartRecruitersJob,
-} from "../../../../../../applyos/packages/provider/src/smartrecruiters.js"
+} from "../../../../../../koorpu/packages/provider/src/smartrecruiters.js"
 import {
   decodeHtmlEntities,
   stripHtmlTags,
-} from "../../../../../../applyos/packages/provider/src/text.js"
+} from "../../../../../../koorpu/packages/provider/src/text.js"
 import { clean, sleep, toIsoDate } from "../helpers.js"
 
 // (helpers are imported once; the board parsers come from the SDK above)

@@ -25,7 +25,7 @@
 | Dependency | Type | How ApplyOS uses it | If abandoned |
 |---|---|---|---|
 | **GitHub Actions** | CI | Every gate: lint, spec conformance, security guards, docs, Python tests on three OSes, eval, LaTeX smoke, CLI checks, engine checks, dependency review | Move the checks to another runner; they are shell/Python/Bun commands, so the migration is mechanical. Actions are pinned to commit SHAs, not versions |
-| **`oven-sh/setup-bun`** | CI action | Pins Bun from `applyos/.bun-version` | Replace with a direct install step; no code depends on the action itself |
+| **`oven-sh/setup-bun`** | CI action | Pins Bun from `koorpu/.bun-version` | Replace with a direct install step; no code depends on the action itself |
 | **npm registry** | Dev dependency source | `bun install` fetches TypeScript types only — no runtime dependency is ever published or consumed | Vendor the dev types or drop strict typechecking. The zero-runtime-dependency contract means the shipped CLIs keep working offline |
 
 ## Data sources (not dependencies, but a maintenance surface)

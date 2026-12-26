@@ -26,7 +26,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WORKSPACE = ROOT / "applyos"
+WORKSPACE = ROOT / "koorpu"
 PACKAGE_ROOTS = ("apps", "packages", "evals")
 
 IMPORT = re.compile(r"""(?:from\s+|import\s*\(\s*|import\s+)["'](@applyos/[a-z0-9-]+)(?:/[^"']*)?["']""")
@@ -60,7 +60,7 @@ SKIP_DIRS = {"node_modules", "dist", ".git"}
 def imported(package_dir: Path) -> set[str]:
     """Every @applyos package the source or a test actually imports.
 
-    Scanned across the whole package, not just `src/`: `applyos/evals` keeps
+    Scanned across the whole package, not just `src/`: `koorpu/evals` keeps
     its runner at the package root, and a test importing a package is a reason
     to declare it too.
     """

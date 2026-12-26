@@ -1,7 +1,7 @@
 # Packet H1-01 — Parity fixture harness
 
 **Wave:** H1 · **Prerequisite:** `rust-app` landed on `main` (or work in a tree
-that contains both `applyos/` and `applyos-rs/`). **Timebox:** one session.
+that contains both `koorpu/` and `applyos-rs/`). **Timebox:** one session.
 
 > **Status: DONE 2026-12-08** (executed on `rust-app` tree). Evidence:
 > TS `parity_fixtures.test.ts` 13 pass + `@applyos/core` typecheck exit 0;
@@ -22,7 +22,7 @@ stable provider payload run green under `bun test`, Python, and `cargo test`.
 ## Read first (max 3)
 
 1. `framework/scoring.json`
-2. `applyos/packages/core/tests/dedupe.test.ts` (find the real path with `ls applyos/packages/core/tests/`)
+2. `koorpu/packages/core/tests/dedupe.test.ts` (find the real path with `ls koorpu/packages/core/tests/`)
 3. `tests/test_rank_state.py` (header only — what it already asserts)
 
 ## Touch only
@@ -31,7 +31,7 @@ stable provider payload run green under `bun test`, Python, and `cargo test`.
 - Create: `tests/test_parity_fixtures.py`
 - Create: `applyos-rs/crates/core/tests/parity_fixtures.rs`
 - If a TS test file for the same cases is the natural home, you may add one
-  test file under `applyos/packages/core/tests/parity_fixtures.test.ts` — list it in your report.
+  test file under `koorpu/packages/core/tests/parity_fixtures.test.ts` — list it in your report.
 
 ## Do not touch
 
@@ -45,7 +45,7 @@ Any production `.ts`, `.py`, or `.rs` logic. This packet only adds fixtures + te
 2. Tracker fixture: 3 rows exercising a quoted comma and a multiline note
    (the CSV trap this repo already fixed once — see git log `b32056c`).
 3. Provider fixture: capture the shape already used in
-   `applyos/packages/provider/tests/remoteok.test.ts`; reuse its mock payload, do not fetch live.
+   `koorpu/packages/provider/tests/remoteok.test.ts`; reuse its mock payload, do not fetch live.
 4. Python test asserts: weights in `tools/rank_state.py` equal `framework/scoring.json`;
    tracker fixture parses with `csv` module to the expected 3 rows.
 5. Rust test loads the same JSON/CSV fixtures by path relative to the crate
@@ -57,7 +57,7 @@ Any production `.ts`, `.py`, or `.rs` logic. This packet only adds fixtures + te
 ```sh
 python3 -m unittest tests.test_parity_fixtures -v
 cargo test --manifest-path applyos-rs/Cargo.toml -p applyos-core parity
-bun test applyos/packages/core/tests/parity_fixtures.test.ts   # only if you created it
+bun test koorpu/packages/core/tests/parity_fixtures.test.ts   # only if you created it
 python3 tools/spec_parity.py
 ```
 

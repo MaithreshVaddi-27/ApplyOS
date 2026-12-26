@@ -24,7 +24,7 @@ ApplyOS/
 ├── .opencode/        ← 13 thin command adapters + 1 agent
 ├── .codex/           ← 1 agent mirror (deprecated)
 ├── .github/          ← CI: 9 jobs
-├── applyos/          ← Bun/TypeScript engine (5 packages + 1 app)
+├── koorpu/          ← Bun/TypeScript engine (5 packages + 1 app)
 ├── tools/            ← 7 Python scripts
 ├── templates/cv-stock/ ← moderncv LaTeX templates (2-page CV, 1-page resume)
 ├── tests/            ← 492 Python tests
@@ -216,7 +216,7 @@ Bands: `strong fit` ≥ 70, `good fit` ≥ 45, else `weak fit`.
 |---|---|---|
 | `DEFAULT_TIMEOUT_MS` | 20 000 | `fetch.ts:2` |
 | `DEFAULT_PACING_MS` | 300 | `fetch.ts:3` |
-| `UA` | `applyos/0.1 (personal use)` | `fetch.ts:6` |
+| `UA` | `koorpu/0.1 (personal use)` | `fetch.ts:6` |
 | retries | exactly 1 | `fetch.ts:16` |
 
 The body read races the remaining timeout budget explicitly (`fetch.ts:38-49`) because

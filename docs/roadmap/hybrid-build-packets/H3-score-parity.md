@@ -5,10 +5,10 @@
 ## Unit card
 
 ```
-Unit (TS path):            applyos/packages/matching/src/score.ts (scorePosting, no-judgment path)
+Unit (TS path):            koorpu/packages/matching/src/score.ts (scorePosting, no-judgment path)
 Rust home:                 applyos-rs/crates/core/src/scoring.rs (evaluate_posting_with_options)
 End-state:                 replace-in-binary (TS copy stays until programme cutover, ADR-0011)
-Existing TS tests:         applyos/packages/matching/tests/matching.test.ts
+Existing TS tests:         koorpu/packages/matching/tests/matching.test.ts
 Known risks:               substring vs word-boundary skill matching; unicode slicing in evidence quotes
 Example inputs added:      manual-probe cases p1-p4 + broad-profile substring case
 ```
@@ -54,7 +54,7 @@ empty-evidence postings at 61.
   (`score_cases_match_ts` in parity_fixtures.rs) — 5/5 both sides.
 - `cargo test --workspace` — 35 pass; clippy clean. One existing Rust test
   updated: broad-profile expectation 85→33 (TS-parity value).
-- `bun test applyos/packages/matching/tests/` — 72 pass; typecheck clean.
+- `bun test koorpu/packages/matching/tests/` — 72 pass; typecheck clean.
 - `scripts/hybrid-smoke.sh` — SMOKE PASS.
 - Manual CLI probe (fresh temp dir): p1–p4 Rust scores 33/67/33/0 match TS
   oracle exactly; explanation sums equal scores.

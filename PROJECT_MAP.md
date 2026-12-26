@@ -96,7 +96,7 @@ holds the runnable Bun CLIs that touch the job boards.
 | Path | Role |
 |---|---|
 | `koorpu-rs/` | Primary native Rust workspace (`crates/{core,ai,providers,docgen,tui,cli}`) powering `koorpu` CLI (`guard`, `provenance`, `pii`, `deadlines`, `ics`, `ai-status`), TUI (`ratatui`), and harness-only `mcp` stdio server (10 tools) |
-| `applyos/` | Legacy TypeScript/Bun workspace (`apps/{cli,tui}`, `packages/*`, `evals/`) — retained as canonical parity reference until `evals/parity/` migration completes |
+| `koorpu/` | Legacy TypeScript/Bun workspace (`apps/{cli,tui}`, `packages/*`, `evals/`) — retained as canonical parity reference until `evals/parity/` migration completes |
 | `framework/` | Canonical scoring tables (`scoring.json`) and the seen-store schema, read by specs, Python tooling, and both engines |
 | `.applyos/` (gitignored) | Project-isolated workspace created by `koorpu --project` (`profile/`, `workspace/applyos.db`, `input/`, `output/`) |
 | `templates/cv-stock/` | The stock LaTeX CV, resume, and governed cover-letter template the framework compiles and tailors from |

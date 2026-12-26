@@ -101,7 +101,7 @@ URGENT_DAYS = 7
 LOCATION_VERDICTS = ("FAIL", "PASS", "FLAG")
 LANGUAGE_VERDICTS = ("FAIL", "PASS")
 GATE_VERDICTS = ("PASS", "FAIL", "FLAG")
-# Dimension status vocabulary, shared with applyos/packages/core/src/state.ts
+# Dimension status vocabulary, shared with koorpu/packages/core/src/state.ts
 # and pinned by framework/seen_store.schema.json. `scored` means a score WITH a
 # quote from the posting; `unattributed` means the score counted but no quote
 # was supplied - the honest record, never a fabricated explanation.

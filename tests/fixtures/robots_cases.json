@@ -1,5 +1,5 @@
 {
-  "$comment": "One corpus, two implementations. applyos/packages/core/src/robots.ts and tools/robots_check.py are both pinned to these answers (applyos/packages/core/tests/robots-parity.test.ts and tests/test_robots_parity.py), so the engine's crawl gate and the web-research retry gate cannot drift apart. `path` is already percent-decoded, which is what both implementations compare against.",
+  "$comment": "One corpus, two implementations. koorpu/packages/core/src/robots.ts and tools/robots_check.py are both pinned to these answers (koorpu/packages/core/tests/robots-parity.test.ts and tests/test_robots_parity.py), so the engine's crawl gate and the web-research retry gate cannot drift apart. `path` is already percent-decoded, which is what both implementations compare against.",
   "cases": [
     {
       "why": "blank lines inside a record do not end it",

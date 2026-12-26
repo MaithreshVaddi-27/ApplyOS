@@ -45,7 +45,7 @@ These are stated, not buried. Each has a path to mitigation, and none is current
 | The permission allowlist cannot be widened | `tools/security_guards.py` — blanket grants refused, whole-path coverage required |
 | `bypassPermissions` cannot ship beside an allowlist | `tools/security_guards.py` — `permissions.defaultMode` is checked |
 | A nested `.gitignore` cannot re-include personal data | `tools/security_guards.py` — reviewed-negation list |
-| Package lifecycle scripts cannot be added | `tools/security_guards.py` — manifest scan over `.agents/**` **and** `applyos/` |
+| Package lifecycle scripts cannot be added | `tools/security_guards.py` — manifest scan over `.agents/**` **and** `koorpu/` |
 | `.claude/settings.json` and `opencode.json` stay in parity | `tools/security_guards.py` — both directions |
 | Placeholders survive in the tracked template | CI `placeholder-integrity` job |
 | The PDF text layer is verified | `tools/verify_pdf.py` |

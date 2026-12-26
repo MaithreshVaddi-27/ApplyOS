@@ -1,13 +1,13 @@
 """The two robots gates must give the same answer to the same question.
 
 The engine applies a robots.txt gate before it fetches a portal
-(`applyos/packages/core/src/robots.ts`); the web-research workflow applies one
+(`koorpu/packages/core/src/robots.ts`); the web-research workflow applies one
 before it retries a URL past a WAF (`tools/robots_check.py`). They are separate
 implementations in separate languages, and a policy applied inconsistently is
 not a policy — the weaker gate becomes the one that decides.
 
 One corpus pins both: `tests/fixtures/robots_cases.json`. The TypeScript half is
-`applyos/packages/core/tests/robots-parity.test.ts`.
+`koorpu/packages/core/tests/robots-parity.test.ts`.
 """
 
 import json

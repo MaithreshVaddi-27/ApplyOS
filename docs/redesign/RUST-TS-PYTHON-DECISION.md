@@ -19,9 +19,9 @@ pre-existing patch, preserved). Sources: measured on this machine
 | TUI (ratatui) | Rust `crates/tui` | 437 | 1 | — | none |
 | Harness detection / fencing | Rust `crates/ai` | 209 | 4 | — | none |
 | **MCP server (9 tools, stdio JSON-RPC)** | **Rust only** (`cli/src/mcp.rs`) — no TS/Python MCP server exists (grep-verified) | incl. cli above | via cli tests | — | none |
-| Engine: matching, core (fetch/dedupe/state/tracker), docgen, company-scraper, portals, provider SDK | TS `applyos/packages/*` | 12,138 (core 3,822 · provider 5,490 · company-scraper 882 · matching 754 · docgen 622 · portals 568) | 663 tests / 74 files (640 pass w/o `bun install`; failures were module-resolution) | **0 external** (all `workspace:*`; devDeps: typescript/@types/bun only) | Bun runtime |
-| Engine apps: CLI (`scrape rank apply tracker snapshot eval doctor contract…`), TUI | TS `applyos/apps/*` | 5,281 | incl. above | 0 external | Bun |
-| Offline evals runner + corpus | TS `applyos/evals` + `tests/fixtures/parity/*.json` (gate/score/dedupe/explain/profile/liveness suites) | — | shared fixtures run in bun+python+cargo (H1-01) | 0 external | Bun |
+| Engine: matching, core (fetch/dedupe/state/tracker), docgen, company-scraper, portals, provider SDK | TS `koorpu/packages/*` | 12,138 (core 3,822 · provider 5,490 · company-scraper 882 · matching 754 · docgen 622 · portals 568) | 663 tests / 74 files (640 pass w/o `bun install`; failures were module-resolution) | **0 external** (all `workspace:*`; devDeps: typescript/@types/bun only) | Bun runtime |
+| Engine apps: CLI (`scrape rank apply tracker snapshot eval doctor contract…`), TUI | TS `koorpu/apps/*` | 5,281 | incl. above | 0 external | Bun |
+| Offline evals runner + corpus | TS `koorpu/evals` + `tests/fixtures/parity/*.json` (gate/score/dedupe/explain/profile/liveness suites) | — | shared fixtures run in bun+python+cargo (H1-01) | 0 external | Bun |
 | Portal-search skill CLIs ×13 (`detail`/`search`, `{meta,results}` envelope) | TS in `.agents/skills/<portal>-search/cli/` + `cli-shared` (260) | 14,003 | per-CLI suites, CI auto-discovery | **0 by contract** (ADR-0006) | Bun |
 | State/tooling glue: `rank_state.py`, `verify_pdf.py`, `security_guards.py`, `lint_skills.py`, `spec_parity.py`, `check_links.py`, salary/robots | Python `tools/*.py` (16 files) | 4,651 | 691 tests / 56 files (Python suite also pins spec layer) | stdlib + **optional** `pypdf`/`PyYAML` (lazy imports), Poppler/`pdftotext` binary | Python (+LaTeX for `/apply`) |
 | Specs (workflows as Markdown) | `.claude/{commands,skills}`, mirrored `.agents/skills` | 352 `.md` repo-wide | Python spec-parity tests | — | any agent / none |
@@ -124,7 +124,7 @@ framework/                                             ← single scoring/contra
 .claude/ .opencode/ .codex/ .factory/ .antigravitycli/ ← thin pointers (names are discovery paths — never rename)
 tools/ (Python verify/guards/spec-parity) · tests/fixtures/parity/ (shared corpus, canonical home)
 templates/ examples/ input/ output/ workspace/ docs/
-applyos/  →  deleted unit-by-unit only as packets pass; eval corpus moves to tests/fixtures/parity + cargo tests
+koorpu/  →  deleted unit-by-unit only as packets pass; eval corpus moves to tests/fixtures/parity + cargo tests
 .mcp.json (new, Claude) · opencode.json +mcp entry     ← same applyos-rs mcp, no new server
 ```
 

@@ -53,7 +53,7 @@
 - [ ] **Grounded cover letters & quote-verified Q&A:** Citation map linking every factual sentence to `profile_claims` or `CompanyBrief`; never guess missing form questions.
 - [ ] **Unified tracker & approval pack:** Single SQLite lifecycle state machine + append-only `application_events`, deadlines, RFC-5545 `.ics`, draft autosave, deterministic JSON/CSV/MD exports.
 - [ ] **Expanded `crates/mcp`:** Add `guard_text`, `check_provenance`, `verify_fact_diff`, `check_pdf_ats`, `deadlines_list`, and staged write tools (`propose_profile_update`, `save_draft_application`).
-- [ ] **Retire redundant legacy duplicates:** Archive/remove superseded TS engine code in `applyos/` and duplicated Python state logic *only after* `evals/parity/` passes 100%.
+- [ ] **Retire redundant legacy duplicates:** Archive/remove superseded TS engine code in `koorpu/` and duplicated Python state logic *only after* `evals/parity/` passes 100%.
 
 **Exit Gate P2:** 100% mutation-suite hallucination catch rate; ≥98% PDF ATS recall on clean LaTeX (& Typst if promoted); zero split-brain tracker/deadline queries; full CLI + TUI + MCP end-to-end test pass.
 
@@ -106,5 +106,5 @@ Please review all 10 deliverables and confirm the following decisions so executi
 1. **Brand Direction:** Which candidate(s) should advance to live registry/domain/IP India/WIPO/USPTO clearance (`Faircourse`, `Helmway`, `Helmwright`, `Truekeel`, `Coursewright`, or screen the 5 timed-out names `Steadway`, `Berthline`, `Cairnmark`, `Rhumbway`, `Clearhelm` first)?
 2. **Product Scope & Anti-Goals:** Confirm agreement with strict human-in-the-loop (no auto-apply), `robots.txt` compliance, offline-first default, and broad non-SWE/global audience focus.
 3. **Architecture & Storage:** Approve SQLite WAL+FTS5 as single authoritative store (JSON/CSV/MD as deterministic exports) and feature-gated localhost Axum API + Vite/React SPA for P3.
-4. **Legacy Migration Strategy:** Approve keeping `applyos/` TS reference until `evals/parity/` passes 100%, then retiring duplicated TS/Python engine logic.
+4. **Legacy Migration Strategy:** Approve keeping `koorpu/` TS reference until `evals/parity/` passes 100%, then retiring duplicated TS/Python engine logic.
 5. **Authorization to Execute P0:** Confirm green light to fix the verified P0 bugs (`integrity.rs` UTF-8 panics, `applyos-ai` trait/TOCTOU/fence bugs, `pii.rs` edge cases, `deadlines` split-brain, version/doc drift) on branch `v2` *before* starting the phased `git mv` restructure.

@@ -13,7 +13,7 @@ the other. Nothing is re-derived: the CLI reads the store, and a caller may inje
 `scoreSource` instead. The TUI has no framework and no write path.
 
 ```bash
-bun run applyos/apps/tui/src/index.ts pipeline
+bun run koorpu/apps/tui/src/index.ts pipeline
 ```
 
 ```
@@ -30,7 +30,7 @@ PIPELINE
 The shortlist carries scores, bands and the **gaps** — the honest part of the fit decision.
 
 ```bash
-bun run applyos/apps/tui/src/index.ts shortlist --band "Strong Fit"
+bun run koorpu/apps/tui/src/index.ts shortlist --band "Strong Fit"
 ```
 
 ```
@@ -49,7 +49,7 @@ Posting detail is addressed by the posting's id — its URL — and shows the ex
 persisted: the dimension rows, the gates, the quoted evidence, and the model that produced it.
 
 ```bash
-bun run applyos/apps/tui/src/index.ts detail --id "https://example.com/jobs/1"
+bun run koorpu/apps/tui/src/index.ts detail --id "https://example.com/jobs/1"
 ```
 
 ```

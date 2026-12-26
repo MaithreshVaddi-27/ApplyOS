@@ -1,6 +1,6 @@
 {
   "contractVersion": 1,
-  "source": "applyos/packages/core/src/contract.ts",
+  "source": "koorpu/packages/core/src/contract.ts",
   "note": "These are the field names each boundary uses. The shapes differ on purpose: the provider result says `date`, the engine row says `postedDate`, the seen entry says `posted_date`. Pick the shape the boundary you are on actually uses.",
   "shapes": {
     "providerEnvelope": {
@@ -331,7 +331,7 @@
   "seenStoreSchema": {
     "file": "framework/seen_store.schema.json",
     "validatedBy": [
-      "applyos/packages/core/src/schema.ts",
+      "koorpu/packages/core/src/schema.ts",
       "tools/seen_schema.py"
     ],
     "command": "python3 tools/rank_state.py validate",

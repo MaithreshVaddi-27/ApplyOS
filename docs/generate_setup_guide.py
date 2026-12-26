@@ -240,7 +240,7 @@ def section(num, title, sub):
 def build():
     # Stop early if the repo has moved and the text below no longer matches it.
     for p in [".claude/commands/apply.md", ".claude/skills/job-scraper/SKILL.md",
-              "applyos/packages/provider/registry.yaml", "AGENTS.md",
+              "koorpu/packages/provider/registry.yaml", "AGENTS.md",
               "applyos-rs/crates/cli/Cargo.toml"]:
         assert (ROOT / p).is_file(), f"missing: {p}"
 
@@ -388,7 +388,7 @@ def sec_bun(story):
         "# Build the native binary, then check both engines\n"
         "cd applyos-rs && cargo install --offline --locked --path crates/cli && cd ..\n"
         "applyos-rs doctor\n"
-        "bun run applyos/apps/cli/src/cli.ts doctor"))
+        "bun run koorpu/apps/cli/src/cli.ts doctor"))
     story.append(Spacer(1, 4))
     story.append(info_box(
         "Which shell on which OS",
@@ -637,7 +637,7 @@ def sec_files(story):
         "output/          # generated: cv/*.pdf, applications/<company>_<role>/, reports/\n"
         "workspace/       # pipeline state: seen_jobs.json, job_search_tracker.csv\n"
         "applyos-rs/      # native Rust engine: crates/{core,providers,docgen,tui,cli}\n"
-        "applyos/         # TypeScript workspace: apps/{cli,tui}, packages/*, evals/\n"
+        "koorpu/         # TypeScript workspace: apps/{cli,tui}, packages/*, evals/\n"
         ".claude/         # canonical workflow specs, methodology skills, permissions\n"
         ".agents/skills/  # portal CLIs, mirrored skills, source-command wrappers\n"
         ".opencode/ .factory/ .codex/   # thin runtime adapters\n"

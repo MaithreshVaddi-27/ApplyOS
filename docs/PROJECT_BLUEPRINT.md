@@ -64,7 +64,7 @@ flowchart TB
     MIR[".agents/skills/source-command-*"]
   end
 
-  subgraph eng["ENGINE — applyos/ Bun + TypeScript"]
+  subgraph eng["ENGINE — koorpu/ Bun + TypeScript"]
     CLI["apps/cli<br/>scrape · rank · apply"]
     CORE["packages/core<br/>types · fetch · robots · dedupe"]
     PORT["packages/portals<br/>6 aggregator adapters"]
@@ -127,10 +127,10 @@ The 12 commands and the skills that back them are documented in
 This is the invariant that `tests/test_runtime_adapters.py` and `tests/test_skill_mirrors.py`
 enforce in CI.
 
-### 2.3 System C — The engine (`applyos/`)
+### 2.3 System C — The engine (`koorpu/`)
 
 A Bun/TypeScript monorepo that implements scrape/rank/apply **deterministically in code**. It
-was built clean-room on 2026-10-07 (see `applyos/PROVENANCE.md`) and is documented in
+was built clean-room on 2026-10-07 (see `koorpu/PROVENANCE.md`) and is documented in
 [architecture/current-state.md](./architecture/current-state.md#4-the-engine).
 
 > ### ⚠️ The engine and the spec layer are not connected
@@ -237,7 +237,7 @@ Pre-existing documents that remain authoritative and are **not** superseded by t
 - [`COMPANY_PORTAL_SCRAPER.md`](./COMPANY_PORTAL_SCRAPER.md) — verified ATS endpoints and the company-portal scraper design
 - [`EXTERNAL_SOURCES_2026-10-10.md`](./archive/EXTERNAL_SOURCES_2026-10-10.md), [`WEB_RESEARCH_2026-10-10.md`](./archive/WEB_RESEARCH_2026-10-10.md)
 - [`examples/`](./examples/) — shareable sample outputs
-- [`../applyos/PROVENANCE.md`](../applyos/PROVENANCE.md) — clean-room origin log
+- [`../koorpu/PROVENANCE.md`](../koorpu/PROVENANCE.md) — clean-room origin log
 
 ---
 

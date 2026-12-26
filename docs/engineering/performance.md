@@ -32,7 +32,7 @@ This document therefore separates three things that are often conflated:
 | Default request timeout | 20 000 ms | `packages/core/src/fetch.ts:2` |
 | Retries | exactly 1 | `packages/core/src/fetch.ts:16` |
 | Inter-host pacing | 300 ms | `packages/core/src/fetch.ts:3` |
-| User-Agent | `applyos/0.1 (personal use)` | `packages/core/src/fetch.ts:6` |
+| User-Agent | `koorpu/0.1 (personal use)` | `packages/core/src/fetch.ts:6` |
 | Default page cap | 3 | `apps/cli/src/cli.ts:39` (`cliNumArg("--max-pages", undefined, 3, 20)`) |
 | Maximum page cap | 20 | `apps/cli/src/cli.ts:39` |
 | Default result limit | 20 | `apps/cli/src/cli.ts:38` |
@@ -102,7 +102,7 @@ The current setup experience is:
 for d in .agents/skills/*-search/cli; do (cd "$d" && bun install); done
 ```
 
-**Twelve separate installs**, plus a **thirteenth** for the engine (`applyos/`) that the README
+**Twelve separate installs**, plus a **thirteenth** for the engine (`koorpu/`) that the README
 does not mention. Each provider CLI has zero runtime dependencies, so `bun install` fetches only
 TypeScript types — but it is still twelve package resolutions.
 
@@ -162,7 +162,7 @@ timing file; the candidate does not need it and it becomes personal data.
 
 ### 7.3 Baseline
 
-The measured medians and ceilings are published in §6; `applyos/evals/baselines/current.json`
+The measured medians and ceilings are published in §6; `koorpu/evals/baselines/current.json`
 holds the *quality* baseline, not a timing one. The eval CI job enforces the 500 ms eval ceiling;
 the other three commands self-check their elapsed time. A separate timing baseline file is not
 required to make the ceilings meaningful, so none exists.

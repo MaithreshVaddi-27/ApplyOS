@@ -2,7 +2,7 @@
 
 Phase 3 of docs/PROJECT_BLUEPRINT.md. Two things are tested here:
 
-  - the STATE CONTRACT (applyos/packages/core/src/state.ts) — the format the
+  - the STATE CONTRACT (koorpu/packages/core/src/state.ts) — the format the
     engine reads, its version marker, and the legacy-location migration;
   - the COMPACT command (tools/rank_state.py) — the answer to Q9, the store
     that grows for the life of the workspace.

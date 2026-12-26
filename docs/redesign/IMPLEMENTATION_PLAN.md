@@ -11,7 +11,7 @@
 1. **Preserve all work:** Never touch `v2`, never discard uncommitted changes on `redesign/architecture-agent-ecosystem`.
 2. **One bounded packet per commit:** Additive changes first, parity proof second, deletion **last** in its own revertible commit.
 3. **Zero schema/weight forks:** `framework/scoring.json` stays the single canonical weights source.
-4. **Raised ADR-0016 deletion gate:** Because `applyos/` has **929 passing tests** (not 663), no TS engine module is deleted until its entire behavior surface is triaged into shared fixtures (`tests/fixtures/parity/`), Rust tests (`cargo test --locked`), or explicitly waived.
+4. **Raised ADR-0016 deletion gate:** Because `koorpu/` has **929 passing tests** (not 663), no TS engine module is deleted until its entire behavior surface is triaged into shared fixtures (`tests/fixtures/parity/`), Rust tests (`cargo test --locked`), or explicitly waived.
 5. **Mandatory verification before claiming green:**
    - `python3 -m unittest discover -s tests -t .`
    - `python3 tools/security_guards.py && python3 tools/spec_parity.py`

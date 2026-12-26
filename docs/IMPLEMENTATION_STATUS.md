@@ -166,39 +166,39 @@ TypeScript, and satisfies the portal-skill contract.
 |---|---|---|---|
 | `naukri-search` | 46 | India, experienced professionals | Bot-gated; `search-queries.md` prescribes a `site:naukri.com` WebSearch fallback |
 | `internshala-search` | 35 | India, internships + fresher | Location-driven |
-| `unstop-search` | 30 | India, campus hiring | **Migrated onto the provider SDK** — `applyos/packages/provider/src/unstop.ts`; its engine adapter was using Unstop's thin listing, which does not filter |
+| `unstop-search` | 30 | India, campus hiring | **Migrated onto the provider SDK** — `koorpu/packages/provider/src/unstop.ts`; its engine adapter was using Unstop's thin listing, which does not filter |
 | `wayup-search` | 24 | US, early career | **Ships disabled** (`enabled: false`) for the India edition |
 | `wellfound-search` | 26 | Global startup/jobs | |
 | `linkedin-search` | 87 | Global | Personal-use-only ToS warning; the reference implementation for `/add-portal` |
-| `remoteok-search` | 36 | Remote global | **Migrated onto the provider SDK** — the board's implementation is `applyos/packages/provider/src/remoteok.ts`; this CLI is a surface over it |
-| `remotive-search` | 21 | Remote global | **Migrated onto the provider SDK** — `applyos/packages/provider/src/remotive.ts` |
-| `weworkremotely-search` | 28 | Remote global | **Migrated onto the provider SDK** — `applyos/packages/provider/src/weworkremotely.ts`; its engine adapter read a `<location>` tag the feed does not carry, so its rows had no place |
-| `freehire-search` | 76 | Aggregator | **Migrated onto the provider SDK** — `applyos/packages/provider/src/freehire.ts` |
+| `remoteok-search` | 36 | Remote global | **Migrated onto the provider SDK** — the board's implementation is `koorpu/packages/provider/src/remoteok.ts`; this CLI is a surface over it |
+| `remotive-search` | 21 | Remote global | **Migrated onto the provider SDK** — `koorpu/packages/provider/src/remotive.ts` |
+| `weworkremotely-search` | 28 | Remote global | **Migrated onto the provider SDK** — `koorpu/packages/provider/src/weworkremotely.ts`; its engine adapter read a `<location>` tag the feed does not carry, so its rows had no place |
+| `freehire-search` | 76 | Aggregator | **Migrated onto the provider SDK** — `koorpu/packages/provider/src/freehire.ts` |
 | `cutshort-search` | 30 | India, startup | |
 | `careers-search` | 72 | 8 ATS connectors | The company-portal scraper; see [COMPANY_PORTAL_SCRAPER.md](./COMPANY_PORTAL_SCRAPER.md) |
-| `arbeitnow-search` | 14 | EU remote | **New in Phase 4.6** — a provider CLI over `applyos/packages/provider/src/arbeitnow.ts`; the board was engine-only before |
+| `arbeitnow-search` | 14 | EU remote | **New in Phase 4.6** — a provider CLI over `koorpu/packages/provider/src/arbeitnow.ts`; the board was engine-only before |
 
 **Shared plumbing:** `.agents/skills/cli-shared/src/{errors,flags,entities,text}.ts` — imported by
 relative path, never published. `flags.ts` encodes four distinct tokenizer modes because
 negative-number semantics genuinely differ per CLI.
 
-**The provider SDK** (`applyos/packages/provider/`) is the next layer up: one implementation per
+**The provider SDK** (`koorpu/packages/provider/`) is the next layer up: one implementation per
 board, exposed through two thin surfaces — the CLI and the engine. All fourteen boards are migrated
 onto it: six aggregators and eight ATS boards (`greenhouse`, `lever`, `smartrecruiters`, `workday`,
 `amazon`, `ashby`, `salesforce`, `eightfold`). The unified registry lists them once each with one
-implementation; the count is enforced in `applyos/packages/provider/tests/registry.test.ts` and
+implementation; the count is enforced in `koorpu/packages/provider/tests/registry.test.ts` and
 `tests/test_scrape_contract.py`. See
 [architecture/adr/0008-single-provider-implementation.md](./architecture/adr/0008-single-provider-implementation.md)
 and [design/provider-sdk.md](./design/provider-sdk.md).
 
 ---
 
-## 5. Engine (`applyos/`)
+## 5. Engine (`koorpu/`)
 
 | Package | State | Notes |
 |---|---|---|
 | `apps/cli` | `IMPLEMENTED` | `applyos scrape \| rank \| apply [--batch] \| tracker list/set/migrate \| snapshot \| profile validate \| eval \| doctor \| contract`, plus `--version`. Phase 10 froze the surface: additive only within a major version |
-| `packages/core` | `IMPLEMENTED` | `types.ts` (`JobPosting`, `SearchMeta`, `SourceNote`, `CandidateStage`), `fetch.ts` (per-attempt timeout plus a total deadline, up to 5 retries with exponential backoff and jitter, `Retry-After` honoured, permanent 4xx never retried, body-read race, 300 ms pacing, UA `applyos/0.1 (personal use)`), `robots.ts` (per-origin policy cache, one-hour TTL, expired-and-unreadable denies, sitemap discovery only), `schema.ts` (the seen-store validator, reading `framework/seen_store.schema.json`), `atomic.ts` (temp-file-and-rename write), `dedupe.ts` (URL normalisation + requisition-spread collapse), `format.ts`, `stages.ts`, `guards.ts`, `cli-args.ts` |
+| `packages/core` | `IMPLEMENTED` | `types.ts` (`JobPosting`, `SearchMeta`, `SourceNote`, `CandidateStage`), `fetch.ts` (per-attempt timeout plus a total deadline, up to 5 retries with exponential backoff and jitter, `Retry-After` honoured, permanent 4xx never retried, body-read race, 300 ms pacing, UA `koorpu/0.1 (personal use)`), `robots.ts` (per-origin policy cache, one-hour TTL, expired-and-unreadable denies, sitemap discovery only), `schema.ts` (the seen-store validator, reading `framework/seen_store.schema.json`), `atomic.ts` (temp-file-and-rename write), `dedupe.ts` (URL normalisation + requisition-spread collapse), `format.ts`, `stages.ts`, `guards.ts`, `cli-args.ts` |
 | `packages/company-scraper` | `IMPLEMENTED` | 5 connectors (amazon, greenhouse, lever, smartrecruiters, workday), all thin surfaces over the SDK, + `registry.yaml` with **8 seeded companies**. Verified live: groww, cred, Freshworks, jiostar, slice (2026-12-11) |
 | `packages/provider` | `IMPLEMENTED` | The provider SDK. One implementation per board behind a typed interface; zero runtime dependencies; `ProviderError` with the shared vocabulary; a reusable `contractSuite`; `registry.yaml` as the unified 14-board registry with `providerStatus()` (`ok` / `disabled` / `skipped (not installed)`). All six aggregators — `remoteok`, `remotive`, `freehire`, `unstop`, `weworkremotely`, `arbeitnow` — plus eight ATS boards — `greenhouse`, `lever`, `smartrecruiters`, `workday`, `amazon`, `ashby`, `salesforce`, `eightfold` — are implemented |
 | `packages/portals` | `IMPLEMENTED` | 6 adapters, all thin surfaces over the SDK: `remoteok.ts`, `remotive.ts`, `freehire.ts`, `unstop.ts`, `weworkremotely.ts` and `arbeitnow.ts` |
@@ -219,9 +219,9 @@ and [design/provider-sdk.md](./design/provider-sdk.md).
 | ~~Engine score bands (70/45) differ from spec bands~~ | **Closed in Phase 5**: five canonical bands; `spec_parity` reports agreement | — |
 | ~~Engine has no tracker or archive writer~~ | **Closed in Phase 7**: `core/tracker.ts` and `core/archive.ts` define both, and `applyos tracker list/set/migrate` writes through the same byte-preserving writer | — |
 | ~~Engine `apply` produces Markdown, not a PDF~~ | Partly closed in Phase 6: the pack now carries a Document Manifest cross-checked against the compiled PDF; the LaTeX compile itself stays in `/apply`. See [design/document-formats.md](design/document-formats.md) | — |
-| ~~Engine has no evaluation harness~~ | **Closed in Phase 9**: `applyos/evals/` with a redacted corpus, four offline runners, measured baselines, a CI gate and `applyos eval` | — |
+| ~~Engine has no evaluation harness~~ | **Closed in Phase 9**: `koorpu/evals/` with a redacted corpus, four offline runners, measured baselines, a CI gate and `applyos eval` | — |
 | `bun test` fails on a fresh clone until `bun install` runs | `Cannot find module '@applyos/core'` | 1 |
-| ~~Local Bun 1.4.2 vs pinned `applyos/.bun-version` 1.4.5~~ | **Closed 2026-12-11**: pin is 1.4.5 and the verifying machine installs 1.4.5 | — |
+| ~~Local Bun 1.4.2 vs pinned `koorpu/.bun-version` 1.4.5~~ | **Closed 2026-12-11**: pin is 1.4.5 and the verifying machine installs 1.4.5 | — |
 | ~~Engine `profile.json` format is ad-hoc; `gates.ts:34` says "file wiring lands in Phase 5"~~ | **Closed in Phase 6**: `apply.ts` uses `docgen`'s shared reader; the error prefixes and codes are unchanged | — |
 
 ---
@@ -231,7 +231,7 @@ and [design/provider-sdk.md](./design/provider-sdk.md).
 | Tool | State | Purpose |
 |---|---|---|
 | `tools/rank_state.py` | `IMPLEMENTED` | `candidates` / `sweep` / `apply` / `validate`; keeps `seen_jobs.json` out of the model context. Encodes `WEIGHTS` + `STAGE_WEIGHTS` (`rank_state.py:54-60`) mirroring `04-job-evaluation.md`. `apply` persists an `explanation` per ranked entry (`modelVersion`, per-dimension weight/raw/contribution/`evidence`/status, validated gates, optional `notes` and `judgmentVersion`) and validates the whole store against the schema before replacing a byte; `validate` runs the same check read-only |
-| `tools/security_guards.py` | `IMPLEMENTED` | Allowlist parity, blanket-grant refusal, `defaultMode` check, gitignore rules, nested-`.gitignore` negation review, manifest scan over `.agents/**` **and** `applyos/` |
+| `tools/security_guards.py` | `IMPLEMENTED` | Allowlist parity, blanket-grant refusal, `defaultMode` check, gitignore rules, nested-`.gitignore` negation review, manifest scan over `.agents/**` **and** `koorpu/` |
 | `tools/verify_pdf.py` | `IMPLEMENTED` | Page count, text-layer extraction (pypdf → Poppler), `--contains`, `--check-ats` |
 | `tools/lint_skills.py` | `IMPLEMENTED` | 35 skills, 12 commands, `settings.json` |
 | `tools/check_specs.py` | `IMPLEMENTED` | Eight conformance rules over the 12 command specs — status vocabulary, step order, declared contracts, files written. It does not read the skill-backed commands; `tools/lint_skills.py` checks those |
@@ -246,7 +246,7 @@ and [design/provider-sdk.md](./design/provider-sdk.md).
 
 | Artefact | State | Purpose |
 |---|---|---|
-| `applyos/apps/cli/src/doctor.ts` | `IMPLEMENTED` | The `applyos doctor` command — 14 checks over the toolchain, the workspace, the profile, and the git remote. Offline by default; `--check-remote` is the only flag that reaches the network |
+| `koorpu/apps/cli/src/doctor.ts` | `IMPLEMENTED` | The `applyos doctor` command — 14 checks over the toolchain, the workspace, the profile, and the git remote. Offline by default; `--check-remote` is the only flag that reaches the network |
 | `scripts/bootstrap.sh` | `IMPLEMENTED` | One-command setup and verification. Idempotent; never touches `input/`, `output/`, or `workspace/` |
 | `scripts/bootstrap.ps1` | `IMPLEMENTED` | The same flow for PowerShell |
 | `tools/check_links.py` | `IMPLEMENTED` | The CI gate that catches documentation drift — including the `cd cv` class (audit D-B1) |
@@ -257,7 +257,7 @@ and [design/provider-sdk.md](./design/provider-sdk.md).
 
 | Artefact | State | Purpose |
 |---|---|---|
-| `applyos/packages/core/src/contract.ts` | `IMPLEMENTED` | The shared contract as data — the field names and shapes each boundary uses. The three shapes differ on purpose: the provider result says `date`, the engine row `postedDate`, the seen store `posted_date` |
+| `koorpu/packages/core/src/contract.ts` | `IMPLEMENTED` | The shared contract as data — the field names and shapes each boundary uses. The three shapes differ on purpose: the provider result says `date`, the engine row `postedDate`, the seen store `posted_date` |
 | `applyos contract` | `IMPLEMENTED` | Publishes that contract so the spec layer reads the shapes instead of guessing them |
 | `tools/spec_parity.py` | `IMPLEMENTED` | Compares the spec, the tooling, and the engine. The tooling must match the spec **exactly**; the engine's differences must all be listed in `docs/parity-known-differences.json` |
 | `docs/parity-known-differences.json` | `IMPLEMENTED` | The manifest. A new difference fails; a listed difference that no longer occurs also fails — the list may only get shorter |
@@ -278,8 +278,8 @@ engine now reads the same table, uses the five bands and nine canonical gates, a
 
 | Artefact | State | Purpose |
 |---|---|---|
-| `applyos/packages/docgen/src/profile.ts` | `IMPLEMENTED` | One profile schema (`schemaVersion: 1`) and reader; field-level errors; a missing `source.profile` fails, a bullet without a source warns. The markdown stays the source of truth. |
-| `applyos/packages/docgen/src/manifest.ts` | `IMPLEMENTED` | The Document Manifest: every trace as a claim with its source, `ungrounded`, gaps, page budget and ATS facts. Built from the finished pack. |
+| `koorpu/packages/docgen/src/profile.ts` | `IMPLEMENTED` | One profile schema (`schemaVersion: 1`) and reader; field-level errors; a missing `source.profile` fails, a bullet without a source warns. The markdown stays the source of truth. |
+| `koorpu/packages/docgen/src/manifest.ts` | `IMPLEMENTED` | The Document Manifest: every trace as a claim with its source, `ungrounded`, gaps, page budget and ATS facts. Built from the finished pack. |
 | `tools/verify_pdf.py --manifest` | `IMPLEMENTED` | Opt-in cross-check against the compiled PDF's text layer; also rejects a `[YOUR_PHONE]` placeholder. The LaTeX pipeline itself is unchanged. |
 | `/setup` Step 2a | `IMPLEMENTED` | Derives the JSON twin idempotently; the markdown is never touched. |
 | `/apply` Step 5d | `IMPLEMENTED` | Writes the manifest beside the final PDF and verifies it mechanically. |
@@ -290,19 +290,19 @@ engine now reads the same table, uses the five bands and nine canonical gates, a
 | Artefact | State | Purpose |
 |---|---|---|
 | `framework/scoring.json` | `IMPLEMENTED` | **The canonical scoring tables** — dimensions, stage weights, bands, and the gate definitions. One file, read by the spec layer (as the reference), the Python tooling, and the engine |
-| `applyos/packages/core/src/scoring.ts` | `IMPLEMENTED` | The engine's reader for the canonical tables, plus `bandFor()` and `gateRunsFor()` |
-| `applyos/packages/core/src/errors.ts` | `IMPLEMENTED` | The error vocabulary. Every code either layer can emit, with its meaning, its layer, and its retryability |
-| `applyos/packages/core/src/state.ts` | `IMPLEMENTED` | The seen-store contract: the format, `schemaVersion`, the legacy-location migration, and a validated atomic write |
-| `framework/seen_store.schema.json` | `IMPLEMENTED` | **The one seen-store schema.** Read by `applyos/packages/core/src/schema.ts` and `tools/seen_schema.py`; both replay `tests/fixtures/seen_store_cases.json`, so the runtimes cannot drift. Unknown legacy fields stay allowed and ignored, so an older hand-edited store stays readable |
-| `applyos/packages/core/src/schema.ts` | `IMPLEMENTED` | The TypeScript half of that schema, applied by `writeSeenStore` before a write |
-| `applyos/packages/core/src/atomic.ts` | `IMPLEMENTED` | One temp-file-and-rename write, so an interrupted write leaves the previous store intact rather than a truncated one |
+| `koorpu/packages/core/src/scoring.ts` | `IMPLEMENTED` | The engine's reader for the canonical tables, plus `bandFor()` and `gateRunsFor()` |
+| `koorpu/packages/core/src/errors.ts` | `IMPLEMENTED` | The error vocabulary. Every code either layer can emit, with its meaning, its layer, and its retryability |
+| `koorpu/packages/core/src/state.ts` | `IMPLEMENTED` | The seen-store contract: the format, `schemaVersion`, the legacy-location migration, and a validated atomic write |
+| `framework/seen_store.schema.json` | `IMPLEMENTED` | **The one seen-store schema.** Read by `koorpu/packages/core/src/schema.ts` and `tools/seen_schema.py`; both replay `tests/fixtures/seen_store_cases.json`, so the runtimes cannot drift. Unknown legacy fields stay allowed and ignored, so an older hand-edited store stays readable |
+| `koorpu/packages/core/src/schema.ts` | `IMPLEMENTED` | The TypeScript half of that schema, applied by `writeSeenStore` before a write |
+| `koorpu/packages/core/src/atomic.ts` | `IMPLEMENTED` | One temp-file-and-rename write, so an interrupted write leaves the previous store intact rather than a truncated one |
 | `tools/seen_schema.py` | `IMPLEMENTED` | The Python half. Stdlib only, because the `python-tests` CI job installs no Bun |
 | `tools/check_dependencies.py` | `IMPLEMENTED` | Fails on a declared workspace dependency no source imports (and the reverse); wired into `check_contribution.py` as the dependency-hygiene gate |
 | `tools/rank_state.py validate` | `IMPLEMENTED` | Read-only schema check of the store, so an agent can inspect it before trusting a write |
 | `tools/rank_state.py compact` | `IMPLEMENTED` | The answer to Q9. Drops entries that can never come back; dry-run by default |
 | `tests/test_error_vocabulary.py` | `IMPLEMENTED` | Scans every source file for emitted codes and asserts each is registered |
 | `tests/test_state_contract.py` | `IMPLEMENTED` | 12 tests over the compaction rule and the state contract |
-| `applyos/packages/core/tests/framework.test.ts` | `IMPLEMENTED` | 20 tests over the three new core modules |
+| `koorpu/packages/core/tests/framework.test.ts` | `IMPLEMENTED` | 20 tests over the three new core modules |
 
 **Why the canonical file lives at the repository root.** The `python-tests` CI job installs
 **no Bun** — so the Python tooling must read it with the standard library alone. Putting it at
@@ -328,7 +328,7 @@ the same numbers from a file instead of hard-coding them.
 | Dependency review | `IMPLEMENTED` | Probes the dependency graph and **skips gracefully** when unavailable |
 | Live portal testing in CI | `IMPLEMENTED` (as a prohibition) | Seven suites previously spawned the real CLI; now gated behind `APPLYOS_LIVE_TESTS` |
 | Release process | `IMPLEMENTED` | `docs/RELEASING.md` documents the manual vetting, full gate, framework_version bump, CHANGELOG, annotated tag and GitHub Release (no npm), plus rollback. The tag-gated `.github/workflows/release.yml` (3-OS Rust builds + SHA-256 checksums) **executed for v0.1.0 on 2026-12-11** (run 48733410790; assets + SHA256SUMS verified) — see `docs/strategy-audit/16_RELEASE_READINESS.md` |
-| Versioning | `IMPLEMENTED` | Phase 12: semantic X.Y.Z for releases; per-file `framework_version` markers tell a candidate which customised files a release touched; the guard runs pre-release. `applyos/package.json` stays unpublished by decision (Q6) |
+| Versioning | `IMPLEMENTED` | Phase 12: semantic X.Y.Z for releases; per-file `framework_version` markers tell a candidate which customised files a release touched; the guard runs pre-release. `koorpu/package.json` stays unpublished by decision (Q6) |
 | Link checking | `IMPLEMENTED` | `tools/check_links.py`, run by the CI `docs` job |
 | One-command setup | `IMPLEMENTED` | `scripts/bootstrap.sh` / `scripts/bootstrap.ps1` |
 

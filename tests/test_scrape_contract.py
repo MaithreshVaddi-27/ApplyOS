@@ -145,8 +145,8 @@ class UnifiedProviderRegistryTests(unittest.TestCase):
     blueprint's acceptance criterion asks for.
     """
 
-    REGISTRY = REPO_ROOT / "applyos" / "packages" / "provider" / "registry.yaml"
-    OLD = REPO_ROOT / "applyos" / "packages" / "company-scraper" / "registry.yaml"
+    REGISTRY = REPO_ROOT / "koorpu" / "packages" / "provider" / "registry.yaml"
+    OLD = REPO_ROOT / "koorpu" / "packages" / "company-scraper" / "registry.yaml"
 
     def test_each_board_has_exactly_one_implementation(self):
         text = self.REGISTRY.read_text(encoding="utf-8")

@@ -1,7 +1,7 @@
 // The four enterprise career portals, as thin surfaces over the provider SDK.
 //
 // Board endpoints, fetch policy and neutral parsers live ONCE in
-// applyos/packages/provider/src/{amazon,workday,salesforce,eightfold}.ts.
+// koorpu/packages/provider/src/{amazon,workday,salesforce,eightfold}.ts.
 // Phase 4.7 stage six. This CLI keeps only its own row conventions: id_icims
 // for Amazon, the tenant/site/instance slug for Workday, 1200-character
 // descriptions, the newline-preserving text rule and its detail strings.
@@ -12,27 +12,27 @@ import {
   amazonCliBody,
   fetchAmazonCliDetail,
   fetchAmazonCliPage,
-} from "../../../../../../applyos/packages/provider/src/amazon.js"
+} from "../../../../../../koorpu/packages/provider/src/amazon.js"
 import {
   fetchWorkdayPage,
   fetchWorkdayJobPayload,
   parseWorkdaySlug,
   workdayCliBody,
   workdayDetailPath,
-} from "../../../../../../applyos/packages/provider/src/workday.js"
+} from "../../../../../../koorpu/packages/provider/src/workday.js"
 import {
   fetchSalesforcePage,
   fetchSalesforceDetailHtml,
   mapSalesforceJob,
   salesforceDetailText,
-} from "../../../../../../applyos/packages/provider/src/salesforce.js"
+} from "../../../../../../koorpu/packages/provider/src/salesforce.js"
 import {
   fetchEightfoldPage,
   fetchEightfoldJobPayload,
   mapEightfoldJob,
   eightfoldBody,
-} from "../../../../../../applyos/packages/provider/src/eightfold.js"
-import { stripHtmlTags } from "../../../../../../applyos/packages/provider/src/text.js"
+} from "../../../../../../koorpu/packages/provider/src/eightfold.js"
+import { stripHtmlTags } from "../../../../../../koorpu/packages/provider/src/text.js"
 
 // ── Eightfold ──────────────────────────────────────────────────────────────
 

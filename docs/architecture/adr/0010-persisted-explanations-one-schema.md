@@ -13,7 +13,7 @@ number were all gone. Asking "why was this job excluded?" meant re-fetching and 
 guessing. The TUI's detail view could only show what the store held, so it showed a number.
 
 The store itself had the same problem in two places. The engine
-(`applyos/packages/core/src/state.ts`) and the Python tooling (`tools/rank_state.py`) each encoded
+(`koorpu/packages/core/src/state.ts`) and the Python tooling (`tools/rank_state.py`) each encoded
 the seen-store format separately, and either could accept a write the other misread. Both are
 written by agents and hand-edited by candidates, so "it loaded once" is not evidence that it is
 well-formed.
@@ -31,7 +31,7 @@ counted; the reason for it is absent, and the record says which. Nothing is inve
 gap, and a dimension that was never evaluated stays distinguishable from one scored at zero.
 
 **One schema, two runtimes, one corpus.** `framework/seen_store.schema.json` is the only definition
-of the store. `applyos/packages/core/src/schema.ts` and `tools/seen_schema.py` both implement it,
+of the store. `koorpu/packages/core/src/schema.ts` and `tools/seen_schema.py` both implement it,
 and both replay `tests/fixtures/seen_store_cases.json`, so a change one accepts and the other
 rejects fails a test rather than a candidate's workspace.
 

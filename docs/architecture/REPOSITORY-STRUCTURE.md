@@ -10,7 +10,7 @@
 | Area | Current Reality | Primary Issue |
 |---|---|---|
 | `applyos-rs/` | 6 crates, 24 `.rs` files, **13,188 lines** | Good crate split, but 5 files are oversized (`scoring.rs` 1,864L, `cli/main.rs` 1,785L, `providers/lib.rs` 1,057L, `docgen/lib.rs` 1,025L, `wizard.rs` 875L) and `applyos-ai` is unwired |
-| `applyos/` | TS/Bun workspace, 252 files, **24,741 lines** `.ts` + heavy JSON fixtures (e.g., 1.22 MB) | Duplicates Rust core + internal overlap (`packages/portals` + `packages/company-scraper` + `packages/provider`) |
+| `koorpu/` | TS/Bun workspace, 252 files, **24,741 lines** `.ts` + heavy JSON fixtures (e.g., 1.22 MB) | Duplicates Rust core + internal overlap (`packages/portals` + `packages/company-scraper` + `packages/provider`) |
 | `tools/` | 16 Python scripts, **4,648 lines** | Duplicates parts of scoring, robots, and schema logic alongside CI security/link/PDF checks |
 | `.agents/skills/` | 39 dirs (13 portal Bun CLIs + 13 byte-identical skill mirrors + 12 `source-command-*` + `cli-shared`) | 13 portal CLIs duplicate native Rust providers; byte-identical skill mirrors require CI guard (`test_skill_mirrors.py`) |
 | `.claude/` `.opencode/` `.codex/` `.factory/` `.antigravitycli/` | Multi-runtime adapters | Clean thin-pointer concept, though `.claude/commands/` alone is 2,909L (e.g., `setup.md` 454L, `apply.md` 414L) |
@@ -253,9 +253,9 @@
 
 ---
 
-## 4. Lifecycle Plan for `applyos/` (TypeScript), `tools/` (Python) & Portal CLIs
+## 4. Lifecycle Plan for `koorpu/` (TypeScript), `tools/` (Python) & Portal CLIs
 
-1. **`applyos/` (TypeScript/Bun, 24,741 lines):**
+1. **`koorpu/` (TypeScript/Bun, 24,741 lines):**
    - **Do NOT delete abruptly.** Extract golden parity fixtures into `evals/parity/`, verify every contract passes against Rust, then archive or remove redundant TS engine packages (`packages/portals`, `packages/company-scraper`, duplicate `packages/matching`, `packages/docgen`) once Rust parity is 100% proven.
    - Keep `tools/security_guards.py` and CI guards active throughout migration.
 2. **13 Bun Portal CLIs (`.agents/skills/*-search/`):**

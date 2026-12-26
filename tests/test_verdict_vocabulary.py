@@ -1,7 +1,7 @@
 """One vocabulary for the persisted verdicts, checked in both languages.
 
 `tools/rank_state.py` WRITES `location_verdict` and `language_gate` into
-`workspace/seen_jobs.json`. `applyos/packages/core/src/state.ts` READS that same
+`workspace/seen_jobs.json`. `koorpu/packages/core/src/state.ts` READS that same
 store, and `contract.ts` publishes the words for anything else that touches it.
 
 The vocabularies used to exist only as literals inside the writer, and the
@@ -17,8 +17,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 PY_WRITER = REPO / "tools" / "rank_state.py"
-TS_READER = REPO / "applyos" / "packages" / "core" / "src" / "state.ts"
-CONTRACT = REPO / "applyos" / "packages" / "core" / "src" / "contract.ts"
+TS_READER = REPO / "koorpu" / "packages" / "core" / "src" / "state.ts"
+CONTRACT = REPO / "koorpu" / "packages" / "core" / "src" / "contract.ts"
 
 
 def python_tuple(text: str, name: str) -> tuple:

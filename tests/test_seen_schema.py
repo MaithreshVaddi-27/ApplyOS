@@ -2,7 +2,7 @@
 """The Python half of the seen-store schema pin.
 
 `framework/seen_store.schema.json` is read by `tools/seen_schema.py` (this
-side) and `applyos/packages/core/src/schema.ts`. One corpus,
+side) and `koorpu/packages/core/src/schema.ts`. One corpus,
 `tests/fixtures/seen_store_cases.json`, states the expected verdict for each
 document; both halves assert the same paths, so a validator that starts
 accepting something the other rejects fails here rather than in a workspace.

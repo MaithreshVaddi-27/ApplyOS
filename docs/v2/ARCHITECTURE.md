@@ -1,13 +1,13 @@
 # ApplyOS v2 — Architecture & Decision Records (ADRs)
 
 ## ADR-2001: Base `v2` on `MaithreshVaddi-27/Koorpu` `main`
-- **Context:** `ApplyOS` v1.0.0 already ships a native Rust workspace (`applyos-rs/`), TS/Bun reference engine (`applyos/`), Python CI guards, MIT license + `NOTICE`, and 3-OS release binaries. `career-ops` is a large flat-root Node/Playwright repository.
+- **Context:** `ApplyOS` v1.0.0 already ships a native Rust workspace (`applyos-rs/`), TS/Bun reference engine (`koorpu/`), Python CI guards, MIT license + `NOTICE`, and 3-OS release binaries. `career-ops` is a large flat-root Node/Playwright repository.
 - **Decision:** Branch `v2` from `ApplyOS` `main` (`984078a`), preserve full `.git` history and default branch, and selectively engineer high-ROI features in Rust with MIT attribution in `NOTICE`.
 - **Consequences:** Zero history loss, clean repo structure, no bloated Node/Next.js/Go duplication.
 
 ## ADR-2002: Rust-First Single Binary for Low RAM & Fast Cold Start
 - **Context:** Target users include students, freshers, and professionals on modest laptops across macOS, Linux, and Windows.
-- **Decision:** Make `applyos-rs` the primary runtime (single static-ish binary, zero Node/Chromium runtime required for core discovery, scoring, integrity checks, provenance, PII scrubbing, deadlines, ICS export, and TUI). Keep `applyos/` (TS) only as the canonical parity reference.
+- **Decision:** Make `applyos-rs` the primary runtime (single static-ish binary, zero Node/Chromium runtime required for core discovery, scoring, integrity checks, provenance, PII scrubbing, deadlines, ICS export, and TUI). Keep `koorpu/` (TS) only as the canonical parity reference.
 - **Consequences:** Single-digit MB RAM footprint and millisecond startup (measured in `docs/v2/BENCHMARKS.md`).
 
 ## ADR-2003: Harness-Only AI + Untrusted-Content Safety Layer (`crates/ai`)

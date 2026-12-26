@@ -74,7 +74,7 @@ Every runtime reaches the same canonical specs. See ADR-0002 for why.
 | `.agents/skills/*-search/cli/` | The 13 provider CLIs |
 | `.agents/skills/cli-shared/src/` | Shared CLI plumbing |
 | `.opencode/`, `.codex/` | Thin-pointer adapters |
-| `applyos/` | The Bun/TypeScript engine |
+| `koorpu/` | The Bun/TypeScript engine |
 | `tools/` | The Python tooling |
 | `templates/cv-stock/` | The stock LaTeX templates |
 | `tests/` | The Python test suite |

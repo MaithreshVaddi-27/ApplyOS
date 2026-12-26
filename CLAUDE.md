@@ -58,7 +58,7 @@ something that exists.
 ### Setup and environment
 
 `./scripts/bootstrap.sh` (or `.\scripts\bootstrap.ps1`) checks the toolchain, installs the engine
-and every portal CLI, and verifies the repository is green. `bun run applyos/apps/cli/src/cli.ts doctor`
+and every portal CLI, and verifies the repository is green. `bun run koorpu/apps/cli/src/cli.ts doctor`
 reports the same state on demand — toolchain, workspace, profile, and whether the git remote is safe
 to push to. Neither touches anything under `input/`, `output/`, or `workspace/`.
 

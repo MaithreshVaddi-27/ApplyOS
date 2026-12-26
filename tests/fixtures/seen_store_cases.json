@@ -1,5 +1,5 @@
 {
-  "$comment": "One corpus, two validators. applyos/packages/core/src/schema.ts (TypeScript) and tools/seen_schema.py (Python) both read framework/seen_store.schema.json; these cases pin them to the same verdicts and the same violation paths. A case with expected_paths [] is valid; otherwise the validator must report exactly those paths (as a sorted set) and nothing else.",
+  "$comment": "One corpus, two validators. koorpu/packages/core/src/schema.ts (TypeScript) and tools/seen_schema.py (Python) both read framework/seen_store.schema.json; these cases pin them to the same verdicts and the same violation paths. A case with expected_paths [] is valid; otherwise the validator must report exactly those paths (as a sorted set) and nothing else.",
   "cases": [
     {
       "why": "an empty store is valid: a workspace has not been scraped yet",

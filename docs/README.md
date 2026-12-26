@@ -37,7 +37,7 @@ start at the top, and treat the historical section as an archive.
 ## Generated artifacts and provenance
 
 - [ApplyOS-setup-guide.pdf](./ApplyOS-setup-guide.pdf) — generated setup and architecture guide; regenerate with `python docs/generate_setup_guide.py`.
-- [PROVENANCE.md](../applyos/PROVENANCE.md) — clean-room origin log for every engine module.
+- [PROVENANCE.md](../koorpu/PROVENANCE.md) — clean-room origin log for every engine module.
 - [examples/](./examples/) — shareable sample outputs; no personal data.
 
 ## Dated audit packs

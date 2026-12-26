@@ -12,7 +12,7 @@
 **Adapter layer** — `.opencode/`, `.codex/`, `.agents/skills/source-command-*`. Thin pointers that
 route to the spec layer. Never contains workflow content.
 
-**Engine** — the Bun/TypeScript monorepo at `applyos/`. Implements the deterministic half:
+**Engine** — the Bun/TypeScript monorepo at `koorpu/`. Implements the deterministic half:
 fetching, robots gating, parsing, dedupe, gates, scoring, pack assembly.
 
 **Tooling** — the Python scripts under `tools/`. The executable logic the spec layer delegates

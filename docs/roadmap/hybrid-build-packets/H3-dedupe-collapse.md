@@ -3,10 +3,10 @@
 **Wave:** H3 · **Prerequisite:** H2-01 done. **Status: DONE 2026-12-08.**
 
 ```
-Unit (TS path):            applyos/packages/core/src/dedupe.ts (collapseReqSpread + reqIdOf)
+Unit (TS path):            koorpu/packages/core/src/dedupe.ts (collapseReqSpread + reqIdOf)
 Rust home:                 applyos-rs/crates/core/src/scoring.rs (collapse_req_spread, collapse_plan, CollapseRow)
 End-state:                 replace-in-binary (TS copy stays canonical until programme cutover)
-Existing TS tests:         applyos/packages/core/tests/dedupe.test.ts
+Existing TS tests:         koorpu/packages/core/tests/dedupe.test.ts
 Known risks (analyze):     regex-syntax (id-token/date patterns), string-offsets (URL segments)
 Example inputs added:      H1-01 collapse_cases (date segments, hex-slug words, hyphenated ids, blank locations)
 ```

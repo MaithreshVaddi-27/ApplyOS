@@ -23,7 +23,7 @@ stipend_floor: [INR/month for internships, student stage]
 expected_ctc_floor: [LPA for fresher/experienced stages]
 notice_period: [immediate | 15 | 30 | 60 | 90 days | buyout available]
 engine: off            # off | shadow | on - how much of the search the ApplyOS
-                       # engine (applyos/) runs instead of the agent doing it
+                       # engine (koorpu/) runs instead of the agent doing it
                        # by hand. `off` (the default) is today's behaviour.
                        # `shadow` runs the engine alongside the agent's own
                        # search and reports the difference without changing

@@ -31,7 +31,7 @@ deliberately, on their own machine — the same trust model as any other local C
 ```mermaid
 flowchart TB
   subgraph L1["Layer 1 — In-repo (full trust)"]
-    A1["applyos/packages/providers/*"]
+    A1["koorpu/packages/providers/*"]
     A2[".agents/skills/*-search/"]
   end
   subgraph L2["Layer 2 — Fork (reviewed by the candidate)"]

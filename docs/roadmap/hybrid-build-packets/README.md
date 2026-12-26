@@ -19,7 +19,7 @@ reading the whole repo. Do exactly one packet per session.
 
 ## Global rules (every packet)
 
-- Canonical core is TS/Python (`applyos/`, `tools/`, `framework/`). Rust
+- Canonical core is TS/Python (`koorpu/`, `tools/`, `framework/`). Rust
   (`applyos-rs/`) may only change where a packet says so.
 - `framework/scoring.json` is the single scoring source of truth. Never fork weights.
 - Never weaken allowlists (`.claude/settings.json`, `opencode.json`,

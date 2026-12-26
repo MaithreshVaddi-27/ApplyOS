@@ -19,7 +19,7 @@ Independent verification on 2026-12-26 uncovered **four material discrepancies**
 | Topic | Claimed in Earlier Docs | Verified Reality (2026-12-26) | Impact |
 |---|---|---|---|
 | **Python suite & baseline** | `AUDIT-2026-12-26.md`: 691 tests, 5–8 failures (`F1`/`F2`/`F3`). | **[FACT]** `python3 -m unittest discover -s tests -t .` → **693 tests, 0 failures, 7 skipped** (8.87s). `check_links: OK`, `security_guards: OK`, `spec_parity: OK (0 known difference(s))`. | All prior P0 Python/spec-parity/baseline fixes are **already applied** in the working tree. |
-| **TypeScript (`applyos/`) test mass** | `AUDIT-2026-12-26.md` & `RUST-TS-PYTHON-DECISION.md`: "663 tests, 23 fail without `bun install`". | **[FACT]** `cd applyos && bun test` → **929 pass, 0 fail, 14,689 `expect()` calls across 74 files** (16.84s). `node_modules` is installed locally. | **+40% larger safety net** than ADR-0016 assumed! Retiring TS units without porting test depth is riskier than documented. |
+| **TypeScript (`koorpu/`) test mass** | `AUDIT-2026-12-26.md` & `RUST-TS-PYTHON-DECISION.md`: "663 tests, 23 fail without `bun install`". | **[FACT]** `cd applyos && bun test` → **929 pass, 0 fail, 14,689 `expect()` calls across 74 files** (16.84s). `node_modules` is installed locally. | **+40% larger safety net** than ADR-0016 assumed! Retiring TS units without porting test depth is riskier than documented. |
 | **Rust workspace tests** | `AUDIT-2026-12-26.md`: `integrity` failing (`F1`). | **[FACT]** `cargo test --locked -p applyos-core -p applyos-cli -p applyos-docgen -p applyos-ai -p applyos-tui` → **all pass, 0 failures**. `applyos-providers`: 17 pass / 7 fail strictly from loopback socket blocking inside the macOS sandbox (`error sending request for url http://pub-a.ssrf-test.invalid:...`). | `F1` is fixed in the working tree. Network-mock tests in `applyos-providers` need non-loopback CI verification. |
 | **MCP specification target** | `ARCHITECTURE-AND-MIGRATION.md` (proposed ADR-0014): target `2025-11-25`. | **[FACT]** Official MCP spec advanced to **`2026-07-28`** (stateless core, `server/discover`, `ttlMs`/`cacheScope`, `Mcp-Method`/`Mcp-Name`/`MCP-Protocol-Version` headers, JSON Schema 2020-12, `x-mcp-header`). `mcp.rs` still hardcodes **`2024-11-05`** with **0 tool annotations**. | Target dual-mode: immediate `2025-11-25` negotiation + tool `annotations` for stdio hosts, designed for `2026-07-28` stateless readiness. |
 
@@ -77,7 +77,7 @@ Do **not** compete with `career-ops` on raw scraped DB size (60K rows) or prompt
 
 ## 5. Sources & Citations
 
-- Repository inspection & test execution (2026-12-26): `applyos-rs/`, `applyos/`, `framework/scoring.json`, `tests/`, `.agents/skills/`, `opencode.json`, `.agents/mcp.json`.
+- Repository inspection & test execution (2026-12-26): `applyos-rs/`, `koorpu/`, `framework/scoring.json`, `tests/`, `.agents/skills/`, `opencode.json`, `.agents/mcp.json`.
 - Prior dated audits (preserved): [AUDIT-2026-12-26.md](AUDIT-2026-12-26.md), [P0-2-FINDINGS.md](P0-2-FINDINGS.md), [RUST-TS-PYTHON-DECISION.md](RUST-TS-PYTHON-DECISION.md), [../strategy/COMPETITIVE-ANALYSIS.md](../strategy/COMPETITIVE-ANALYSIS.md).
 - External standards (fetched live 2026-12-26):
   - Agent Skills specification: https://agentskills.io/specification

@@ -400,7 +400,7 @@ pub struct SeedCompany {
     pub region: String,
 }
 
-/// Parse the `companies:` section of `applyos/packages/provider/registry.yaml`.
+/// Parse the `companies:` section of `koorpu/packages/provider/registry.yaml`.
 pub fn load_registry_companies(registry_path: &Path) -> Result<Vec<SeedCompany>> {
     let raw = std::fs::read_to_string(registry_path)?;
     Ok(parse_registry_companies(&raw))

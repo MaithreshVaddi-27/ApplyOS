@@ -1,6 +1,6 @@
 // The unstop CLI is a thin surface over the provider SDK.
 //
-// The board is implemented ONCE, in applyos/packages/provider/src/unstop.ts:
+// The board is implemented ONCE, in koorpu/packages/provider/src/unstop.ts:
 // which endpoint to ask, how to parse a listing, how to read a salary, how to
 // filter, how to find a posting by id. This file re-exports the pieces the
 // CLI's commands and its own tests need, so a change to how Unstop is read
@@ -33,9 +33,9 @@ export {
   type UnstopDetailRow,
   type UnstopListing,
   type UnstopOpportunityType,
-} from "../../../../../applyos/packages/provider/src/unstop.js";
+} from "../../../../../koorpu/packages/provider/src/unstop.js";
 
-export { decodeHtmlEntities } from "../../../../../applyos/packages/provider/src/text.js";
+export { decodeHtmlEntities } from "../../../../../koorpu/packages/provider/src/text.js";
 
 export { writeError } from "../../../cli-shared/src/errors.js";
 
@@ -45,7 +45,7 @@ import {
   type UnstopRawOpportunity,
   type UnstopRow,
   type UnstopDetailRow,
-} from "../../../../../applyos/packages/provider/src/unstop.js";
+} from "../../../../../koorpu/packages/provider/src/unstop.js";
 
 /** The board's own listing endpoint. */
 export const API_URL = "https://unstop.com/api/public/opportunity/search-result";

@@ -205,7 +205,7 @@ in the next major. A `meta.deprecations` array names each removed field and its 
 
 The CSV stays CSV. The version lives in the additive sidecar `workspace/.tracker_version` (missing
 means 1); the 14 columns and nine status spellings are published by `applyos contract` and defined
-once in `applyos/packages/core/src/tracker.ts`. `migrateTracker(from, to, csv)` is pure and explicit,
+once in `koorpu/packages/core/src/tracker.ts`. `migrateTracker(from, to, csv)` is pure and explicit,
 and refuses an unknown status rather than losing data. `applyos tracker migrate --to N` is dry-run
 by default (`--write` applies it and updates the sidecar). The legacy space statuses are normalised
 on read, never written, so a workspace never needs rewriting to stay readable.

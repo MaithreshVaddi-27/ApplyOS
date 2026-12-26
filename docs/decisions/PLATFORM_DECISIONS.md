@@ -13,13 +13,13 @@
 
 ## 1. Architectural Decision Records (ADRs)
 
-### ADR-001: Standalone Core Stack — Extend `applyos/` (TypeScript + Bun) Instead of Rewriting in Python/Go/Rust
+### ADR-001: Standalone Core Stack — Extend `koorpu/` (TypeScript + Bun) Instead of Rewriting in Python/Go/Rust
 > **Amended by ADR-0011 (2026-12-08):** TS remains canonical; Rust `applyos-rs` is the distribution front door. The "instead of rewriting in Rust" position now means "no big-bang rewrite" — gated per-unit ports are approved.
-- **Decision:** Use the existing clean-room `applyos/` Bun/TypeScript monorepo (`apps/cli` + `@applyos/*`) as the canonical standalone core binary, adding `@applyos/platform` (PAL) and completing `setup`/`track`/`report`/`upskill`/`doctor`/`init`/`update`/`uninstall`.
+- **Decision:** Use the existing clean-room `koorpu/` Bun/TypeScript monorepo (`apps/cli` + `@applyos/*`) as the canonical standalone core binary, adding `@applyos/platform` (PAL) and completing `setup`/`track`/`report`/`upskill`/`doctor`/`init`/`update`/`uninstall`.
 - **Alternatives Considered:**
-  1. Rewrite everything in Python 3.12 (`PyInstaller` / `uv`): duplicates 55 already-tested TS files in `applyos/` and 12 Bun portal CLIs.
-  2. Rewrite in Go or Rust: high rewrite cost with zero reuse of existing `applyos/` packages.
-- **Trade-offs:** Reuses 100% of `applyos/` (`core`, `company-scraper`, `portals`, `matching`, `docgen`) with zero new runtime dependencies. Requires fixing `applyos/` defects (`ARCH-02`–`09`, `TEST-01`) and shipping compiled executables (`ADR-006`) so end users don't need Bun preinstalled.
+  1. Rewrite everything in Python 3.12 (`PyInstaller` / `uv`): duplicates 55 already-tested TS files in `koorpu/` and 12 Bun portal CLIs.
+  2. Rewrite in Go or Rust: high rewrite cost with zero reuse of existing `koorpu/` packages.
+- **Trade-offs:** Reuses 100% of `koorpu/` (`core`, `company-scraper`, `portals`, `matching`, `docgen`) with zero new runtime dependencies. Requires fixing `koorpu/` defects (`ARCH-02`–`09`, `TEST-01`) and shipping compiled executables (`ADR-006`) so end users don't need Bun preinstalled.
 
 ### ADR-002: Role of Python Tools (`tools/`, `tools/salary_lookup.py`)
 - **Decision:** Keep existing Python tools (`security_guards.py`, `lint_skills.py`, `check_framework_version.py`, `convert_salary_excel.py`) as repo/CI/optional helper utilities (patching P1 bugs `SEC-02/03/05`, `PERF-09/10`, `TEST-04`, and adding `reconfigure(encoding="utf-8")`), while **not** requiring Python on the user's machine for core standalone `applyos` execution (`scrape`, `rank`, `apply`, `track`, `report`, `upskill`).
@@ -57,10 +57,10 @@
 
 Please review and confirm these **4 open decisions** before implementation begins:
 
-### Q1. How should the 12 `.agents/skills/*-search/cli/` scripts relate to `applyos/` long-term?
+### Q1. How should the 12 `.agents/skills/*-search/cli/` scripts relate to `koorpu/` long-term?
 - **Option A (Recommended):** Keep `.agents/skills/*-search/cli/` as **thin wrappers delegating to `applyos`** (or sharing `@applyos/core` / `cli-shared`), eliminating dual scraper maintenance (`UDL-003`) while preserving the per-portal Agent Skills CLI contract for AI runtimes.
 - **Option B:** Keep both implementations independent (higher maintenance cost; every bug fix like Workday/WWR/SSRF must be ported twice).
-- **Trade-off:** Option A eliminates duplication and unifies CI, but requires bringing `applyos/packages/{company-scraper,portals}` to parity with the 12 portal CLIs first (adding Naukri, Internshala, Cutshort, Wellfound, WayUp, LinkedIn, Ashby, Salesforce, Eightfold).
+- **Trade-off:** Option A eliminates duplication and unifies CI, but requires bringing `koorpu/packages/{company-scraper,portals}` to parity with the 12 portal CLIs first (adding Naukri, Internshala, Cutshort, Wellfound, WayUp, LinkedIn, Ashby, Salesforce, Eightfold).
 
 ### Q2. Should standalone `applyos` include an optional built-in BYOK LLM client (`OPENAI_API_KEY` / `ANTHROPIC_API_KEY` / Ollama), or remain strictly deterministic when no coding agent is used?
 - **Option A (Recommended):** Keep Phase 1–2 standalone `applyos` **100% deterministic and zero-API-key** (template-based CV assembly, deterministic 7-gate + stage-weight ranking, offline HTML dashboard), and optionally add a minimal BYOK OpenAI-compatible/Ollama hook only in Phase 3 behind explicit opt-in flags.

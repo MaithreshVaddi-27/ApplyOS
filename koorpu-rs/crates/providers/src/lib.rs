@@ -7,7 +7,7 @@ pub mod robots;
 
 pub use robots::check_robots;
 
-/// All 16 native providers matching `applyos/packages/provider/registry.yaml`.
+/// All 16 native providers matching `koorpu/packages/provider/registry.yaml`.
 pub const SUPPORTED_NATIVE_BOARDS: &[&str] = &[
     "remoteok",
     "remotive",

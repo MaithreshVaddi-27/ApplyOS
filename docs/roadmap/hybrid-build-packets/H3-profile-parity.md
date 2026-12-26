@@ -3,10 +3,10 @@
 **Wave:** H3 · **Prerequisite:** H3 contract parity done. **Status: DONE 2026-12-08.**
 
 ```
-Unit (TS path):            applyos/packages/docgen/src/profile.ts (validateProfile/loadProfileFile)
+Unit (TS path):            koorpu/packages/docgen/src/profile.ts (validateProfile/loadProfileFile)
 Rust home:                 applyos-rs/crates/docgen/src/lib.rs (validate_profile_value, from_file)
 End-state:                 replace-in-binary (TS copy stays canonical until programme cutover)
-Existing TS tests:         applyos/packages/docgen/tests/profile.test.ts
+Existing TS tests:         koorpu/packages/docgen/tests/profile.test.ts
 Known risks (analyze):     strictness drift (missing skills/experience/education arrays now rejected like TS)
 Example inputs added:      tests/fixtures/parity/profile_cases.json (14 cases, same file asserted in TS + Rust)
 ```
@@ -43,7 +43,7 @@ Example inputs added:      tests/fixtures/parity/profile_cases.json (14 cases, s
 
 ## Verify evidence (2026-12-08)
 
-- `bun test applyos/packages/docgen/tests/` — pass (incl. 14 parity cases).
+- `bun test koorpu/packages/docgen/tests/` — pass (incl. 14 parity cases).
 - `cargo test --workspace` — 32 pass (incl. `profile_cases_match_ts`); clippy clean.
 - CLI probe: `setup --from-profile` with `stage: " senior "` exits 1
   (`profile invalid: stage must be one of …`); unsourced bullet exits 0 with

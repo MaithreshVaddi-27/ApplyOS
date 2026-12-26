@@ -413,7 +413,7 @@ class GitignorePatternBehaviorTests(unittest.TestCase):
     def test_tracker_csv_ignored_at_depth_but_lockfile_stays_tracked(self):
         # The T4 twin: an agent run with a skill directory as cwd writes the
         # tracker at <skill>/workspace/, where the rooted rule cannot see it.
-        # The S15 negation runs the other way: applyos/bun.lock must stay
+        # The S15 negation runs the other way: koorpu/bun.lock must stay
         # tracked for reproducible installs, so check-ignore must miss it.
         for path, expect_ignored in [
             ("workspace/job_search_tracker.csv", True),
@@ -421,7 +421,7 @@ class GitignorePatternBehaviorTests(unittest.TestCase):
             ("workspace/seen_jobs.json", True),
             ("profile.json", True),
             (".agents/skills/x/profile.json", True),
-            ("applyos/bun.lock", False),
+            ("koorpu/bun.lock", False),
             ("templates/cv-stock/main_example.tex", False),
         ]:
             with self.subTest(path=path):
@@ -593,10 +593,10 @@ class NestedGitignoreTests(GuardRepoFixture):
 
 
 class EngineManifestGuardTests(GuardRepoFixture):
-    """applyos/ is a second `bun install` surface with its own tracked lockfile."""
+    """koorpu/ is a second `bun install` surface with its own tracked lockfile."""
 
     def _engine_manifest(self):
-        return self.root / "applyos" / "package.json"
+        return self.root / "koorpu" / "package.json"
 
     def test_lifecycle_script_in_engine_manifest_fails(self):
         self._engine_manifest().parent.mkdir(parents=True)

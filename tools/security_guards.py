@@ -168,7 +168,7 @@ REQUIRED_IGNORE_RULES = [
 ALLOWED_IGNORE_NEGATIONS = {
     "!input/**/.gitkeep",
     "!output/**/.gitkeep",
-    "!applyos/bun.lock",
+    "!koorpu/bun.lock",
     "!docs/ApplyOS-setup-guide.pdf",
     # Documentation template, not a secret: must be committable despite .env.*
     "!.env.example",
@@ -199,9 +199,9 @@ FORBIDDEN_PERMISSION_MODES = {
 }
 
 # Every package.json the repo can install from. `.agents/**` was the original
-# scope, but `applyos/` is a second install surface with its own tracked
+# scope, but `koorpu/` is a second install surface with its own tracked
 # lockfile, so a lifecycle script there executes just the same.
-MANIFEST_ROOTS = (".agents", "applyos")
+MANIFEST_ROOTS = (".agents", "koorpu")
 
 
 def _hook_commands(event: str, entries: object):
@@ -582,7 +582,7 @@ def check_spec_network_commands() -> None:
 def check_zero_dependency_contracts() -> None:
     """ADR-0004/0006: provider CLIs and the SDK must have no runtime deps."""
     targets = list((ROOT / ".agents" / "skills").glob("*-search/cli/package.json"))
-    sdk = ROOT / "applyos" / "packages" / "provider" / "package.json"
+    sdk = ROOT / "koorpu" / "packages" / "provider" / "package.json"
     if sdk.is_file():
         targets.append(sdk)
     for manifest in targets:

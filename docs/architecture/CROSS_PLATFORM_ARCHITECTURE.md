@@ -22,18 +22,18 @@
   - `.claude/commands/rank.md:31, 110, 140`: hardcodes `python3` instead of `python` or launcher abstraction.
   - `.claude/commands/setup.md:26` & `SETUP.md:250, 255`: `&&` chains fail on Windows PowerShell 5.1 (inbox Windows 10/11); `SETUP.md:82-85, 112-115` `cd ..` leaves the shell in `templates/` or `output/` instead of repo root.
   - `CLAUDE.md:73`: `for skill in .agents/skills/*/cli; do (cd $skill && bun install); done` is POSIX-only.
-- **Standalone TypeScript code (`applyos/` & `.agents/skills/*-search/cli/`):** Clean of shell assumptions (`spawnSync(process.execPath, ...)` in `applyos/` tests, `node:path` joins). However, `.agents/skills/*/cli/tests/helpers.ts:16` calls `spawn("bun", ...)` via `PATH` rather than `process.execPath`.
+- **Standalone TypeScript code (`koorpu/` & `.agents/skills/*-search/cli/`):** Clean of shell assumptions (`spawnSync(process.execPath, ...)` in `koorpu/` tests, `node:path` joins). However, `.agents/skills/*/cli/tests/helpers.ts:16` calls `spawn("bun", ...)` via `PATH` rather than `process.execPath`.
 
 ### 1.3 File Paths, Permissions & Environment Variables
-- **Hardcoded POSIX home path:** `applyos/apps/cli/src/apply.ts:127` references `~/.applyos/profile.yaml` (unimplemented and POSIX-only; Windows uses `%APPDATA%` / `%LOCALAPPDATA%` / `%USERPROFILE%`).
+- **Hardcoded POSIX home path:** `koorpu/apps/cli/src/apply.ts:127` references `~/.applyos/profile.yaml` (unimplemented and POSIX-only; Windows uses `%APPDATA%` / `%LOCALAPPDATA%` / `%USERPROFILE%`).
 - **Relative path assumptions:** `tools/rank_state.py:49-51` anchors `STATE` and `TRACKER` relative to `__file__` (`ROOT / "workspace"`), coupling user data to the code checkout directory instead of an OS-appropriate user data directory or explicit `--workspace` / `APPLYOS_HOME`.
 - **Case sensitivity & Windows path tricks:** macOS APFS (default case-insensitive) and Windows NTFS (case-insensitive, 8.3 short names, trailing dots/spaces) differ from Linux ext4 (case-sensitive). `tools/security_guards.py` guards `.gitignore` and `.claude/settings.json` but does not yet enforce Windows 8.3/case-variant `.claude` path guards (observed in `ai-job-search` `v2.2`).
 - **CRLFs & Line Endings:** `.gitattributes` sets `* text=auto eol=lf`. `tools/lint_skills.py:37` and `tools/check_framework_version.py:59` check `text.startswith("---\n")` without `\r\n` normalization if a user edits files with a Windows editor producing CRLF.
 
 ### 1.4 Process Execution, Signal Handling & Terminal Encoding
 - **Windows `cp1252` stdout hazard:** None of the Python CLIs (`tools/rank_state.py:192,242,400`, `tools/salary_lookup.py`, `tools/verify_pdf.py`) set `sys.stdout.reconfigure(encoding="utf-8")`. Printing `ensure_ascii=False` JSON containing `—` or `₹` to a piped stdout on Windows under `cp1252` risks `UnicodeEncodeError`.
-- **Missing timeouts / cleanup:** `tools/verify_pdf.py:22-29` runs `subprocess.run` without a `timeout`, and `applyos/packages/core/src/robots.ts:42-44` clears its abort timer before `await res.text()` (`PERF-03`).
-- **Signals:** Neither `applyos/` nor `tools/*.py` registers `SIGINT`/`SIGTERM` handlers to clean up temporary compile files or release locks cleanly on interruption.
+- **Missing timeouts / cleanup:** `tools/verify_pdf.py:22-29` runs `subprocess.run` without a `timeout`, and `koorpu/packages/core/src/robots.ts:42-44` clears its abort timer before `await res.text()` (`PERF-03`).
+- **Signals:** Neither `koorpu/` nor `tools/*.py` registers `SIGINT`/`SIGTERM` handlers to clean up temporary compile files or release locks cleanly on interruption.
 
 ### 1.5 Filesystem Operations & File Locking
 - `tools/rank_state.py:98-108` (`save_state`) uses `tempfile.mkstemp(..., dir=path.parent)` + `os.replace(tmp, path)`. On Windows, `os.replace` can raise `PermissionError` (`WinError 5`/`32`) if an antivirus indexer, editor, or concurrent process briefly holds the target open; no retry backoff or advisory lock exists.
@@ -41,11 +41,11 @@
 
 ### 1.6 Runtime, Dependencies & Native Binaries
 - **Current runtime sprawl:**
-  - `Bun` (`1.4.5` pinned in `applyos/.bun-version` and installed locally; `cli-checks` unpinned).
+  - `Bun` (`1.4.5` pinned in `koorpu/.bun-version` and installed locally; `cli-checks` unpinned).
   - `Python 3.10+` (`3.12` in CI; optional `PyYAML`, `pypdf`, `openpyxl`, `reportlab`).
   - `LaTeX` (`lualatex` + ~15 CTAN packages).
   - `Poppler` (`pdftotext`, `pdfinfo`) and `curl`.
-- **Blocker for standalone use (`TEST-01`):** `applyos/` fails 11/22 test files and all `typecheck` runs without `bun install --frozen-lockfile`. Core workflows (`/setup`, `/outcome`, `/interview`, `/html-report`, `/upskill`, `/reset`) currently cannot execute without an external AI coding agent.
+- **Blocker for standalone use (`TEST-01`):** `koorpu/` fails 11/22 test files and all `typecheck` runs without `bun install --frozen-lockfile`. Core workflows (`/setup`, `/outcome`, `/interview`, `/html-report`, `/upskill`, `/reset`) currently cannot execute without an external AI coding agent.
 
 ### 1.7 Browser Automation & SQLite Compatibility
 - **Browser automation:** ApplyOS currently uses **zero** Playwright/Puppeteer browser runtime (unlike `career-ops`), keeping installs light (~0 MB browser binary). Optional MCPs (`playwright`, `brave-devtools`) are external dev/QA tools only.
@@ -102,8 +102,8 @@ flowchart TB
 ```
 
 ### Layer Responsibilities (Zero Unnecessary Rewrites)
-1. **Reuse & harden `applyos/` (`apps/cli` + `packages/*`) as the unified standalone core:**
-   - Consolidate the duplicate logic between the 12 `.agents/skills/*-search/cli/` packages and `applyos/packages/{portals,company-scraper}` over time so portal CLIs become thin wrappers (or share `@applyos/core` / `cli-shared`), preserving the agent skill contract without maintaining 12 copies.
+1. **Reuse & harden `koorpu/` (`apps/cli` + `packages/*`) as the unified standalone core:**
+   - Consolidate the duplicate logic between the 12 `.agents/skills/*-search/cli/` packages and `koorpu/packages/{portals,company-scraper}` over time so portal CLIs become thin wrappers (or share `@applyos/core` / `cli-shared`), preserving the agent skill contract without maintaining 12 copies.
    - Port/integrate proven Python deterministic guards (`security_guards.py`, `verify_pdf.py`, `rank_state.py`, `robots_check.py`) or invoke them cleanly through the PAL until unified—never rewriting working Python guards unnecessarily while closing P1 defects (`SEC-01`–`SEC-14`).
 2. **Standalone Non-Agent Core Commands (New / Completed in `applyos` CLI):**
    - `applyos init` / `applyos doctor`: Initializes portable user data directory, detects `lualatex`/`typst`/`pdftotext`/`python`, validates config & permissions.
@@ -124,8 +124,8 @@ To eliminate `ARCH-01` (PII written into tracked `.claude/skills/` breaking mirr
 | Layer | Purpose | Default Path Resolution (Precedence Order) |
 |---|---|---|
 | **Override (Highest)** | Portable workspace / CI / multi-profile testing | 1. `--home <dir>` CLI flag<br>2. `APPLYOS_HOME` env var<br>3. Local `.applyos/` directory if present in `cwd` (project-scoped workspace mode) |
-| **User Config** | `config.yaml` (market, stage, optional LLM provider config, active template pointers) | **macOS:** `~/Library/Application Support/applyos/config/` (or `$XDG_CONFIG_HOME/applyos` if set)<br>**Linux:** `$XDG_CONFIG_HOME/applyos` (default `~/.config/applyos`)<br>**Windows:** `%APPDATA%\applyos\config` |
-| **User Data (PII)** | `profile.yaml`/`profile.json`, `salary_data.json`, `workspace/` (`seen_jobs.json`, `job_search_tracker.csv`, `status-log.tsv`), `input/`, `output/`, custom `templates/` | **macOS:** `~/Library/Application Support/applyos/data/`<br>**Linux:** `$XDG_DATA_HOME/applyos` (default `~/.local/share/applyos`)<br>**Windows:** `%LOCALAPPDATA%\applyos\data` |
+| **User Config** | `config.yaml` (market, stage, optional LLM provider config, active template pointers) | **macOS:** `~/Library/Application Support/koorpu/config/` (or `$XDG_CONFIG_HOME/applyos` if set)<br>**Linux:** `$XDG_CONFIG_HOME/applyos` (default `~/.config/applyos`)<br>**Windows:** `%APPDATA%\applyos\config` |
+| **User Data (PII)** | `profile.yaml`/`profile.json`, `salary_data.json`, `workspace/` (`seen_jobs.json`, `job_search_tracker.csv`, `status-log.tsv`), `input/`, `output/`, custom `templates/` | **macOS:** `~/Library/Application Support/koorpu/data/`<br>**Linux:** `$XDG_DATA_HOME/applyos` (default `~/.local/share/applyos`)<br>**Windows:** `%LOCALAPPDATA%\applyos\data` |
 | **Cache / Temp** | `company_research/` 14–30d cache, `robots.txt` disk cache, `TEXMFVAR` sandbox fallback, atomic temp files | **macOS:** `~/Library/Caches/applyos`<br>**Linux:** `$XDG_CACHE_HOME/applyos` (default `~/.cache/applyos`)<br>**Windows:** `%LOCALAPPDATA%\applyos\cache` |
 | **System Layer** | Immutable binaries, `.claude/` specs, `.agents/skills/`, stock `templates/cv-stock/`, `tools/` | Install location (read-only at runtime; never stores user PII) |
 
@@ -137,7 +137,7 @@ To eliminate `ARCH-01` (PII written into tracked `.claude/skills/` breaking mirr
 
 ### Evaluated Options Based on Existing Stack
 1. **Standalone Prebuilt Executables (`bun build --compile`) — Recommended Primary Distribution:**
-   - Bun natively compiles `applyos/apps/cli/src/cli.ts` (including embedded stock templates & `registry.yaml`) into single native binaries with zero runtime deps:
+   - Bun natively compiles `koorpu/apps/cli/src/cli.ts` (including embedded stock templates & `registry.yaml`) into single native binaries with zero runtime deps:
      - `applyos-darwin-arm64` (macOS Apple Silicon)
      - `applyos-darwin-x64` (macOS Intel)
      - `applyos-linux-x64` & `applyos-linux-arm64` (Linux glibc; static/musl note in `PLATFORM_DECISIONS.md`)

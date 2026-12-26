@@ -42,7 +42,7 @@ fn copy_dir_recursive(src: &Path, dest: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Discover bundled skills from `.claude/skills/`, `applyos/skills/`, and `.agents/skills/` (`*-search` & `source-command-*`).
+/// Discover bundled skills from `.claude/skills/`, `koorpu/skills/`, and `.agents/skills/` (`*-search` & `source-command-*`).
 pub fn discover_bundled_skills(repo_root: &Path) -> Vec<(String, PathBuf)> {
     let mut seen = BTreeSet::new();
     let mut out = Vec::new();

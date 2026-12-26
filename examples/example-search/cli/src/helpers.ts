@@ -2,7 +2,7 @@
 //
 // This is a TEACHING example, not a new board: it re-implements Arbeitnow's
 // public feed so a contributor can copy the shape and change the endpoint. The
-// SDK owns the board (applyos/packages/provider/src/arbeitnow.ts); this folder
+// SDK owns the board (koorpu/packages/provider/src/arbeitnow.ts); this folder
 // is only the CLI surface. Copy it to `.agents/skills/<your-board>-search`,
 // swap the helpers' import for your board's module, and follow
 // docs/developer/adding-a-portal.md.
@@ -18,16 +18,16 @@ export {
   extractArbeitnowSlug as extractId,
   type ArbeitnowRawJob as RawJob,
   type ArbeitnowRow as Row,
-} from "../../../../applyos/packages/provider/src/arbeitnow.js";
+} from "../../../../koorpu/packages/provider/src/arbeitnow.js";
 
 export {
   isProviderError,
   ProviderError,
-} from "../../../../applyos/packages/provider/src/errors.js";
+} from "../../../../koorpu/packages/provider/src/errors.js";
 
 export {
   decodeHtmlEntities,
   stripHtmlTags,
-} from "../../../../applyos/packages/provider/src/text.js";
+} from "../../../../koorpu/packages/provider/src/text.js";
 
 export { writeError } from "../../../../.agents/skills/cli-shared/src/errors.js";

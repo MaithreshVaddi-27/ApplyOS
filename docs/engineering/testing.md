@@ -10,7 +10,7 @@
 | Suite | Count | Location | Network |
 |---|---|---|---|
 | Python tools | **666 pass, 1 skipped** (52 files) | `tests/` | No |
-| Engine (Bun) | **660 pass, 0 fail** (52 files) | `applyos/**/tests/` | No |
+| Engine (Bun) | **660 pass, 0 fail** (52 files) | `koorpu/**/tests/` | No |
 | Provider CLIs | **525 pass, 0 fail** (13 suites) | `.agents/skills/*/cli/tests/` | No |
 | **Total** | **1,851 tests across 117 suites** | | |
 
@@ -78,7 +78,7 @@ that depends on a board's current HTML will fail on a Tuesday and pass on a Frid
 
 ## 4. Layer 2 — Unit tests
 
-### 4.1 Gates — `applyos/packages/matching/tests/matching.test.ts`
+### 4.1 Gates — `koorpu/packages/matching/tests/matching.test.ts`
 
 The gate suite is the most valuable unit test in the repository, because each gate encodes a
 decision that would otherwise be silently wrong. The cases that matter most are the **negative**
@@ -99,7 +99,7 @@ ones:
 | Bond terms present | FLAG with the quoted terms, never FAIL | Auto-rejecting on a bond |
 | CTC below floor | FLAG, never FAIL | Auto-rejecting on a mixed-comp posting |
 
-### 4.2 Dedupe — `applyos/packages/core/tests/dedupe.test.ts`
+### 4.2 Dedupe — `koorpu/packages/core/tests/dedupe.test.ts`
 
 | Case | Assertion |
 |---|---|

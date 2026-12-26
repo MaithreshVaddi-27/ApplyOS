@@ -68,9 +68,9 @@ def checks(have_bun: bool, have_cargo: bool = False) -> list[Check]:
     ]
     if have_bun:
         out += [
-            Check("evaluation suites", ["bun", "run", "apps/cli/src/cli.ts", "eval", "--format", "json"], ROOT / "applyos"),
-            Check("engine tests", ["bun", "run", "test"], ROOT / "applyos"),
-            Check("engine typechecks", ["bun", "run", "--filter", "*", "typecheck"], ROOT / "applyos"),
+            Check("evaluation suites", ["bun", "run", "apps/cli/src/cli.ts", "eval", "--format", "json"], ROOT / "koorpu"),
+            Check("engine tests", ["bun", "run", "test"], ROOT / "koorpu"),
+            Check("engine typechecks", ["bun", "run", "--filter", "*", "typecheck"], ROOT / "koorpu"),
             Check("worked example tests", ["bun", "run", "test"], ROOT / "examples" / "example-search" / "cli"),
             Check("worked example typecheck", ["bun", "run", "typecheck"], ROOT / "examples" / "example-search" / "cli"),
         ]

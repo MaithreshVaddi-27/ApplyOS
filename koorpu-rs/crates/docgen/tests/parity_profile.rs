@@ -1,5 +1,5 @@
 //! Hybrid packet H3 profile parity: shared cases in tests/fixtures/parity/profile_cases.json.
-//! The TS suite asserts the same needles (applyos/packages/docgen/tests/parity_profile.test.ts).
+//! The TS suite asserts the same needles (koorpu/packages/docgen/tests/parity_profile.test.ts).
 
 use std::path::{Path, PathBuf};
 

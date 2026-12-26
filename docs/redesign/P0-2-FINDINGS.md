@@ -28,7 +28,7 @@ below); full suite 691 tests / 5 failures / 7 skipped; `check_links` OK;
   to a README reader, which is what the test guards.
 - **Recommended correction (artifact-side, test unchanged):** one comment
   line in README Quick Start step 1, e.g.
-  `# bootstrap runs: bun install --frozen-lockfile (applyos/) + portal CLI installs`.
+  `# bootstrap runs: bun install --frozen-lockfile (koorpu/) + portal CLI installs`.
   The alternative (teach the test to accept delegation to `bootstrap.sh`) is
   defensible but weakens the "README itself documents it" contract — not
   recommended.

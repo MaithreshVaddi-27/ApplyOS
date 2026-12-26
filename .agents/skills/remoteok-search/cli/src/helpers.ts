@@ -1,6 +1,6 @@
 // The remoteok CLI is a thin surface over the provider SDK.
 //
-// The board is implemented ONCE, in applyos/packages/provider/src/remoteok.ts.
+// The board is implemented ONCE, in koorpu/packages/provider/src/remoteok.ts.
 // This file re-exports the pieces the CLI's commands need, so that a change to
 // how RemoteOK is parsed lands in both surfaces at the same time.
 //
@@ -21,17 +21,17 @@ export {
   buildRemoteOkDetailUrl,
   parseRemoteOkJsonLd,
   type RemoteOkJob,
-} from "../../../../../applyos/packages/provider/src/remoteok.js";
+} from "../../../../../koorpu/packages/provider/src/remoteok.js";
 
 export {
   isProviderError,
   ProviderError,
-} from "../../../../../applyos/packages/provider/src/errors.js";
+} from "../../../../../koorpu/packages/provider/src/errors.js";
 
 export {
   formatSalary,
   stripHtmlTags,
   decodeHtmlEntities,
-} from "../../../../../applyos/packages/provider/src/text.js";
+} from "../../../../../koorpu/packages/provider/src/text.js";
 
 export { writeError } from "../../../cli-shared/src/errors.js";

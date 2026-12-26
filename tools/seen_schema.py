@@ -3,14 +3,14 @@
 
 The shape lives in ``framework/seen_store.schema.json``. Both runtimes read it:
 
-  * the engine  - ``applyos/packages/core/src/schema.ts``
+  * the engine  - ``koorpu/packages/core/src/schema.ts``
   * the tooling - this module, used by ``tools/rank_state.py`` before a write
 
 Neither keeps a second copy of the field names, so a new field cannot be added
 to the writer and forgotten by the reader. ``tests/fixtures/seen_store_cases.json``
 pins the two implementations to the same verdicts and the same violation paths;
 the TypeScript half of that pin is
-``applyos/packages/core/tests/schema.test.ts``.
+``koorpu/packages/core/tests/schema.test.ts``.
 
 This is deliberately not a JSON Schema implementation. The subset the contract
 needs is six primitive types, ``|null`` unions, closed string vocabularies, and

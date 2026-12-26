@@ -4,7 +4,7 @@ import json
 import unittest
 from pathlib import Path
 
-CORPUS = Path(__file__).resolve().parent.parent / "applyos" / "evals" / "corpus"
+CORPUS = Path(__file__).resolve().parent.parent / "koorpu" / "evals" / "corpus"
 
 
 class CorpusTests(unittest.TestCase):

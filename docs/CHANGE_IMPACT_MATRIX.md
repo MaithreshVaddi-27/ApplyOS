@@ -57,7 +57,7 @@ consumers loudly) · `loose` (safe to change in isolation).
 | `.agents/skills/careers-search/cli/src/connectors/*.ts` (Phase 4.7) | The CLI's 8 ATS boards | tight — thin surfaces over `packages/provider/src/*.ts` | 72 tests in `careers-search/cli/tests/` |
 
 **Board ownership moved in Phase 4 (ADR-0008).** Each board's fetch, parse, query and url rules
-live once in `applyos/packages/provider/src/<board>.ts`; these CLIs and the engine adapters are
+live once in `koorpu/packages/provider/src/<board>.ts`; these CLIs and the engine adapters are
 surfaces over it. A change to a board's meaning goes in the SDK and is verified by both surfaces'
 parity tests. The portal-skill contract (ADR-0006) is unchanged: a contribution is still one
 zero-runtime-dependency folder with the same commands, flags and JSON shape.
@@ -69,7 +69,7 @@ remote-only Ashby job, CLI detail strings) stay at the surface for the same reas
 
 ---
 
-## 3. Engine (`applyos/`)
+## 3. Engine (`koorpu/`)
 
 | Artefact | Consumers | Coupling | Gates |
 |---|---|---|---|
@@ -88,7 +88,7 @@ remote-only Ashby job, CLI detail strings) stay at the surface for the same reas
 | `packages/provider/registry.yaml` (Phase 4.8) | `packages/provider/src/registry.ts`, `packages/company-scraper/src/registry.ts`, the health check and `/add-portal` | **tight** — the single board inventory | `packages/provider/tests/registry.test.ts`; `tests/test_scrape_contract.py` |
 | `packages/company-scraper/registry.yaml` | Redirect only (Phase 4.8) | loose | `tests/test_scrape_contract.py` asserts it stays a redirect |
 | `packages/company-scraper/src/connectors/*.ts` (Phase 4.7) | `search.ts`, `cli.ts` and the engine's row consumers | tight — thin surfaces over the SDK | `packages/company-scraper/tests/scraper.test.ts` |
-| `applyos/package.json` workspaces list | Every engine package | tight | `bun install --frozen-lockfile` must succeed; CI runs it |
+| `koorpu/package.json` workspaces list | Every engine package | tight | `bun install --frozen-lockfile` must succeed; CI runs it |
 
 ---
 
@@ -114,7 +114,7 @@ remote-only Ashby job, CLI detail strings) stay at the surface for the same reas
 | `.claude/settings.json` | Claude Code runtime | tight | `tests/test_security_guards.py`, `tests/test_allowlist_pairing.py` |
 | `opencode.json` | OpenCode runtime | tight | `tests/test_opencode_config.py`, `tests/test_security_guards.py` (parity), `tests/test_allowlist_pairing.py` |
 | `.gitignore` | Git | tight | `tools/security_guards.py` (root rules **and** nested-`.gitignore` negations) |
-| Any `package.json` under `.agents/**` or `applyos/` | Bun install surface | tight | `tools/security_guards.py` refuses lifecycle scripts |
+| Any `package.json` under `.agents/**` or `koorpu/` | Bun install surface | tight | `tools/security_guards.py` refuses lifecycle scripts |
 | `AGENTS.md` routing table | Codex, ZCode, Antigravity, FreeBuff | medium | `tests/test_runtime_adapters.py` |
 | `.opencode/command/*.md` | OpenCode | tight | `tests/test_runtime_adapters.py` (thin-pointer assertion) |
 | `.agents/skills/<methodology>/` | Mirror of `.claude/skills/<methodology>/` | tight | `tests/test_skill_mirrors.py` (byte-identical) |
@@ -126,12 +126,12 @@ remote-only Ashby job, CLI detail strings) stay at the surface for the same reas
 
 | Contract | Defined in | Consumed by | Break impact |
 |---|---|---|---|
-| Tracker CSV schema (14 columns) | `applyos/packages/core/src/contract.ts` (published by `applyos contract`; reader/writer in `tracker.ts`) | `/apply`, `/outcome`, `/gmail-sync`, `/html-report`, `/notion-sync`, `/rank` | **Highest-fanout contract in the repo.** `cover_letter_file` is legacy and must stay in the header. Phase 7 moved the definition from prose into code. Tests: `tests/test_tracker_status_vocab.py`, `tracker.test.ts` |
-| Tracker status vocabulary (9 spellings) | `applyos/packages/core/src/contract.ts`; legacy aliases in `tracker.ts` | All six commands via `applyos tracker list\|set` | Legacy space spellings accepted on read, never written. `interview_only` is archive-only, never a tracker status |
-| Tracker version & migration | `applyos/packages/core/src/tracker.ts`; sidecar `workspace/.tracker_version` | `applyos tracker migrate`, `/outcome`, `/gmail-sync` | Additive; a missing sidecar means version 1. Migrations are pure and refuse to lose data |
-| Application archive layout | `applyos/packages/core/src/archive.ts` | `/apply`, `/outcome`, `/interview`, `/gmail-sync` | One slug rule; files copied, never moved or overwritten once written |
+| Tracker CSV schema (14 columns) | `koorpu/packages/core/src/contract.ts` (published by `applyos contract`; reader/writer in `tracker.ts`) | `/apply`, `/outcome`, `/gmail-sync`, `/html-report`, `/notion-sync`, `/rank` | **Highest-fanout contract in the repo.** `cover_letter_file` is legacy and must stay in the header. Phase 7 moved the definition from prose into code. Tests: `tests/test_tracker_status_vocab.py`, `tracker.test.ts` |
+| Tracker status vocabulary (9 spellings) | `koorpu/packages/core/src/contract.ts`; legacy aliases in `tracker.ts` | All six commands via `applyos tracker list\|set` | Legacy space spellings accepted on read, never written. `interview_only` is archive-only, never a tracker status |
+| Tracker version & migration | `koorpu/packages/core/src/tracker.ts`; sidecar `workspace/.tracker_version` | `applyos tracker migrate`, `/outcome`, `/gmail-sync` | Additive; a missing sidecar means version 1. Migrations are pure and refuse to lose data |
+| Application archive layout | `koorpu/packages/core/src/archive.ts` | `/apply`, `/outcome`, `/interview`, `/gmail-sync` | One slug rule; files copied, never moved or overwritten once written |
 | `seen_jobs.json` shape | `tools/rank_state.py` | `/scrape` (write), `/rank` (via tool only) | Append-only by design. `/apply` must not modify it |
-| `JobPosting` | `applyos/packages/core/src/types.ts` | All engine packages | `null` means "source did not state it" — never `""` and never a placeholder string |
+| `JobPosting` | `koorpu/packages/core/src/types.ts` | All engine packages | `null` means "source did not state it" — never `""` and never a placeholder string |
 | Portal-skill JSON envelope | `.claude/commands/add-portal.md` | `/scrape`, `careers-search` consumers | `{meta:{count,page}, results:[{id,title,company,location,date,url}]}`; missing values are `null`, never omitted |
 | `interview_prep_<stage>.md` | `.claude/commands/interview.md` | `/outcome` Step 6 (manual handoff) | Prep must not contradict the submitted document |
 | LaTeX page budget | `.claude/commands/apply.md` | `/add-template`, CI LaTeX smoke | Resume exactly 1 page; CV exactly 2 (1 for student/fresher). Both are asserted in CI |

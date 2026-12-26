@@ -108,7 +108,7 @@ def _match(pattern, path):
     dropping the rule.
 
     The returned length excludes the anchor and counts wildcards as one
-    character each; ``applyos/packages/core/src/robots.ts`` counts the same way,
+    character each; ``koorpu/packages/core/src/robots.ts`` counts the same way,
     which is what makes the two gates' tie-breaks agree.
     """
     if pattern == '':

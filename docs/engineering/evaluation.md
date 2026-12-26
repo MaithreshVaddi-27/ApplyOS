@@ -168,7 +168,7 @@ noise; only band changes are signal."* Ranking stability is how that claim gets 
 ### 4.1 Layout
 
 ```
-applyos/evals/
+koorpu/evals/
 ├── corpus/
 │   ├── postings/          # labelled postings
 │   │   ├── <id>.json
@@ -230,7 +230,7 @@ implementation would trivially score 100% and prove nothing.
 
 ## 5. The baseline file
 
-The live baseline is `applyos/evals/baselines/current.json`. Its measured values, all cited under
+The live baseline is `koorpu/evals/baselines/current.json`. Its measured values, all cited under
 corpus hash `9a07043ffa64d1db` and model `1.0.0`:
 
 | Suite | Metric | Measured | Tolerance |
@@ -335,4 +335,4 @@ and cannot have one without breaking its central property.**
 | `ranking` evaluation | Same |
 | CI job | Runs on every PR; fails on a tolerance breach |
 | `applyos eval` CLI | `IMPLEMENTED` — `applyos eval [suite] [--format json|table]`, exits 1 on a breach; `--update-baseline` is a maintainer action |
-| First measured baseline | Committed, with the numbers stated above and in `applyos/evals/baselines/current.json` |
+| First measured baseline | Committed, with the numbers stated above and in `koorpu/evals/baselines/current.json` |

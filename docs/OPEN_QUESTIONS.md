@@ -118,12 +118,12 @@ was never there.
 
 | Board | Provider CLI | Engine adapter | Notes |
 |---|---|---|---|
-| remoteok | `.agents/skills/remoteok-search/` | `packages/portals/src/remoteok.ts` | **MIGRATED (2026-11-14)** — one implementation in `applyos/packages/provider/src/remoteok.ts`; both surfaces are over it |
-| remotive | `remotive-search/` | `portals/src/remotive.ts` | **MIGRATED (2026-11-14)** — one implementation in `applyos/packages/provider/src/remotive.ts` |
+| remoteok | `.agents/skills/remoteok-search/` | `packages/portals/src/remoteok.ts` | **MIGRATED (2026-11-14)** — one implementation in `koorpu/packages/provider/src/remoteok.ts`; both surfaces are over it |
+| remotive | `remotive-search/` | `portals/src/remotive.ts` | **MIGRATED (2026-11-14)** — one implementation in `koorpu/packages/provider/src/remotive.ts` |
 | weworkremotely | `weworkremotely-search/` | `portals/src/weworkremotely.ts` | **MIGRATED (2026-11-21)** — the engine read a `<location>` tag the feed does not carry, and one of its three feeds does not exist |
 | unstop | `unstop-search/` | `portals/src/unstop.ts` | **MIGRATED (2026-11-16)** — the two surfaces used different Unstop endpoints; the engine's was the thin listing that does not filter |
 | freehire | `freehire-search/` | `portals/src/freehire.ts` | **MIGRATED (2026-11-16)** — the engine's endpoint answered 404 on every scrape; the SDK uses the board's working `/api/v1/agent/jobs/search` |
-| arbeitnow | `arbeitnow-search/` | `portals/src/arbeitnow.ts` | **MIGRATED (2026-11-22)** — Phase 4.6 gave the EU board a provider CLI; both surfaces are over `applyos/packages/provider/src/arbeitnow.ts` |
+| arbeitnow | `arbeitnow-search/` | `portals/src/arbeitnow.ts` | **MIGRATED (2026-11-22)** — Phase 4.6 gave the EU board a provider CLI; both surfaces are over `koorpu/packages/provider/src/arbeitnow.ts` |
 | linkedin, naukri, internshala, wayup, wellfound, cutshort | ✅ | — | CLI-only |
 | careers (10 ATS boards) | ✅ | `packages/company-scraper/` (5 boards) | **MIGRATED (2026-11-24)** — all five shared boards and the three CLI-only ones (ashby, salesforce, eightfold) now have one implementation each in the SDK; both surfaces are thin adapters over it |
 
@@ -134,7 +134,7 @@ the CLI exposes `search`/`detail` with a text contract, the engine exposes `JobP
 that is a surface difference, not a second implementation.
 
 All sixteen boards are migrated: the six aggregators plus the ten ATS boards. The unified
-registry (`applyos/packages/provider/registry.yaml`) is the single inventory, with one
+registry (`koorpu/packages/provider/registry.yaml`) is the single inventory, with one
 `implementation` per board and one `companies:` section holding the eight seeded employers. The
 count is enforced by both the SDK and the Python suite, so this question cannot reopen silently.
 
@@ -205,8 +205,8 @@ Revisit Q6 when the repository has evidence of external contributors.
 
 **Evidence.** Today, installation is: clone, then run a shell loop over
 `.agents/skills/*-search/cli` to `bun install` each of 12 CLIs (README "Install the portal CLI
-tools"). The engine needs its **own** `bun install` in `applyos/`, which the README does not
-mention — so `bun test` in `applyos/` fails on a fresh clone with
+tools"). The engine needs its **own** `bun install` in `koorpu/`, which the README does not
+mention — so `bun test` in `koorpu/` fails on a fresh clone with
 `Cannot find module '@applyos/core'`.
 
 **Also unknown.** The LaTeX install path is documented in `SETUP.md`, but the local machine has no

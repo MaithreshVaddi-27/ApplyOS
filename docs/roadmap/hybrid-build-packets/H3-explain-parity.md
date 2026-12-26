@@ -5,10 +5,10 @@
 ## Unit card
 
 ```
-Unit (TS path):            applyos/packages/matching/src/explain.ts
+Unit (TS path):            koorpu/packages/matching/src/explain.ts
 Rust home:                 applyos-rs/crates/core/src/scoring.rs (new: explain_dimensions)
 End-state:                 replace-in-binary (TS copy stays until programme cutover, ADR-0011)
-Existing TS tests:         applyos/packages/matching/tests/explain.test.ts (3)
+Existing TS tests:         koorpu/packages/matching/tests/explain.test.ts (3)
 Known risks:               float weight renormalisation; zero-weight scored edge
 Example inputs added:      all-scored, unevaluated-removal, all-unevaluated, zero-weight-scored
 ```
@@ -44,7 +44,7 @@ Example inputs added:      all-scored, unevaluated-removal, all-unevaluated, zer
 
 ## Verify evidence (2026-12-08)
 
-- `bun test` (applyos/) — 774 pass (incl. 4 explain parity cases); matching typecheck clean.
+- `bun test` (koorpu/) — 774 pass (incl. 4 explain parity cases); matching typecheck clean.
 - `cargo test --workspace` — all suites pass (incl. 2 new explain tests); clippy clean.
 - `python3 -m unittest discover -s tests -t .` — OK; `check_links`/`lint_skills`/`security_guards` OK.
 - `scripts/hybrid-smoke.sh` — SMOKE PASS (explanation field rides along in apply JSON).

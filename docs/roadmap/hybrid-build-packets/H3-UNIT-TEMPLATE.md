@@ -5,7 +5,7 @@
 ## Fill before starting (no code yet)
 
 ```
-Unit (TS path):            applyos/packages/<...>/<unit>.ts
+Unit (TS path):            koorpu/packages/<...>/<unit>.ts
 Rust home:                 applyos-rs/crates/<crate>/src/<file>.rs   (existing hand-written port?)
 End-state:                 replace-in-binary   (TS copy stays until programme cutover, ADR-0011)
 Existing TS tests:         <path>  (count: n)

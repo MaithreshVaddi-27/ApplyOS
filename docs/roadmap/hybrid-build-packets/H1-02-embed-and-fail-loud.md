@@ -37,7 +37,7 @@ TS/Python code, `framework/scoring.json` contents, provider logic, CLI surface/f
 
 1. Embed at compile time from `applyos-rs/crates/cli/src/main.rs`:
    - `const EMBEDDED_SCORING: &str = include_str!("../../../../framework/scoring.json");`
-   - `const EMBEDDED_REGISTRY: &str = include_str!("../../../../applyos/packages/provider/registry.yaml");`
+   - `const EMBEDDED_REGISTRY: &str = include_str!("../../../../koorpu/packages/provider/registry.yaml");`
    (Verify the relative depth by building — that is the point of step 4.)
 2. Rewrite `find_scoring_model`: prefer on-disk `framework/scoring.json` (cwd, then parent) so repo checkouts still win; else parse `EMBEDDED_SCORING`. If both fail, print `error: framework/scoring.json not found ...` to stderr and exit non-zero. **Never** return `ScoringModel::default()` from the CLI path.
 3. Same pattern for registry: on-disk first, embedded fallback, loud failure otherwise.

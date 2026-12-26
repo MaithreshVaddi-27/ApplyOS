@@ -15,7 +15,7 @@ ApplyOS/
 │       ├── docgen/            # LaTeX CV/resume/cover generation + ATS check + contentSha256 provenance
 │       ├── tui/               # Optional native ratatui terminal UI
 │       └── cli/               # `applyos-rs` CLI + guided setup wizard + MCP stdio server + skill installer
-├── applyos/                   # Canonical TypeScript/Bun reference workspace & parity corpus
+├── koorpu/                   # Canonical TypeScript/Bun reference workspace & parity corpus
 ├── framework/                 # Canonical scoring.json, contract.json, seen_store.schema.json
 ├── templates/                 # ATS-safe LaTeX templates
 ├── tools/                     # Python CI verification, spec parity, and security guards

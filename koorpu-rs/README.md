@@ -1,6 +1,6 @@
 # Koorpu Rust Workspace (`koorpu`)
 
-Native cross-platform Rust implementation alongside `applyos/`, designed for maximum product quality and extensibility:
+Native cross-platform Rust implementation alongside `koorpu/`, designed for maximum product quality and extensibility:
 
 - Single static native binary (`~8.7 MB`, `<5 ms` startup, zero JS/Python runtime prerequisite)
 - Embedded **SQLite + FTS5** store (`applyos-core`) with automatic migration from `workspace/seen_jobs.json`, CSV import, and formula-safe 14-column CSV export (`tracker export`)

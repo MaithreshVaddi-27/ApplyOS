@@ -2,7 +2,7 @@
 node_modules/
 bun.lock
 # ApplyOS engine monorepo lock is tracked for reproducible installs (see S15).
-!applyos/bun.lock
+!koorpu/bun.lock
 
 # Python
 __pycache__/

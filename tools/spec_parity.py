@@ -6,7 +6,7 @@ workflow exist in this repository:
 
   - the SPEC LAYER (`.claude/`) — what a candidate actually experiences,
   - the TOOLING (`tools/rank_state.py`) — the spec's state engine,
-  - the ENGINE (`applyos/`) — the clean-room TypeScript implementation.
+  - the ENGINE (`koorpu/`) — the clean-room TypeScript implementation.
 
 This module parses the spec's markdown and compares it, mechanically, with the
 other two. The SPEC is the reference: it is what the candidate sees.
@@ -42,9 +42,9 @@ sys.path.insert(0, str(ROOT / "tools"))
 RANK_SPEC = ROOT / ".claude" / "commands" / "rank.md"
 EVAL_SPEC = ROOT / ".claude" / "skills" / "job-application-assistant" / "04-job-evaluation.md"
 SCORING_FILE = ROOT / "framework" / "scoring.json"
-ENGINE_SCORE = ROOT / "applyos" / "packages" / "matching" / "src" / "score.ts"
-ENGINE_GATES = ROOT / "applyos" / "packages" / "matching" / "src" / "gates.ts"
-ENGINE_EXPLAIN = ROOT / "applyos" / "packages" / "matching" / "src" / "explain.ts"
+ENGINE_SCORE = ROOT / "koorpu" / "packages" / "matching" / "src" / "score.ts"
+ENGINE_GATES = ROOT / "koorpu" / "packages" / "matching" / "src" / "gates.ts"
+ENGINE_EXPLAIN = ROOT / "koorpu" / "packages" / "matching" / "src" / "explain.ts"
 RUST_SCORING = ROOT / "koorpu-rs" / "crates" / "core" / "src" / "scoring.rs"
 RUST_CLI_MAIN = ROOT / "koorpu-rs" / "crates" / "cli" / "src" / "main.rs"
 RUST_MCP = ROOT / "koorpu-rs" / "crates" / "cli" / "src" / "mcp.rs"
@@ -121,7 +121,7 @@ def parse_spec_gates(text: str) -> list:
 
 
 def parse_engine_weights(text: str) -> dict:
-    """`weightsFor()` in `applyos/packages/matching/src/score.ts`."""
+    """`weightsFor()` in `koorpu/packages/matching/src/score.ts`."""
     weights = {}
     body = re.search(r"export function weightsFor.*?\n}", text, re.S)
     if not body:

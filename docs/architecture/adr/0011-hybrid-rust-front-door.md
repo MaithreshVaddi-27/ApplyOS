@@ -6,7 +6,7 @@
 
 ## Context
 
-ApplyOS has a canonical TS/Bun engine (`applyos/`, 707 tests) plus stdlib Python tools, and a hand-written Rust workspace (`applyos-rs/`, 7,313 LOC, 23 tests) that duplicates scoring, providers, and docgen. Measured 2026-12-08: a Bun-compiled binary is 84 MB and fails standalone (framework files are not embedded); the Rust binary is 9.2 MB and runs from an isolated directory, but silently falls back to a default scoring model when `framework/scoring.json` is missing, where TS fails loudly. Full evidence: [HYBRID_UPDATE_PROPOSAL_2026-12-08.md](../HYBRID_UPDATE_PROPOSAL_2026-12-08.md).
+ApplyOS has a canonical TS/Bun engine (`koorpu/`, 707 tests) plus stdlib Python tools, and a hand-written Rust workspace (`applyos-rs/`, 7,313 LOC, 23 tests) that duplicates scoring, providers, and docgen. Measured 2026-12-08: a Bun-compiled binary is 84 MB and fails standalone (framework files are not embedded); the Rust binary is 9.2 MB and runs from an isolated directory, but silently falls back to a default scoring model when `framework/scoring.json` is missing, where TS fails loudly. Full evidence: [HYBRID_UPDATE_PROPOSAL_2026-12-08.md](../HYBRID_UPDATE_PROPOSAL_2026-12-08.md).
 
 ## Decision
 

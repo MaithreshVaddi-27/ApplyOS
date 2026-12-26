@@ -1,5 +1,5 @@
 {
-  "$comment": "The canonical shape of workspace/seen_jobs.json. ONE description, read by both runtimes: applyos/packages/core/src/schema.ts (engine) and tools/seen_schema.py (Python tooling). Neither runtime keeps a second copy of these field names. tests/fixtures/seen_store_cases.json pins both validators to the same answers, and tests/fixtures/seen_jobs.json is the writer's own output. The data is additive: a field this file does not name is ALLOWED and ignored, because the store is hand-editable, merge-prone, and the scraper writes fields (first_seen, description) that /rank does not own.",
+  "$comment": "The canonical shape of workspace/seen_jobs.json. ONE description, read by both runtimes: koorpu/packages/core/src/schema.ts (engine) and tools/seen_schema.py (Python tooling). Neither runtime keeps a second copy of these field names. tests/fixtures/seen_store_cases.json pins both validators to the same answers, and tests/fixtures/seen_jobs.json is the writer's own output. The data is additive: a field this file does not name is ALLOWED and ignored, because the store is hand-editable, merge-prone, and the scraper writes fields (first_seen, description) that /rank does not own.",
   "schemaVersion": 1,
   "root": "store",
   "types": {

@@ -80,7 +80,7 @@ class InvocationContract(unittest.TestCase):
     def test_every_engine_command_in_the_contract_exists(self):
         # The six deterministic commands named in AGENTS.md must be dispatch
         # branches in cli.ts, not just prose in a doc.
-        cli = (REPO / "applyos" / "apps" / "cli" / "src" / "cli.ts").read_text(encoding="utf-8")
+        cli = (REPO / "koorpu" / "apps" / "cli" / "src" / "cli.ts").read_text(encoding="utf-8")
         for command in ("scrape", "rank", "apply", "tracker", "doctor", "contract"):
             self.assertIn(f'cmd === "{command}"', cli, f"{command} is not dispatchable")
 

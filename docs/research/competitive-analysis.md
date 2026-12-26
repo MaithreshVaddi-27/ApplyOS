@@ -54,7 +54,7 @@ application tracker.
 | **Portal coverage** | **55+ provider modules**; 100+ pre-seeded companies | 13 portal CLIs + 16 SDK boards + 8 seeded companies | **career-ops ahead by a wide margin** |
 | **Dashboard** | Go TUI (10 filter tabs, 8 sort modes) + an experimental web UI | Self-contained HTML report + a read-only TUI (`apps/tui`) | **career-ops ahead on filters**; ApplyOS is local and dependency-free |
 | **Distribution** | `npx @santifer/career-ops init`; plugins for Claude Code, Codex, Cursor, and 10+ AI CLIs; 20+ README translations | Git clone + a one-command bootstrap; publishing deliberately deferred (Q6) | **career-ops ahead** |
-| **Evaluation infrastructure** | An `evals/` directory | `applyos/evals/`: redacted corpus, four offline runners, committed baseline, CI gate | Comparable; ApplyOS's corpus is labelled before, never by, the code it checks |
+| **Evaluation infrastructure** | An `evals/` directory | `koorpu/evals/`: redacted corpus, four offline runners, committed baseline, CI gate | Comparable; ApplyOS's corpus is labelled before, never by, the code it checks |
 | **Market focus** | Global, Spain-first | **India + global-remote**, English-only, stage-aware | ApplyOS's differentiator |
 | **India intelligence** | — | Market×stage portal matrix, batch/stipend/CTC/notice gates, Indian recruiter document conventions, India salary sourcing | **ApplyOS wins** |
 | **Privacy enforcement** | "Nothing is uploaded to us"; a public `HIRED.md` ledger | **CI-enforced** — gitignore + nested-negation review + allowlist guards + `defaultMode` check | ApplyOS's enforcement is more mechanical |

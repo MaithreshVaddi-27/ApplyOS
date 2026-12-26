@@ -1,5 +1,5 @@
 {
-  "notes": "Hybrid packet ADR-0016 Packet 1 (store/state+tracker). Oracle: TS migrate/readSeenStore in applyos/packages/core/src/state.ts recorded 2026-12-26. Rust import_seen_json targets the same outcomes; the legacy location verdict itself is not stored in SQLite (no location_verdict column) — known diff: TS migrate preserves it as location_verdict, Rust drops it after removing it from location.",
+  "notes": "Hybrid packet ADR-0016 Packet 1 (store/state+tracker). Oracle: TS migrate/readSeenStore in koorpu/packages/core/src/state.ts recorded 2026-12-26. Rust import_seen_json targets the same outcomes; the legacy location verdict itself is not stored in SQLite (no location_verdict column) — known diff: TS migrate preserves it as location_verdict, Rust drops it after removing it from location.",
   "cases": [
     {
       "name": "legacy-location-pass",

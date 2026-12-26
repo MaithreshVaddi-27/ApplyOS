@@ -16,9 +16,9 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SPEC = REPO_ROOT / ".claude" / "commands" / "add-portal.md"
 POINTER = REPO_ROOT / ".opencode" / "command" / "add-portal.md"
-SDK_EXAMPLE = REPO_ROOT / "applyos" / "packages" / "provider" / "src" / "remoteok.ts"
+SDK_EXAMPLE = REPO_ROOT / "koorpu" / "packages" / "provider" / "src" / "remoteok.ts"
 CLI_EXAMPLE = REPO_ROOT / ".agents" / "skills" / "remoteok-search" / "cli" / "src" / "helpers.ts"
-REGISTRY = REPO_ROOT / "applyos" / "packages" / "provider" / "registry.yaml"
+REGISTRY = REPO_ROOT / "koorpu" / "packages" / "provider" / "registry.yaml"
 
 
 class AddPortalSdkTests(unittest.TestCase):
@@ -26,21 +26,21 @@ class AddPortalSdkTests(unittest.TestCase):
         self.text = SPEC.read_text(encoding="utf-8")
 
     def test_canonical_examples_are_the_sdk_and_a_thin_cli(self):
-        self.assertIn("applyos/packages/provider/src/remoteok.ts", self.text)
+        self.assertIn("koorpu/packages/provider/src/remoteok.ts", self.text)
         self.assertIn(".agents/skills/remoteok-search/cli/src/helpers.ts", self.text)
 
     def test_step_3a_requires_one_sdk_implementation(self):
         self.assertIn("Step 3a", self.text)
-        self.assertIn("applyos/packages/provider/src/<board>.ts", self.text)
+        self.assertIn("koorpu/packages/provider/src/<board>.ts", self.text)
         self.assertIn("create<Board>Provider", self.text)
-        self.assertIn("Export it from `applyos/packages/provider/src/index.ts`", self.text)
+        self.assertIn("Export it from `koorpu/packages/provider/src/index.ts`", self.text)
 
     def test_the_cli_imports_the_sdk_by_relative_path(self):
-        self.assertIn("../../../../../applyos/packages/provider/src/<board>.js", self.text)
+        self.assertIn("../../../../../koorpu/packages/provider/src/<board>.js", self.text)
         self.assertIn("dependency-free", self.text)
 
     def test_registration_targets_the_unified_registry(self):
-        self.assertIn("applyos/packages/provider/registry.yaml", self.text)
+        self.assertIn("koorpu/packages/provider/registry.yaml", self.text)
         self.assertIn("Do not add a second registry entry elsewhere", self.text)
 
     def test_the_shared_contract_gate_is_mandatory(self):

@@ -505,7 +505,7 @@ fn scope_from_flags(global: bool, project: bool) -> InstallScope {
 /// Provider registry embedded at compile time (ADR-0011 H1-02), so the
 /// standalone binary seeds company boards without a repo checkout.
 const EMBEDDED_REGISTRY: &str =
-    include_str!("../../../../applyos/packages/provider/registry.yaml");
+    include_str!("../../../../koorpu/packages/provider/registry.yaml");
 
 pub(crate) fn find_scoring_model(cwd: &std::path::Path) -> ScoringModel {
     match ScoringModel::load_from_cwd(cwd) {

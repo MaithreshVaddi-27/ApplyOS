@@ -96,7 +96,7 @@ Every workflow gets versioned, anonymized, local test corpora wired into CI (zer
 | `evals/legitimacy/` | 40+ stale, reposted, closed, evergreen ghost, and scam-pattern listings | **≥95%** closed/stale accuracy; **≥90%** scam-flag precision |
 | `evals/parity/` | Golden legacy `v1` fixtures (migrated from `tests/fixtures/parity/`) | **100%** parity until `v1` adapter retired |
 
-> **Honest status:** Currently, `tests/fixtures/parity/`, `tests/fixtures/robots_cases.json`, and `applyos/evals/` exist in the repo. Expanding into the full `evals/` corpora above is scheduled across **P1–P2** — no accuracy numbers are claimed for unbuilt fixtures.
+> **Honest status:** Currently, `tests/fixtures/parity/`, `tests/fixtures/robots_cases.json`, and `koorpu/evals/` exist in the repo. Expanding into the full `evals/` corpora above is scheduled across **P1–P2** — no accuracy numbers are claimed for unbuilt fixtures.
 
 ---
 

@@ -6,7 +6,7 @@
 
 ## 1. Current Baseline & Why Global-First Changes Are Needed
 
-ApplyOS began as an India + global-remote markdown framework. Our end-to-end sample checks (`Rohan Deshmukh` profile + Razorpay JD + [gates corpus](../../applyos/evals/corpus/gates.json)) and codebase audit exposed several structural bottlenecks to making it truly global:
+ApplyOS began as an India + global-remote markdown framework. Our end-to-end sample checks (`Rohan Deshmukh` profile + Razorpay JD + [gates corpus](../../koorpu/evals/corpus/gates.json)) and codebase audit exposed several structural bottlenecks to making it truly global:
 
 | Area | Current Limitation | Global-First Fix Needed |
 |---|---|---|
@@ -15,7 +15,7 @@ ApplyOS began as an India + global-remote markdown framework. Our end-to-end sam
 | **Location & Timezone Parsing** | `"Bengaluru, India"` failed `"Bengaluru"` due to one-way `.contains()`; global remote tags (`"EMEA"`, `"US-only"`, `"CET +/- 2h"`, `"Async"`) need structured region/timezone mapping. | Normalize city, state/country codes, and remote region aliases (`EMEA`, `NAMER`, `APAC`, `LATAM`) bidirectionally. |
 | **Resume Schema Lock-in** | Custom `profile.json` + Markdown skills (`01-candidate-profile.md`) lack direct interop with ecosystem tooling. | Add bidirectional `JSON Resume` (`schema.json` v1.0.0) import/export (`basics`, `work`, `education`, `skills`, `projects`) alongside `profile.json`. |
 | **LaTeX / ATS Rendering** | `moderncv` + `XeLaTeX` duplicated `Experience` bullets inside `Relevant Highlights` and emitted broken `f`/`Ȳ`/`a` icon glyphs in `pdftotext`. | Adopt clean, single-column ATS-safe semantic sections (zero tables/icon fonts that break extractors), plus Typst / HTML-CSS-to-PDF or clean `article.cls` fallback. |
-| **Repo Dual-Runtime Complexity** | Co-existing `.claude/` markdown specs, Python `tools/`, Bun monorepo (`applyos/`), `.agents/skills/*-search/`, and Rust (`applyos-rs/`) duplicate scraping and scoring. | Consolidate deterministic logic behind `applyos-rs` (`core`, `providers`, `docgen`, `tui`, `cli`), keeping `.claude/` / `.agents/` strictly as thin AI-agent orchestration overlays. |
+| **Repo Dual-Runtime Complexity** | Co-existing `.claude/` markdown specs, Python `tools/`, Bun monorepo (`koorpu/`), `.agents/skills/*-search/`, and Rust (`applyos-rs/`) duplicate scraping and scoring. | Consolidate deterministic logic behind `applyos-rs` (`core`, `providers`, `docgen`, `tui`, `cli`), keeping `.claude/` / `.agents/` strictly as thin AI-agent orchestration overlays. |
 
 ---
 
@@ -90,4 +90,4 @@ ApplyOS/
 3. **JSON Resume Standard & PDF Grounding Verifier (`v0.4`):**
    - Add `JSON Resume v1.0.0` import/export and upgrade `verify_pdf_ats` to verify page budget (`pdfinfo`) + `ClaimTrace` coverage inside PDF text.
 4. **Release Packaging & AI-Runtime Consolidation (`v1.0`):**
-   - Publish signed GitHub Release static binaries (`darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `windows-x64.exe`), Homebrew tap, Scoop manifest, and deprecate duplicated TypeScript scraping code paths once Rust covers 100% of CI evals (`applyos/evals`).
+   - Publish signed GitHub Release static binaries (`darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `windows-x64.exe`), Homebrew tap, Scoop manifest, and deprecate duplicated TypeScript scraping code paths once Rust covers 100% of CI evals (`koorpu/evals`).

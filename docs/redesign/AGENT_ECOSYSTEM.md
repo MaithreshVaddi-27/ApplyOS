@@ -91,7 +91,7 @@ Read:
 - applyos-rs/crates/cli/src/mcp.rs
 - framework/scoring.json
 Verify independently:
-1. Is the deletion gate for TS units sufficient given applyos/ has 929 passing tests vs Rust's 82 #[test]?
+1. Is the deletion gate for TS units sufficient given koorpu/ has 929 passing tests vs Rust's 82 #[test]?
 2. Which single state migration step (SQLite WAL/FTS5 vs seen_jobs.json) has the lowest regression risk?
 3. Are there any hidden edge cases in MCP 2025-11-25 negotiation + 2026-07-28 readiness for stdio-local tools?
 Return a bulleted critique separating blockers, disagreements, and recommended edits to docs/redesign/.

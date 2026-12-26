@@ -1,5 +1,5 @@
 {
-  "notes": "Hybrid packet H3 profile parity. Cases copied from applyos/packages/docgen/tests/profile.test.ts. invalid[] entries are shallow patches over valid (same spread semantics as the TS test). Asserted in TS (docgen parity_profile.test.ts) and Rust (docgen parity_profile.rs).",
+  "notes": "Hybrid packet H3 profile parity. Cases copied from koorpu/packages/docgen/tests/profile.test.ts. invalid[] entries are shallow patches over valid (same spread semantics as the TS test). Asserted in TS (docgen parity_profile.test.ts) and Rust (docgen parity_profile.rs).",
   "valid": {
     "schemaVersion": 1,
     "name": "Test Candidate",

@@ -12,7 +12,7 @@ ApplyOS has two independent implementations of overlapping workflows.
 **The spec layer** (`.claude/`) drives twelve commands through an agent reading prose. It owns
 the tracker, the application archive, the drafter-reviewer loop, and the LaTeX pipeline.
 
-**The engine** (`applyos/`) implements scrape, rank, and apply deterministically in Bun. It owns
+**The engine** (`koorpu/`) implements scrape, rank, and apply deterministically in Bun. It owns
 the seven gates, the scoring model, dedupe, the robots gate, and the provider adapters. It has
 168 passing tests and a working `applyos` CLI.
 

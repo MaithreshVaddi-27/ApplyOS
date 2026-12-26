@@ -41,7 +41,7 @@ state tool where `pypdf`/Poppler already live; no reason to port `verify_pdf`.
 ```
 applyos-rs/crates/{core,ai,providers,docgen,tui,cli}/   ← unchanged; split
         main.rs/scoring.rs monoliths WITHIN crates as hunks are touched (F6)
-applyos/            ← parity reference until H3 gates pass, then archive (ADR-0011)
+koorpu/            ← parity reference until H3 gates pass, then archive (ADR-0011)
 framework/          ← unchanged (single scoring/contract source)
 .agents/skills/     ← canonical portable skills (fix F4/F9); cli-shared stays code-only
 .claude/ .opencode/ .codex/ .factory/ .antigravitycli/  ← thin pointers, unchanged names

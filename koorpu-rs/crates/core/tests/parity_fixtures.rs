@@ -1,6 +1,6 @@
 //! Hybrid packet H1-01: shared parity fixtures (see tests/fixtures/parity/).
 //! The same fixture files are asserted by the TS suite
-//! (applyos/packages/core/tests/parity_fixtures.test.ts) and the Python suite
+//! (koorpu/packages/core/tests/parity_fixtures.test.ts) and the Python suite
 //! (tests/test_parity_fixtures.py).
 
 use std::path::{Path, PathBuf};
@@ -142,7 +142,7 @@ fn collapse_cases_match_ts() {
 
 #[test]
 fn gate_cases_match_ts() {
-    // H3 gate-parity: same cases as applyos/packages/matching/tests/parity_gates.test.ts.
+    // H3 gate-parity: same cases as koorpu/packages/matching/tests/parity_gates.test.ts.
     let fixture = read_json("tests/fixtures/parity/gate_cases.json");
     let verdict_name = |v: koorpu_core::GateVerdict| match v {
         koorpu_core::GateVerdict::PASS => "PASS",
@@ -258,7 +258,7 @@ fn embedded_scoring_loads_from_empty_cwd() {
 
 #[test]
 fn score_cases_match_ts() {
-    // H3 score-parity: same cases as applyos/packages/matching/tests/parity_score.test.ts.
+    // H3 score-parity: same cases as koorpu/packages/matching/tests/parity_score.test.ts.
     // Expected scores recorded from TS scorePosting (canonical, ADR-0011).
     let fixture = read_json("tests/fixtures/parity/score_cases.json");
     let model = koorpu_core::ScoringModel::from_file(

@@ -2,7 +2,7 @@
 
 > **The reference implementation is `linkedin-search`.** The scaffolder is `/add-portal`.
 > **Status:** the CLI contract and the SDK-based flow are both `IMPLEMENTED` (Phase 4 complete).
-> Every shipped board now lives once in `applyos/packages/provider/src/` with the CLI as a thin
+> Every shipped board now lives once in `koorpu/packages/provider/src/` with the CLI as a thin
 > surface over it. A complete, commented example is in `examples/example-search/`.
 
 ---
@@ -31,13 +31,13 @@ A board can be reached two ways, and the difference matters:
 | | The board lives in | Who owns the parsing |
 |---|---|---|
 | **A CLI-only board** (today's default) | `.agents/skills/<board>-search/cli/src/helpers.ts` | The CLI |
-| **An SDK board** (where the project is heading) | `applyos/packages/provider/src/<board>.ts` | The SDK, with the CLI as a thin surface over it |
+| **An SDK board** (where the project is heading) | `koorpu/packages/provider/src/<board>.ts` | The SDK, with the CLI as a thin surface over it |
 
 An SDK board is reached by **both** the CLI and the engine, so a fix lands in both at once. That
 is the whole point of ADR-0008: today five boards are implemented twice, and the copies drift.
 
 `remoteok` is the first SDK board. It is the pattern to copy:
-the implementation is in `applyos/packages/provider/src/remoteok.ts`; the CLI's `helpers.ts`
+the implementation is in `koorpu/packages/provider/src/remoteok.ts`; the CLI's `helpers.ts`
 re-exports from it; the engine's `portals/src/remoteok.ts` is a surface that applies the engine's
 row shape.
 
@@ -174,7 +174,7 @@ Read **only** from an environment variable named `<SERVICE>_API_TOKEN`.
 The board's implementation moves into the SDK, and the CLI becomes a surface:
 
 ```
-applyos/packages/provider/src/
+koorpu/packages/provider/src/
 └── <board>.ts                # the implementation - the only place that knows the board
 
 .agents/skills/<board>-search/cli/
@@ -189,7 +189,7 @@ applyos/packages/provider/src/
 The CLI reaches the SDK the way it reaches `cli-shared` — by relative path, five levels up:
 
 ```ts
-export { myBoardProvider } from "../../../../../applyos/packages/provider/src/myboard.js";
+export { myBoardProvider } from "../../../../../koorpu/packages/provider/src/myboard.js";
 ```
 
 The SDK has **zero runtime dependencies** and cannot import `@applyos/core`, so the provider
@@ -407,7 +407,7 @@ bun install && bun run typecheck && bun run test
 Three steps make it yours:
 
 1. In `helpers.ts`, point the re-exports at **your** board's module in
-   `applyos/packages/provider/src/<board>.ts` (write that module first — it is the one place that
+   `koorpu/packages/provider/src/<board>.ts` (write that module first — it is the one place that
    knows the board). If your board has no SDK module yet, write it with
    `create<Board>Provider({ fetchImpl })`, `map<Board>Job`, the null discipline and the shared
    fetch policy, following `arbeitnow.ts`.

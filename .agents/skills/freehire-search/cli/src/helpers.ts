@@ -1,6 +1,6 @@
 // The freehire CLI is a thin surface over the provider SDK.
 //
-// The board is implemented ONCE, in applyos/packages/provider/src/freehire.ts.
+// The board is implemented ONCE, in koorpu/packages/provider/src/freehire.ts.
 // This file re-exports the pieces the CLI's commands and tests need, so that a
 // change to how freehire is parsed lands in both surfaces at the same time.
 //
@@ -28,7 +28,7 @@ export {
   type FreehireRow,
   type FreehireDetailRow,
   type FreehireDescriptionFormat,
-} from "../../../../../applyos/packages/provider/src/freehire.js";
+} from "../../../../../koorpu/packages/provider/src/freehire.js";
 
 import {
   freehireGet,
@@ -39,7 +39,7 @@ import {
   toFreehireDetail,
   type FreehireEnvelope,
   type FreehireRawJob,
-} from "../../../../../applyos/packages/provider/src/freehire.js";
+} from "../../../../../koorpu/packages/provider/src/freehire.js";
 
 export { writeError } from "../../../cli-shared/src/errors.js";
 

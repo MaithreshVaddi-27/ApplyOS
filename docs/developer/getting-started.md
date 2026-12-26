@@ -10,7 +10,7 @@
 | Tool | Version | Needed for | If missing |
 |---|---|---|---|
 | **Python** | 3.10+ (3.12 in CI) | `tools/`, `tests/`, `tools/salary_lookup.py` | The whole framework |
-| **Bun** | 1.4.5 (`applyos/.bun-version`) | The engine and the 13 provider CLIs | `/scrape` fails loudly at its tool check |
+| **Bun** | 1.4.5 (`koorpu/.bun-version`) | The engine and the 13 provider CLIs | `/scrape` fails loudly at its tool check |
 | **LaTeX** with `lualatex` | TeX Live / MacTeX / TinyTeX / MiKTeX | `/apply` Step 5 | `/apply` fails loudly in `/setup`'s toolchain pre-flight |
 | **Poppler** (`pdftotext`, `pdfinfo`) | any recent | The PDF text layer | Use `pip install pypdf` instead — `verify_pdf.py` tries it first |
 | **git** | any | Branching, the privacy check | The privacy check is skipped (and the warning is lost) |
@@ -79,7 +79,7 @@ Get-ChildItem ".agents/skills/*-search/cli" | ForEach-Object {
 ```
 
 **Why the engine needs its own install.** The engine is a Bun workspace; `@applyos/core` and
-friends resolve through workspace links that only exist after `bun install` in `applyos/`.
+friends resolve through workspace links that only exist after `bun install` in `koorpu/`.
 Skipping it makes `bun test` fail with `Cannot find module '@applyos/core'` — which looks like a
 broken repository but is a missing install step. `scripts/bootstrap.*` automates it.
 
@@ -183,8 +183,8 @@ market (`india`, `global`, `us`, `uk`, `eu`, `other`) selects the portal set too
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `Cannot find module '@applyos/core'` | `bun install` was not run in `applyos/` | `cd applyos && bun install --frozen-lockfile` |
-| `bun: command not found` | Bun is not installed | Install Bun 1.4.5 (the pinned version in `applyos/.bun-version`) |
+| `Cannot find module '@applyos/core'` | `bun install` was not run in `koorpu/` | `cd applyos && bun install --frozen-lockfile` |
+| `bun: command not found` | Bun is not installed | Install Bun 1.4.5 (the pinned version in `koorpu/.bun-version`) |
 | `lualatex: command not found` | TeX Live is missing | See §1; `/apply` cannot compile without it |
 | The PDF has no text | Poppler and `pypdf` are both missing | `pip install pypdf` or install Poppler |
 | `/scrape` finds nothing for one board | That board may be down, rate-limited, or bot-gated | `/scrape health <portal>` — but a 429 is **not** evidence of breakage |

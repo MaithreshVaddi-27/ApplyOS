@@ -60,7 +60,7 @@ and the engine adopts it in Phase 5. The remaining differences are enumerated in
 ### R-03 — Five boards implemented twice · **likelihood: certain · impact: medium**
 
 **Evidence.** `remoteok`, `remotive`, `weworkremotely`, `unstop`, `freehire` exist in both
-`.agents/skills/` and `applyos/packages/portals/`, with different contracts and different
+`.agents/skills/` and `koorpu/packages/portals/`, with different contracts and different
 parsers.
 
 **Impact.** A parsing fix reaches one consumer. The 2026-10-09 audit found exactly this: four
@@ -71,7 +71,7 @@ predecessor.
 
 ### R-04 — `freehire`'s engine endpoint is unverified and always fails · **likelihood: certain · impact: low**
 
-**Evidence.** `applyos/PROVENANCE.md`: *"freehire endpoint unverified, fails loudly per-source"*.
+**Evidence.** `koorpu/PROVENANCE.md`: *"freehire endpoint unverified, fails loudly per-source"*.
 It is still wired into the fan-in at `apps/cli/src/scrape.ts:113`.
 
 **Impact.** Every engine scrape pays a guaranteed-failing fetch — a wasted request and a
@@ -188,7 +188,7 @@ outside its reach. Phase 11 documents this formally rather than leaving it impli
 
 **Evidence.** The engine and all provider CLIs have **zero runtime dependencies**, which is the
 strongest mitigation available. `tools/security_guards.py` refuses package lifecycle scripts
-and scans the manifests of `.agents/**` and `applyos/`. `dependency-review` runs in CI and
+and scans the manifests of `.agents/**` and `koorpu/`. `dependency-review` runs in CI and
 skips gracefully when the dependency graph is unavailable.
 
 **Mitigation.** Keep the zero-dependency property; the SDK must not introduce one.
@@ -229,8 +229,8 @@ runtime-level containment for runtimes that support it.
 
 ### R-17 — The bootstrap is incomplete · **likelihood: certain (today) · impact: medium**
 
-**Evidence.** The README's install loop covers `.agents/skills/*-search/cli` but not `applyos/`.
-`bun test` in `applyos/` fails on a fresh clone with `Cannot find module '@applyos/core'`.
+**Evidence.** The README's install loop covers `.agents/skills/*-search/cli` but not `koorpu/`.
+`bun test` in `koorpu/` fails on a fresh clone with `Cannot find module '@applyos/core'`.
 
 **Impact.** A contributor concludes the engine is broken.
 
@@ -238,7 +238,7 @@ runtime-level containment for runtimes that support it.
 
 ### R-18 — The Bun version drifts · **likelihood: medium · impact: low**
 
-**Evidence.** `applyos/.bun-version` pins **1.4.5**; the local machine has **1.4.2**; the
+**Evidence.** `koorpu/.bun-version` pins **1.4.5**; the local machine has **1.4.2**; the
 engine's devDependency pins `@types/bun 1.4.2`.
 
 **Mitigation.** `applyos doctor` reports the mismatch.
@@ -306,7 +306,7 @@ binding name. Q11 decides whether a degraded mode is worth building.
 ### R-24 — An external contributor cannot find the extension point · **likelihood: medium · impact: medium**
 
 **Evidence.** `/add-portal` exists and is well specified, but it lives in a `.claude/commands/`
-file. A contributor looking at `applyos/` finds no provider interface.
+file. A contributor looking at `koorpu/` finds no provider interface.
 
 **Impact.** Contributions land in the wrong place, or not at all.
 

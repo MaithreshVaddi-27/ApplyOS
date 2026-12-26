@@ -960,7 +960,7 @@ pub fn timezone_gate(description: &str, candidate: &Candidate) -> GateResult {
 }
 
 /// Tracking parameters dropped by `normalizeUrl` in
-/// `applyos/packages/core/src/dedupe.ts`. All other parameters are kept so
+/// `koorpu/packages/core/src/dedupe.ts`. All other parameters are kept so
 /// distinct postings stay distinct.
 const TRACKING_PARAMS: [&str; 7] = [
     "utm_source",
@@ -1556,7 +1556,7 @@ fn evaluate_inner(
     // experience raw score for student/fresher frames (eval r-011).
     // ADR-0013 mirror: a description-level required-years floor discounts the
     // same dimension once (x0.25 total, never compounded); TS canonical in
-    // applyos/packages/matching/src/score.ts `requiredYearsFloor`.
+    // koorpu/packages/matching/src/score.ts `requiredYearsFloor`.
     let frame_discountable = candidate.stage == "student" || candidate.stage == "fresher";
     let title_lower = title.to_lowercase();
     let senior_title = frame_discountable
@@ -1708,11 +1708,11 @@ mod tests {
     #[test]
     fn relevance_metrics_match_ts_over_shared_corpus() {
         // Phase E: same ranking corpus + relevance labels as the TS eval
-        // runner (applyos/evals/corpus/ranking.json). Deterministic scores
+        // runner (koorpu/evals/corpus/ranking.json). Deterministic scores
         // (no judgment) must reproduce the TS precision/recall@k exactly —
         // score-order parity across engines, not just per-case scores.
         let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../../applyos/evals/corpus/ranking.json");
+            .join("../../../koorpu/evals/corpus/ranking.json");
         let raw = std::fs::read_to_string(&path).expect("ranking corpus readable");
         let items: serde_json::Value = serde_json::from_str(&raw).expect("corpus parses");
         let model = ScoringModel::from_embedded().expect("embedded scoring loads");
@@ -1948,7 +1948,7 @@ mod tests {
     #[test]
     fn explain_dimensions_match_shared_fixture() {
         // Hybrid packet H3-explain-parity: tests/fixtures/parity/explain_cases.json,
-        // also asserted by applyos/packages/matching/tests/parity_explain.test.ts.
+        // also asserted by koorpu/packages/matching/tests/parity_explain.test.ts.
         let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let fixture_path = manifest_dir
             .join("..").join("..").join("..")

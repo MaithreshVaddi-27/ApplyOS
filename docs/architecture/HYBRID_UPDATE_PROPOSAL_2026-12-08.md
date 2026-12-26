@@ -10,7 +10,7 @@ Adopt a **hybrid**: TS/Python remains the canonical, fully-tested core; Rust bec
 ## 2. Research notes (honest limits)
 
 - Web search was quota-blocked (HTTP 402) and the Bun executables doc URL 404'd on 2026-12-08; substituted local measurement, which is stronger evidence for this repo anyway.
-- **Bun compile measured:** `bun build applyos/apps/cli/src/cli.ts --compile` → **84 MB** binary that **fails standalone**: `framework/scoring.json not found` (the TS engine walks the filesystem for framework files; they are not embedded). Fixable in TS (embed assets), but today the Bun binary is not a standalone distribution.
+- **Bun compile measured:** `bun build koorpu/apps/cli/src/cli.ts --compile` → **84 MB** binary that **fails standalone**: `framework/scoring.json not found` (the TS engine walks the filesystem for framework files; they are not embedded). Fixable in TS (embed assets), but today the Bun binary is not a standalone distribution.
 - **Rust binary measured:** 9.2 MB release; `doctor` works from an isolated cwd. **But** `find_scoring_model` (`applyos-rs/crates/cli/src/main.rs:409-419`) silently falls back to `ScoringModel::default()` when `framework/scoring.json` is missing, where TS throws loudly. Outside a repo, Rust `rank` can therefore score with a divergent default model — exactly the drift the parity gate must catch first.
 - Existing Rust was hand-written: no `cases.jsonl` recordings, no per-unit gate evidence in tree. The hybrid process below retrofits that discipline unit-by-unit rather than trusting the current parity claims.
 - `rust-anything` 5.2.0 is installed and healthy (`rust-anything doctor`: cargo/node/python OK, MCP server answering; the Claude Code skill copy is flagged outdated, CLI is usable). No dependency installation needed.
@@ -25,7 +25,7 @@ flowchart TB
         SP[".claude/ specs (judgment layer, agent-optional)"]
     end
     subgraph ts["TS/Bun engine — canonical implementation"]
-        TS["applyos/ packages + apps/cli (707 tests)"]
+        TS["koorpu/ packages + apps/cli (707 tests)"]
         PY["Python tools: guards, verify_pdf, rank_state (stdlib)"]
     end
     subgraph rs["Rust applyos-rs — distribution shell + gated units"]

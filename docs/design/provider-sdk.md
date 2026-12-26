@@ -12,7 +12,7 @@
 
 Reaching a board means one of two surfaces: a provider CLI (13 folders under `.agents/skills/`,
 text contract, zero runtime dependencies) or an engine adapter (6 of them, `JobPosting` contract).
-After Phase 4 every board has **one** implementation in `applyos/packages/provider/src/`: six
+After Phase 4 every board has **one** implementation in `koorpu/packages/provider/src/`: six
 aggregators and eight ATS boards. Five engine adapters and eight CLI boards are surfaces over it;
 a parity oracle captured from each predecessor proves the surface unchanged.
 
@@ -227,9 +227,9 @@ The SDK inherits the engine's outbound policy (`packages/core/src/fetch.ts`):
 | Timeout | 20 000 ms | `DEFAULT_TIMEOUT_MS` |
 | Retries | exactly 1 | `fetch.ts:16` |
 | Inter-host pacing | 300 ms | `DEFAULT_PACING_MS` |
-| User-Agent | `applyos/0.1 (personal use)` | `UA` |
+| User-Agent | `koorpu/0.1 (personal use)` | `UA` |
 
-The values are **mirrored** in `applyos/packages/provider/src/fetch.ts`, not imported: the SDK has
+The values are **mirrored** in `koorpu/packages/provider/src/fetch.ts`, not imported: the SDK has
 zero runtime dependencies and is consumed from outside the engine workspace by the provider CLIs,
 so it cannot import `@applyos/core`. A test keeps the two in step.
 
@@ -242,7 +242,7 @@ A provider **must not**:
 
 > **Note on the last point.** The audit recorded a "Chrome-UA convention" as a regression, not an
 > improvement: a CLI sending `*-cli/1.0` identifies itself honestly. The engine uses
-> `applyos/0.1 (personal use)`. Providers should identify themselves too. The remoteok CLI
+> `koorpu/0.1 (personal use)`. Providers should identify themselves too. The remoteok CLI
 > impersonated a Chrome browser until its migration; RemoteOK's public API answers the honest UA
 > with HTTP 200, so nothing needed faking.
 
@@ -280,7 +280,7 @@ negotiation. Phase 4 preserves that. Publishing the SDK for external use is Phas
 The implementation lives in the SDK. The CLI does not contain it.
 
 ```ts
-// applyos/packages/provider/src/myboard.ts
+// koorpu/packages/provider/src/myboard.ts
 import { ProviderError } from "./errors.js";
 import { providerFetch } from "./fetch.js";
 import type { Provider, ProviderRow, SearchPage, SearchRequest } from "./types.js";
@@ -362,8 +362,8 @@ records what someone believed the old code did; a captured one records what it d
 
 ## 8. Registry
 
-`applyos/packages/provider/registry.yaml` maps board → provider implementation, replacing the old
-split between `applyos/packages/company-scraper/registry.yaml` (7 companies) and the implicit set of
+`koorpu/packages/provider/registry.yaml` maps board → provider implementation, replacing the old
+split between `koorpu/packages/company-scraper/registry.yaml` (7 companies) and the implicit set of
 `.agents/skills/*-search/` folders. The old path is now a redirect; `company-scraper/src/registry.ts`
 reads the unified file's `companies:` section and keeps its `CompanyEntry` surface.
 
@@ -372,14 +372,14 @@ reads the unified file's `companies:` section and keeps its `CompanyEntry` surfa
 providers:
   - id: remoteok
     kind: aggregator
-    implementation: applyos/packages/provider/src/remoteok.ts
-    surfaces: [.agents/skills/remoteok-search, applyos/packages/portals/src/remoteok.ts]
+    implementation: koorpu/packages/provider/src/remoteok.ts
+    surfaces: [.agents/skills/remoteok-search, koorpu/packages/portals/src/remoteok.ts]
     enabled: true
     markets: [global]
   - id: greenhouse
     kind: ats
-    implementation: applyos/packages/provider/src/greenhouse.ts
-    surfaces: [.agents/skills/careers-search, applyos/packages/company-scraper/src/connectors/greenhouse.ts]
+    implementation: koorpu/packages/provider/src/greenhouse.ts
+    surfaces: [.agents/skills/careers-search, koorpu/packages/company-scraper/src/connectors/greenhouse.ts]
     enabled: true
     markets: [india, global]
 companies:
@@ -420,7 +420,7 @@ unmodified; the engine test suite passes unmodified.
 
 **What the six migrations established, for the boards that follow:**
 
-- The SDK lives at `applyos/packages/provider/` with **zero runtime dependencies**, imported by
+- The SDK lives at `koorpu/packages/provider/` with **zero runtime dependencies**, imported by
   the CLIs at a relative path (like `cli-shared`) and by the engine as the `@applyos/provider`
   workspace package.
 - The provider is **constructed with its dependencies** (`createRemoteOkProvider({ fetchImpl })`),

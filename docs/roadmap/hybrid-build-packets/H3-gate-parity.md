@@ -3,10 +3,10 @@
 **Wave:** H3 · **Prerequisite:** H3 dedupe collapse done. **Status: DONE 2026-12-08.**
 
 ```
-Unit (TS path):            applyos/packages/matching/src/gates.ts (runGates gates)
+Unit (TS path):            koorpu/packages/matching/src/gates.ts (runGates gates)
 Rust home:                 applyos-rs/crates/core/src/scoring.rs (individual *_gate fns)
 End-state:                 replace-in-binary (TS copy stays canonical until programme cutover)
-Existing TS tests:         applyos/packages/matching/tests/matching.test.ts
+Existing TS tests:         koorpu/packages/matching/tests/matching.test.ts
 Known risks (analyze):     regex-syntax (batch proximity, money parsing), string-offsets (sentence windows)
 Example inputs added:      tests/fixtures/parity/gate_cases.json (35 cases, same file asserted in TS + Rust)
 ```
@@ -15,7 +15,7 @@ Example inputs added:      tests/fixtures/parity/gate_cases.json (35 cases, same
 
 - Recorded 35 shared gate cases (location, language, eligibility, batch, stipend,
   compensation, bond, empty-text) in `tests/fixtures/parity/gate_cases.json`, asserted
-  by `applyos/packages/matching/tests/parity_gates.test.ts` and Rust
+  by `koorpu/packages/matching/tests/parity_gates.test.ts` and Rust
   `gate_cases_match_ts`. Python has no gate implementation, so no Python leg.
 - **Rust `batch_gate` fixed:** years now count only when a batch term sits within
   30 chars in the same clause (TS intent). Previously any year sharing a sentence
@@ -34,7 +34,7 @@ Example inputs added:      tests/fixtures/parity/gate_cases.json (35 cases, same
 
 ## Verify evidence (2026-12-08)
 
-- `bun test applyos/packages/matching/tests/` — 63 pass (incl. 35 parity cases).
+- `bun test koorpu/packages/matching/tests/` — 63 pass (incl. 35 parity cases).
 - `cargo test --workspace` — 31 pass (incl. `gate_cases_match_ts`); clippy clean.
 - `python3 -m unittest tests.test_parity_fixtures` — 5 pass; `check_links` OK.
 

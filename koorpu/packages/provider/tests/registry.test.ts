@@ -29,7 +29,7 @@ test("the registry is the single source of truth: sixteen boards, each once", ()
 
 test("every board has exactly one implementation, and it exists", () => {
   for (const entry of loadProviderRegistry()) {
-    expect(entry.implementation.startsWith("applyos/packages/provider/src/")).toBe(true);
+    expect(entry.implementation.startsWith("koorpu/packages/provider/src/")).toBe(true);
     expect(isInstalled(entry)).toBe(true);
   }
 });

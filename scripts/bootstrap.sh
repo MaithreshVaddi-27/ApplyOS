@@ -117,11 +117,11 @@ BUN_BIN=""
 if BUN_BIN="$(resolve bun)"; then
   BUN_VERSION="$("$BUN_BIN" --version 2>/dev/null | tr -d 'v')"
   PINNED=""
-  if [ -f "applyos/.bun-version" ]; then
-    PINNED="$(tr -d '[:space:]' < applyos/.bun-version)"
+  if [ -f "koorpu/.bun-version" ]; then
+    PINNED="$(tr -d '[:space:]' < koorpu/.bun-version)"
   fi
   if [ -n "$PINNED" ] && [ "$BUN_VERSION" != "$PINNED" ]; then
-    warn "bun $BUN_VERSION — the repository pins $PINNED (applyos/.bun-version)"
+    warn "bun $BUN_VERSION — the repository pins $PINNED (koorpu/.bun-version)"
   else
     ok "bun $BUN_VERSION"
   fi
@@ -168,9 +168,9 @@ fi
 if [ -n "$BUN_BIN" ]; then
   step "Installing the engine"
   if (cd applyos && "$BUN_BIN" install --frozen-lockfile); then
-    ok "applyos/ workspace links resolve"
+    ok "koorpu/ workspace links resolve"
   else
-    fail "bun install failed inside applyos/"
+    fail "bun install failed inside koorpu/"
   fi
 
   step "Installing the portal CLIs"
@@ -188,15 +188,15 @@ if [ -n "$BUN_BIN" ]; then
 
   if [ "$INSTALL_GLOBAL" -eq 1 ]; then
     step "Installing ApplyOS CLI, skills, and agents globally"
-    if (cd applyos/apps/cli && "$BUN_BIN" link >/dev/null 2>&1); then
+    if (cd koorpu/apps/cli && "$BUN_BIN" link >/dev/null 2>&1); then
       ok "linked global applyos binary"
     else
-      warn "bun link failed — run with: cd applyos/apps/cli && bun link"
+      warn "bun link failed — run with: cd koorpu/apps/cli && bun link"
     fi
-    if "$BUN_BIN" run applyos/apps/cli/src/cli.ts install-skills --global >/dev/null 2>&1; then
+    if "$BUN_BIN" run koorpu/apps/cli/src/cli.ts install-skills --global >/dev/null 2>&1; then
       ok "installed bundled skills and read-only agents globally"
     else
-      warn "global skill install failed — run: bun run applyos/apps/cli/src/cli.ts install-skills --global"
+      warn "global skill install failed — run: bun run koorpu/apps/cli/src/cli.ts install-skills --global"
     fi
   fi
 fi
@@ -282,5 +282,5 @@ printf 'Everything required is present.\n'
 if [ "$WARNINGS" -gt 0 ]; then
   printf '%d warning(s) above — they are advisory.\n' "$WARNINGS"
 fi
-printf '\nNext: run "bun run applyos/apps/cli/src/cli.ts doctor", then "init --global" (or "init --project") / "setup".\n'
+printf '\nNext: run "bun run koorpu/apps/cli/src/cli.ts doctor", then "init --global" (or "init --project") / "setup".\n'
 exit 0

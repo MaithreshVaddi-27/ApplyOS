@@ -99,7 +99,7 @@ Additional fresh candidates screened live via web search (2026-12-26):
 | **Candistead / Candiforge** | candidate + stead / forge | 0 collisions found live | Viable (weaker product clarity) |
 | **Rejected live today** | `Candibrief` (`candibrief.com`), `Candikeep` (`candikeep.com`), `Vouchmark` (`vouchmark.com`), `GroundBrief` (`groundbrief.com.au`), `Veridocket` (`veridocketusa.com`), `FolioFact` (SEC API), `SkillDocket` (resume builder), `JobDocket`, `MeritSpec` (Rust crate), `Verifolio`, `Meritpath`, `RoleProof`/`Proofrole`, `Candiway`, `Truekeel`, `Faircourse`, `Candidock` (registered domain) | Direct or adjacent collisions found | **Reject** |
 
-**Measured Rename Blast Radius (2026-12-26):** **515 files** reference `applyos` (excluding `.git`, `target`, `node_modules`): `docs/` 168 · `applyos/` 101 · `tests/` 85 · `.agents/` 39 · `.claude/` 32 · `applyos-rs/` 28 · `tools/` 22 · `scripts/` 5 · `framework/` 3 · `.opencode`/`.github`/`.factory`/`.codex` 3 each · `examples/` 2 · `SETUP.md` 1.
+**Measured Rename Blast Radius (2026-12-26):** **515 files** reference `applyos` (excluding `.git`, `target`, `node_modules`): `docs/` 168 · `koorpu/` 101 · `tests/` 85 · `.agents/` 39 · `.claude/` 32 · `applyos-rs/` 28 · `tools/` 22 · `scripts/` 5 · `framework/` 3 · `.opencode`/`.github`/`.factory`/`.codex` 3 each · `examples/` 2 · `SETUP.md` 1.
 
 **Safe Atomic Rename Checklist (execute ONLY after final name & counsel clearance):**
 1. Formal trademark search: IP India, WIPO Global Brand DB, USPTO (Nice Classes 9, 35, 42; + Class 5 phonetic check for `Candi-`).

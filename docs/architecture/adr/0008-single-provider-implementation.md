@@ -10,12 +10,12 @@ ApplyOS currently reaches some job boards twice, through two unrelated implement
 
 | Board | Provider CLI | Engine adapter |
 |---|---|---|
-| remoteok | `.agents/skills/remoteok-search/` | `applyos/packages/portals/src/remoteok.ts` |
-| remotive | `.agents/skills/remotive-search/` | `applyos/packages/portals/src/remotive.ts` |
-| weworkremotely | `.agents/skills/weworkremotely-search/` | `applyos/packages/portals/src/weworkremotely.ts` |
-| unstop | `.agents/skills/unstop-search/` | `applyos/packages/portals/src/unstop.ts` |
-| freehire | `.agents/skills/freehire-search/` | `applyos/packages/portals/src/freehire.ts` |
-| arbeitnow | — | `applyos/packages/portals/src/arbeitnow.ts` |
+| remoteok | `.agents/skills/remoteok-search/` | `koorpu/packages/portals/src/remoteok.ts` |
+| remotive | `.agents/skills/remotive-search/` | `koorpu/packages/portals/src/remotive.ts` |
+| weworkremotely | `.agents/skills/weworkremotely-search/` | `koorpu/packages/portals/src/weworkremotely.ts` |
+| unstop | `.agents/skills/unstop-search/` | `koorpu/packages/portals/src/unstop.ts` |
+| freehire | `.agents/skills/freehire-search/` | `koorpu/packages/portals/src/freehire.ts` |
+| arbeitnow | — | `koorpu/packages/portals/src/arbeitnow.ts` |
 | linkedin, naukri, internshala, wayup, wellfound, cutshort | ✅ | — |
 | careers (8 ATS boards) | ✅ | `packages/company-scraper/` (5 boards) |
 
@@ -26,9 +26,9 @@ different test suites. A fix to one does not reach the other.
 
 Two of the duplicates are also known-defective or unverified:
 
-- `applyos/packages/portals/src/freehire.ts` — `applyos/PROVENANCE.md` records the endpoint as
+- `koorpu/packages/portals/src/freehire.ts` — `koorpu/PROVENANCE.md` records the endpoint as
   *"unverified, fails loudly per-source"*. It is still wired into the scrape fan-in
-  (`applyos/apps/cli/src/scrape.ts:113`), so every run pays a guaranteed-failing fetch.
+  (`koorpu/apps/cli/src/scrape.ts:113`), so every run pays a guaranteed-failing fetch.
 - `arbeitnow` is EU-only and has no provider-CLI counterpart, so it is invisible to `/scrape`.
 
 The `careers-search` overlap is partial and different in kind: the CLI exposes `search`/`detail`
@@ -117,11 +117,11 @@ They share the ATS connector *logic* but not the interface.
 
 | Piece | Where | What it is |
 |---|---|---|
-| The implementation | `applyos/packages/provider/src/remoteok.ts` | The only place that knows how RemoteOK works |
+| The implementation | `koorpu/packages/provider/src/remoteok.ts` | The only place that knows how RemoteOK works |
 | The CLI surface | `.agents/skills/remoteok-search/cli/src/` | Flags, envelope, formatting — no board knowledge |
-| The engine surface | `applyos/packages/portals/src/remoteok.ts` | The engine's row shape — no board knowledge |
+| The engine surface | `koorpu/packages/portals/src/remoteok.ts` | The engine's row shape — no board knowledge |
 
-**The parity oracle.** `applyos/packages/provider/tests/fixtures/remoteok-expected.json` was
+**The parity oracle.** `koorpu/packages/provider/tests/fixtures/remoteok-expected.json` was
 captured from the **pre-migration CLI's own implementation**, running against a live-captured
 feed (`remoteok-feed.json`). The parity test asserts the SDK produces the same rows. The fixture
 is the record of what the CLI did before, not a description of what it should do.
@@ -145,13 +145,13 @@ two surfaces agree on what a query means. The engine's default stage is `engine:
 path is not yet user-facing.
 
 **The CLI's User-Agent changed.** The CLI sent a Chrome UA to impersonate a browser; the SDK
-sends `applyos/0.1 (personal use)`. The 2026-10-09 audit recorded the Chrome-UA convention as a
+sends `koorpu/0.1 (personal use)`. The 2026-10-09 audit recorded the Chrome-UA convention as a
 REGRESSION, and RemoteOK's public API answers the honest UA with HTTP 200 (verified
 2026-11-13, and on every run since).
 
 **The SDK's fetch policy follows the engine's**, as
 [../../design/provider-sdk.md](../../design/provider-sdk.md) §5 states: a 20 s timeout, one retry,
-and the honest UA. The values are mirrored in `applyos/packages/provider/src/fetch.ts` rather
+and the honest UA. The values are mirrored in `koorpu/packages/provider/src/fetch.ts` rather
 than imported, because the SDK has zero runtime dependencies and is consumed from outside the
 engine workspace by the provider CLIs.
 
@@ -305,7 +305,7 @@ in both copies of `search-queries.md`, and in the README. `lint_skills` reports 
 ### 4.9 — ATS connectors (Phase 4.7, 2026-11-24)
 
 All five engine connectors — `greenhouse`, `lever`, `smartrecruiters`, `workday` and `amazon` — now
-have one implementation each in `applyos/packages/provider/src/`, with the engine's connectors as
+have one implementation each in `koorpu/packages/provider/src/`, with the engine's connectors as
 surfaces. An ATS connector is
 constructed with its tenant (`createGreenhouseProvider({ slug, company })`), unlike the aggregator
 singletons, because its endpoint is per-board. Deliberate deviations from the retired connectors:
@@ -340,7 +340,7 @@ hand-written.
 
 ### 4.10 — Unified registry (Phase 4.8, 2026-11-24)
 
-`applyos/packages/provider/registry.yaml` is the single answer to "which boards exist": fourteen
+`koorpu/packages/provider/registry.yaml` is the single answer to "which boards exist": fourteen
 boards, each with one SDK implementation, its surfaces, markets and an `enabled` flag. The seven
 seeded company boards moved into its `companies:` section; the old `company-scraper/registry.yaml`
 is a redirect and its loader reads the unified file. `providerStatus()` reports

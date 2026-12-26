@@ -13,17 +13,17 @@
 | # | Phase | Outcome | Key modules | Depends on |
 |---|---|---|---|---|
 | 1 | [Repository baseline](../archive/v1-history/phases/phase-01-repository-baseline.md) | A clone installs and verifies in one command; docs tell the truth | `README.md`, `SETUP.md`, `docs/`, CI | — |
-| 2 | [Architecture convergence](../archive/v1-history/phases/phase-02-architecture-convergence.md) | One core, two consumers | `applyos/**`, `.claude/commands/*` | 1, **ADR-0007** |
+| 2 | [Architecture convergence](../archive/v1-history/phases/phase-02-architecture-convergence.md) | One core, two consumers | `koorpu/**`, `.claude/commands/*` | 1, **ADR-0007** |
 | 3 | [Deterministic core](../archive/v1-history/phases/phase-03-deterministic-core.md) | One `JobPosting`, one provider contract, one state contract | `packages/core`, `tools/rank_state.py` | 2 |
 | 4 | [Provider SDK](../archive/v1-history/phases/phase-04-provider-sdk.md) | One implementation per board | `.agents/skills/*/cli`, `packages/portals` | 3, **ADR-0008** |
 | 5 | [Job intelligence](../archive/v1-history/phases/phase-05-job-intelligence.md) | One explainable scoring model | `packages/matching`, `04-job-evaluation.md` | 3, 4, **Q2** |
 | 6 | [Profile + documents](../archive/v1-history/phases/phase-06-profiles-and-documents.md) | Machine-readable profile; machine-checkable claims | `01-candidate-profile.md`, `packages/docgen`, `05-cv-templates.md` | 2, 3 |
 | 7 | [Applications + tracking](../archive/v1-history/phases/phase-07-application-workflows.md) | A versioned tracker contract | `tools/rank_state.py`, `/outcome`, `/apply` | 2, 6 |
 | 8 | [Agents + runtimes](../archive/v1-history/phases/phase-08-ai-agents-and-runtimes.md) | One invocation shape for every runtime | `AGENTS.md`, `.opencode/`, `.claude/` | 1, 2 |
-| 9 | [Evaluation](../archive/v1-history/phases/phase-09-evaluation.md) | Reproducible offline measurements | `applyos/evals/` (new), CI | 3, 4, 5, 6 |
-| 10 | [CLI, TUI, dashboard](../archive/v1-history/phases/phase-10-cli-tui-dashboard.md) | An optional local UI over the same core | `applyos/apps/cli`, `output/reports/` | 3, 7, 9 |
+| 9 | [Evaluation](../archive/v1-history/phases/phase-09-evaluation.md) | Reproducible offline measurements | `koorpu/evals/` (new), CI | 3, 4, 5, 6 |
+| 10 | [CLI, TUI, dashboard](../archive/v1-history/phases/phase-10-cli-tui-dashboard.md) | An optional local UI over the same core | `koorpu/apps/cli`, `output/reports/` | 3, 7, 9 |
 | 11 | [Security hardening](../archive/v1-history/phases/phase-11-security-hardening.md) | A documented threat model; the known gaps closed | `tools/security_guards.py`, `SECURITY.md` | 1–10 |
-| 12 | [Packaging + ecosystem](../archive/v1-history/phases/phase-12-packaging-distribution.md) | An installable provider SDK; a contribution funnel | `applyos/`, `CONTRIBUTING.md` | 4, 9, 11 |
+| 12 | [Packaging + ecosystem](../archive/v1-history/phases/phase-12-packaging-distribution.md) | An installable provider SDK; a contribution funnel | `koorpu/`, `CONTRIBUTING.md` | 4, 9, 11 |
 
 ---
 
@@ -32,7 +32,7 @@
 ### 2.1 Why the baseline comes first
 
 The repository currently fails its own "clone and verify" experience: the README's install loop
-covers the twelve provider CLIs but **not** `applyos/`, so `bun test` in the engine fails with
+covers the twelve provider CLIs but **not** `koorpu/`, so `bun test` in the engine fails with
 `Cannot find module '@applyos/core'` on a fresh clone. The local toolchain is also missing
 `lualatex` and Poppler.
 

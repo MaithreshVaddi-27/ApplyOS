@@ -6,7 +6,7 @@ drifted apart without anyone noticing:
 
   - the SPEC LAYER (`.claude/`) — what a candidate experiences,
   - the TOOLING (`tools/rank_state.py`) — the spec's state engine,
-  - the ENGINE (`applyos/`) — the clean-room TypeScript implementation.
+  - the ENGINE (`koorpu/`) — the clean-room TypeScript implementation.
 
 Two invariants are asserted here:
 
@@ -176,7 +176,7 @@ class HarnessFiresTests(unittest.TestCase):
             root = Path(tmp)
             (root / ".claude" / "commands").mkdir(parents=True)
             (root / ".claude" / "skills" / "job-application-assistant").mkdir(parents=True)
-            (root / "applyos" / "packages" / "matching" / "src").mkdir(parents=True)
+            (root / "koorpu" / "packages" / "matching" / "src").mkdir(parents=True)
             (root / "framework").mkdir(parents=True)
 
             rank_src = spec_parity.RANK_SPEC.read_text(encoding="utf-8")
@@ -184,9 +184,9 @@ class HarnessFiresTests(unittest.TestCase):
             (root / ".claude" / "commands" / "rank.md").write_text(rank_src, encoding="utf-8")
             (root / ".claude" / "skills" / "job-application-assistant" / "04-job-evaluation.md").write_text(
                 eval_src, encoding="utf-8")
-            (root / "applyos" / "packages" / "matching" / "src" / "score.ts").write_text(
+            (root / "koorpu" / "packages" / "matching" / "src" / "score.ts").write_text(
                 spec_parity.ENGINE_SCORE.read_text(encoding="utf-8"), encoding="utf-8")
-            (root / "applyos" / "packages" / "matching" / "src" / "gates.ts").write_text(
+            (root / "koorpu" / "packages" / "matching" / "src" / "gates.ts").write_text(
                 spec_parity.ENGINE_GATES.read_text(encoding="utf-8"), encoding="utf-8")
             (root / "framework" / "scoring.json").write_text(
                 spec_parity.SCORING_FILE.read_text(encoding="utf-8"), encoding="utf-8")
@@ -202,8 +202,8 @@ class HarnessFiresTests(unittest.TestCase):
                 spec_parity.ROOT = root
                 spec_parity.RANK_SPEC = root / ".claude" / "commands" / "rank.md"
                 spec_parity.EVAL_SPEC = root / ".claude" / "skills" / "job-application-assistant" / "04-job-evaluation.md"
-                spec_parity.ENGINE_SCORE = root / "applyos" / "packages" / "matching" / "src" / "score.ts"
-                spec_parity.ENGINE_GATES = root / "applyos" / "packages" / "matching" / "src" / "gates.ts"
+                spec_parity.ENGINE_SCORE = root / "koorpu" / "packages" / "matching" / "src" / "score.ts"
+                spec_parity.ENGINE_GATES = root / "koorpu" / "packages" / "matching" / "src" / "gates.ts"
                 spec_parity.SCORING_FILE = root / "framework" / "scoring.json"
                 report = spec_parity.build_report()
             finally:

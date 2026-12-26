@@ -10,14 +10,14 @@ rationale verbatim.
 - **`engine: shadow`** — run the engine fan-in alongside and report diffs in the
   summary; engine writes nothing.
 - **`engine: on`** — engine fan-in produces rows:
-  `bun run applyos/apps/cli/src/cli.ts scrape --format json --stage <stage> --type <type>`.
+  `bun run koorpu/apps/cli/src/cli.ts scrape --format json --stage <stage> --type <type>`.
 - Scoring stays with `04-job-evaluation.md` / `/rank`. Since ADR-0012 the engine
   shares canonical scoring semantics (`tools/spec_parity.py` reports 0 known
   differences); without a versioned judgment input, treat engine scores as
   deterministic-only partial scores.
 - Field-name boundaries differ across layers: provider result `date`, engine row
   `postedDate`, seen store `posted_date`. Inspect
-  `bun run applyos/apps/cli/src/cli.ts contract --format json` rather than guessing.
+  `bun run koorpu/apps/cli/src/cli.ts contract --format json` rather than guessing.
 
 ## `seen_jobs.json` field rationale (Step 4)
 

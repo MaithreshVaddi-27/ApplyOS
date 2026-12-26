@@ -47,7 +47,7 @@ From `CONTRIBUTING.md`:
 | A permission allowlist entry must name the whole tool path | `tools/security_guards.py` — blanket wildcards (`bun *`, `python *`) are refused |
 | `permissions.defaultMode` must not be `bypassPermissions` | `tools/security_guards.py` |
 | Nested `.gitignore` files must not re-include personal data | `tools/security_guards.py` — reviewed-negation list |
-| `package.json` must not declare lifecycle scripts | `tools/security_guards.py` — manifest scan over `.agents/**` **and** `applyos/` |
+| `package.json` must not declare lifecycle scripts | `tools/security_guards.py` — manifest scan over `.agents/**` **and** `koorpu/` |
 | `.claude/settings.json` and `opencode.json` must stay in parity | `tools/security_guards.py` (both directions) |
 | `.claude/settings.local.json` must be read too | Claude Code merges both files |
 

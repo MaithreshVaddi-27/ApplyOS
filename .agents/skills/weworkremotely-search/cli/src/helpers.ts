@@ -1,7 +1,7 @@
 // The weworkremotely CLI is a thin surface over the provider SDK.
 //
 // The board is implemented ONCE, in
-// applyos/packages/provider/src/weworkremotely.ts: the feed catalogue, the
+// koorpu/packages/provider/src/weworkremotely.ts: the feed catalogue, the
 // item parser, the place builder, the tag splitter, the filters and the
 // lookup. This file re-exports the pieces the CLI's commands and its own
 // tests need, so a change to how We Work Remotely is read lands in both
@@ -33,9 +33,9 @@ export {
   wwrTags,
   type WwrRawItem,
   type WwrRow,
-} from "../../../../../applyos/packages/provider/src/weworkremotely.js";
+} from "../../../../../koorpu/packages/provider/src/weworkremotely.js";
 
-export { decodeHtmlEntities } from "../../../../../applyos/packages/provider/src/text.js";
+export { decodeHtmlEntities } from "../../../../../koorpu/packages/provider/src/text.js";
 export { writeError } from "../../../cli-shared/src/errors.js";
 
 import {
@@ -43,7 +43,7 @@ import {
   WWR_CATEGORY_FEEDS,
   fetchWwrFeed as fetchFeed,
   type WwrRow,
-} from "../../../../../applyos/packages/provider/src/weworkremotely.js";
+} from "../../../../../koorpu/packages/provider/src/weworkremotely.js";
 
 /**
  * One posting, in the shape the portal-skill contract's search result uses.

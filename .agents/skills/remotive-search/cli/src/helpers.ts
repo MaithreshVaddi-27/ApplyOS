@@ -1,6 +1,6 @@
 // The remotive CLI is a thin surface over the provider SDK.
 //
-// The board is implemented ONCE, in applyos/packages/provider/src/remotive.ts.
+// The board is implemented ONCE, in koorpu/packages/provider/src/remotive.ts.
 // This file re-exports the pieces the CLI's commands need, so that a change to
 // how Remotive is parsed lands in both surfaces at the same time.
 //
@@ -21,11 +21,11 @@ export {
   stripRemotiveHtml,
   type RemotiveRow,
   type RemotiveRawJob,
-} from "../../../../../applyos/packages/provider/src/remotive.js";
+} from "../../../../../koorpu/packages/provider/src/remotive.js";
 
 export {
   decodeHtmlEntities,
   stripHtmlTags,
-} from "../../../../../applyos/packages/provider/src/text.js";
+} from "../../../../../koorpu/packages/provider/src/text.js";
 
 export { writeError } from "../../../cli-shared/src/errors.js";

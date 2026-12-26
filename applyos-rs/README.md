@@ -1,4 +1,4 @@
-# ApplyOS Rust Workspace (`applyos-rs`)
+# Koorpu Rust Workspace (`koorpu`)
 
 Native cross-platform Rust implementation alongside `applyos/`, designed for maximum product quality and extensibility:
 
@@ -18,7 +18,7 @@ Native cross-platform Rust implementation alongside `applyos/`, designed for max
 | `crates/providers` | 16 native ATS/board fetchers (`ats`, `boards`, `enterprise`), `fetch_posting_detail`, official domain validator (SSRF/lookalike guard), and external `--format json` plugin runner |
 | `crates/docgen` | Profile schema, claim traceability, LaTeX escaping, `moderncv` / `article` / custom template renderer, `pdftotext` ATS verification |
 | `crates/tui` | Interactive `ratatui` pipeline + shortlist UI |
-| `crates/cli` | `clap` binary (`applyos-rs` / `applyos`) preserving `applyos <cmd> --format json` |
+| `crates/cli` | `clap` binary (`koorpu`) preserving `applyos <cmd> --format json` |
 
 ## Building & Installing
 

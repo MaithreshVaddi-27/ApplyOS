@@ -7,7 +7,7 @@ $ErrorActionPreference = "Stop"
 
 $Tmp = ""
 $RepoRoot = Split-Path -Parent $PSScriptRoot
-$Bin = if ($env:APPLYOS_RS_BIN) { $env:APPLYOS_RS_BIN } else { Join-Path $RepoRoot "applyos-rs/target/release/applyos-rs.exe" }
+$Bin = if ($env:APPLYOS_RS_BIN) { $env:APPLYOS_RS_BIN } else { Join-Path $RepoRoot "applyos-rs/target/release/koorpu.exe" }
 
 function Step($Name) { Write-Host "== $Name" }
 function Fail($Msg) { Write-Host "SMOKE FAIL: $Msg"; Write-Host "work dir kept at: $Tmp"; exit 1 }

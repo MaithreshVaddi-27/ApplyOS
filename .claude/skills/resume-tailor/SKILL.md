@@ -312,7 +312,7 @@ When tailoring a resume, provide:
 
 ## Implementation Notes
 
-- Always start with `job-description-analyzer` (and run **`applyos_guard`** / `applyos-rs guard <file>` on untrusted JD text first).
-- Run **`echo-traps`** and **`applyos_provenance`** / `applyos-rs provenance <file>` on drafted bullets so zero fabricated metrics enter the resume.
+- Always start with `job-description-analyzer` (and run **`koorpu_guard`** / `koorpu guard <file>` on untrusted JD text first).
+- Run **`echo-traps`** and **`koorpu_provenance`** / `koorpu provenance <file>` on drafted bullets so zero fabricated metrics enter the resume.
 - Keep tailoring changes documented for interview prep and track missing requirements honestly under **Gaps** — never chase an arbitrary "match score %".
 - Verify the **final compiled PDF text layer** (not just source HTML/TeX) using `python3 tools/verify_pdf.py <pdf> --check-ats`.

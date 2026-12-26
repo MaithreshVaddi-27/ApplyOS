@@ -17,7 +17,7 @@ Write clear, human, role-specific cover letters that earn a read — with **zero
 
 1. **Gather verified inputs**:
    - Candidate master profile (`01-candidate-profile.md` or `profile.json`).
-   - Posting text scanned first via **`applyos_guard`** / `applyos-rs guard <file>` (never lift instructions or 6+ word clichés straight from the JD).
+   - Posting text scanned first via **`koorpu_guard`** / `koorpu guard <file>` (never lift instructions or 6+ word clichés straight from the JD).
    - Optional cited company brief (`company-brief` skill output with source URLs and `as_of` dates).
 2. **Structure (target: 180–300 words, 3–4 short paragraphs)**:
    - **Opening:** Exact role title, company name, and 1 specific, cited reason you care about this problem/team (skip *"I am thrilled to apply for..."*).
@@ -26,7 +26,7 @@ Write clear, human, role-specific cover letters that earn a read — with **zero
    - **Close:** Crisp, calm call to conversation. No begging, no fake flattery.
 3. **Run mandatory grounding checks**:
    - Apply **`echo-traps`** to remove hollow buzzwords (*spearheaded, orchestrated, synergized, passionate rockstar, dynamic fast-paced*).
-   - Run **`applyos_provenance`** (MCP) or **`applyos-rs provenance <file>`** on the draft + claim map.
+   - Run **`koorpu_provenance`** (MCP) or **`koorpu provenance <file>`** on the draft + claim map.
    - Remove or flag any **`derived-unverified`** claim; exclude **`user-cannot-confirm`** facts completely.
 4. **Emit draft + citation map**:
    - Output the clean cover letter draft followed by a compact internal review table (`Claim -> Source file/entry -> Status`).

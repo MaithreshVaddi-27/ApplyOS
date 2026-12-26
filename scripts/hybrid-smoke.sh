@@ -13,7 +13,7 @@
 set -u
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BIN="${APPLYOS_RS_BIN:-$REPO_ROOT/applyos-rs/target/release/applyos-rs}"
+BIN="${APPLYOS_RS_BIN:-$REPO_ROOT/applyos-rs/target/release/koorpu}"
 
 step() { echo "== $1"; }
 fail() { echo "SMOKE FAIL: $1"; echo "work dir kept at: ${TMP:-<none>}"; exit 1; }

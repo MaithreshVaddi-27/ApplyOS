@@ -16,8 +16,8 @@ Keep applications moving calmly and professionally without nagging recruiters or
 ## Workflow
 
 1. **Load real local state first**:
-   - Call **`applyos_deadlines`** (MCP) / `applyos-rs deadlines --days 14` for upcoming closing dates.
-   - Call **`applyos_tracker_list`** (MCP) for active applications and last-touch dates.
+   - Call **`koorpu_deadlines`** (MCP) / `koorpu deadlines --days 14` for upcoming closing dates.
+   - Call **`koorpu_tracker_list`** (MCP) for active applications and last-touch dates.
    - Never guess deadlines or contact emails when omitted from the posting/tracker.
 2. **Triage by stage**:
    - **Closing ≤ 7 days (not applied):** Highlight priority + check legitimacy (`ghost-job-vetter`) before rushing.
@@ -25,7 +25,7 @@ Keep applications moving calmly and professionally without nagging recruiters or
    - **Post-interview (< 24–48 hrs):** Draft 1 concise thank-you note anchored in 1–2 real topics discussed (never invent quotes).
    - **Silent after 2 follow-ups:** Recommend marking `no_response` / closing loop cleanly and moving focus forward.
 3. **Calendar reminders**:
-   - Offer exact `applyos-rs ics --title ... --start ...` commands so the user adds follow-ups or interviews to their own calendar.
+   - Offer exact `koorpu ics --title ... --start ...` commands so the user adds follow-ups or interviews to their own calendar.
 
 ## Safety Rule
 

@@ -16,8 +16,8 @@ Help career switchers (e.g., teaching, ops, sales, science, finance, support, mi
 ## Workflow
 
 1. **Ground in verified inputs**:
-   - Load the candidate master profile (`01-candidate-profile.md` or `profile.json`) and target postings (`applyos_detail` / `applyos_upskill` MCP tools).
-   - Run **`applyos_guard`** on any untrusted posting text before extracting requirements.
+   - Load the candidate master profile (`01-candidate-profile.md` or `profile.json`) and target postings (`koorpu_detail` / `koorpu_upskill` MCP tools).
+   - Run **`koorpu_guard`** on any untrusted posting text before extracting requirements.
 2. **Build the Transferability Matrix**:
    For each core requirement in the target role, classify honestly:
    - **`Direct match`** — Proven in prior work (cite exact artifact/project).
@@ -27,5 +27,5 @@ Help career switchers (e.g., teaching, ops, sales, science, finance, support, mi
    - Each bridge project must produce a real, inspectable artifact (repo, memo, case study, dashboard, design spec) — never resume fluff.
    - Recommend **which** bullets from the old role deserve prominence and **which** jargon to translate into target-role plain English.
 4. **Verify honesty**:
-   - Run **`applyos_provenance`** on any drafted narrative or quantified bullets.
+   - Run **`koorpu_provenance`** on any drafted narrative or quantified bullets.
    - Confirm zero fabricated experience, inflated seniority, or renamed job titles.

@@ -206,12 +206,12 @@ if command -v cargo >/dev/null 2>&1 && [ -f "applyos-rs/Cargo.toml" ]; then
   if [ "$INSTALL_GLOBAL" -eq 1 ]; then
     step "Installing native Rust ApplyOS CLI globally"
     if (cd applyos-rs && cargo install --locked --path crates/cli >/dev/null 2>&1); then
-      ok "installed applyos-rs binary"
+      ok "installed koorpu binary"
       mkdir -p "$HOME/.local/bin" 2>/dev/null || true
-      ln -sf "$HOME/.cargo/bin/applyos-rs" "$HOME/.local/bin/applyos-rs" 2>/dev/null || true
-      ln -sf "$HOME/.cargo/bin/applyos-rs" "$HOME/.local/bin/applyos" 2>/dev/null || true
+      ln -sf "$HOME/.cargo/bin/koorpu" "$HOME/.local/bin/koorpu" 2>/dev/null || true
+      ln -sf "$HOME/.cargo/bin/koorpu" "$HOME/.local/bin/applyos-rs" 2>/dev/null || true
     else
-      warn "cargo install applyos-rs failed — run: cd applyos-rs && cargo install --path crates/cli"
+      warn "cargo install koorpu failed — run: cd applyos-rs && cargo install --path crates/cli"
     fi
   fi
 fi

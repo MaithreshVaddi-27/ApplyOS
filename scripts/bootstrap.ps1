@@ -145,8 +145,8 @@ if ((Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path "applyos-r
     Step "Installing native Rust ApplyOS CLI globally"
     Push-Location "applyos-rs"
     & cargo install --locked --path crates/cli | Out-Null
-    if ($LASTEXITCODE -eq 0) { Ok "installed applyos-rs binary" }
-    else { Warn "cargo install applyos-rs failed" }
+    if ($LASTEXITCODE -eq 0) { Ok "installed koorpu binary" }
+    else { Warn "cargo install koorpu failed" }
     Pop-Location
   }
 }

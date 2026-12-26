@@ -29,7 +29,7 @@ Ensure CVs and resumes serve **every discipline**, not just software engineers â
 
 ## Mandatory Checks
 
-1. **Zero invented metrics:** Run **`applyos_provenance`** / `applyos-rs provenance <file>` on drafted bullets (flag unverified numbers explicitly).
+1. **Zero invented metrics:** Run **`koorpu_provenance`** / `koorpu provenance <file>` on drafted bullets (flag unverified numbers explicitly).
 2. **No tech-only jargon bleed:** Do not force software keywords into non-SWE CVs; keep `echo-traps` clean.
 3. **Final PDF ATS verification:** Verify the compiled PDF text layer with `python3 tools/verify_pdf.py <pdf> --check-ats` (check reading order, contact fields, and section headings).
 4. **Honest gaps:** Report missing licensure, certifications, or required years clearly rather than disguising them.

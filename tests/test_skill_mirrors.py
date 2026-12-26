@@ -33,7 +33,7 @@ MIRRORED_SKILLS = {
     "echo-traps",
     "posting-guard",
     "latex-toolchain",
-    # Candimark v2 P1 & P2 skills (harness-first, deterministic-tool backed).
+    # Koorpu v2 P1 & P2 skills (harness-first, deterministic-tool backed).
     "ghost-job-vetter",
     "cover-letter-grounded",
     "company-brief",

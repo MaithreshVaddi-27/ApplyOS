@@ -56,7 +56,7 @@ fn eval_provenance_claims_and_source_verification() {
         );
     }
 
-    let dir = std::env::temp_dir().join(format!("candimark_eval_prov_{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("koorpu_eval_prov_{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("master_cv.md"), "verified").unwrap();

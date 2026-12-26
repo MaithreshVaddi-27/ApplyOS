@@ -9,7 +9,7 @@
   Local-first job discovery, explainable 9-gate matching, prompt-injection defense, claim provenance, ATS-checked resumes, and interview prep — for students, freshers, career switchers, and experienced professionals.
 </p>
 
-> **Brand transition note:** **`Candimark`** is the selected working brand direction pending live registry, domain, and official trademark clearance (IP India, WIPO, USPTO — Nice Classes 9, 35, 42 + Class 5 phonetic check). See [docs/strategy/BRAND-NAMING-AUDIT.md](docs/strategy/BRAND-NAMING-AUDIT.md). The GitHub repository name and crate names will rename in one atomic commit only after clearance and P1 restructuring complete.
+> **Brand note:** **`Koorpu`** (`KOOR-poo`, Telugu: కూర్పు — craft, well-assembled composition) is the final project brand (renamed from ApplyOS; formerly considered `Candimark`). Local-first, evidence-verified career intelligence. Live registry/domain availability was verified (GitHub, crates.io, npm, PyPI, `.dev`, `.org`, `.app` open at check); formal trademark search (IP India, WIPO, USPTO — Nice Classes 9, 35, 42) remains an external check. See [docs/redesign/NAMING-AND-RESEARCH.md](docs/redesign/NAMING-AND-RESEARCH.md).
 
 <p align="center">
   <a href="https://github.com/MaithreshVaddi-27/Koorpu/actions/workflows/ci.yml"><img src="https://github.com/MaithreshVaddi-27/Koorpu/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
@@ -72,7 +72,7 @@ cd Koorpu
 # (bun install --frozen-lockfile inside koorpu/) plus every portal CLI
 
 # Single native Rust binary (no Node, Bun, Python, or Chromium required for core CLI/TUI/MCP)
-cd koorpu
+cd koorpu-rs
 cargo install --locked --path crates/cli
 ```
 
@@ -104,12 +104,12 @@ One canonical instruction file ([AGENTS.md](AGENTS.md)), one portable skills hub
 
 | Agent / Harness | Entry / Adapter | Native MCP |
 |---|---|---|
-| **Claude Code** | `CLAUDE.md` + `.claude/` | `.agents/mcp.json` |
-| **OpenCode** | `opencode.json` + `.opencode/` | `.agents/mcp.json` |
-| **Antigravity CLI** | `AGENTS.md` + `GEMINI.md` + `.antigravitycli/` | `.agents/mcp.json` |
-| **Codex CLI** | `AGENTS.md` + `.codex/` | `.agents/mcp.json` |
-| **Factory Droid** | `AGENTS.md` + `.factory/` | `.agents/mcp.json` |
-| **Any Agent Skills / MCP Host** | `AGENTS.md` + `.agents/skills/` | `koorpu mcp` (JSON-RPC 2.0 stdio) |
+| **OpenCode (default)** | `AGENTS.md` + `opencode.json` + `.opencode/` | `opencode.json` (`koorpu mcp`) |
+| **Claude Code** | `CLAUDE.md` + `.claude/` | `.mcp.json` (`koorpu mcp`) |
+| **Antigravity CLI** | `AGENTS.md` + `GEMINI.md` + `.antigravitycli/` | `.agents/mcp.json` (`koorpu mcp`) |
+| **Codex CLI** | `AGENTS.md` + `.codex/` | `.agents/mcp.json` (`koorpu mcp`) |
+| **Factory Droid** | `AGENTS.md` + `.factory/` | `.agents/mcp.json` (`koorpu mcp`) |
+| **Any Agent Skills / MCP Host** | `AGENTS.md` + `.agents/skills/` | `koorpu mcp` (MCP `2025-11-25` stdio) |
 | **No agent at all** | Standalone `koorpu` CLI & TUI | Not required |
 
 Sync the **19 portable methodology skills** (including `ghost-job-vetter`, `cover-letter-grounded`, `company-brief`, `career-switcher-map`, `application-followup`, `non-swe-cv-check`, `posting-guard`, `echo-traps`, `resume-tailor`, `interview-prep-generator`, `upskill`, and more) into your installed agent runtimes in one command:
@@ -132,6 +132,10 @@ koorpu --global install-skills
 | `koorpu provenance <file>` | Audit quantified claims in story banks/notes (`source-backed` vs `derived-unverified`) |
 | `koorpu pii <scrub\|restore>` | Reversible local scrubber for emails, phones, and custom tokens |
 | `koorpu deadlines [--days N]` | List upcoming application closing dates |
+| `koorpu analytics` | Local, zero-telemetry application funnel metrics (response & interview rates, channels, CV versions) |
+| `koorpu eligibility --ref <url>` | Auditable SHA-256 eligibility evidence records per gate for a stored posting |
+| `koorpu export-seen [--output <file>]` | Deterministically export postings to schemaVersion-1 `seen_jobs.json` (`rank_verdict`) |
+| `koorpu import-seen --input <file>` | Import a `seen_jobs.json` snapshot into SQLite WAL/FTS5 |
 | `koorpu ics --title ... --start ...` | Export interviews or deadlines to standards-compliant `.ics` files |
 | `koorpu ai-status` | Show harness-only mode (`api_key_required: false`), MCP command, and detected harnesses |
 | `koorpu apply` | Generate tailored Markdown/LaTeX application pack (human reviews & submits) |
@@ -145,10 +149,10 @@ koorpu --global install-skills
 ## Architecture (Professional Modular Layout)
 
 ```text
-ApplyOS/
+Koorpu/
 ├── koorpu-rs/                # Primary low-RAM Rust workspace
 │   └── crates/
-│       ├── core/              # Scoring, 9 gates, SSRF security, integrity, provenance, PII, deadlines/ICS, SQLite+FTS5, eval_trust suite
+│       ├── core/              # Scoring, 9 gates, SSRF security, integrity, provenance, eligibility, analytics, PII, deadlines/ICS, SQLite+FTS5, eval_trust suite
 │       ├── ai/                # Harness-only status/detection + untrusted-text fencing + JSON parsing
 │       ├── providers/         # Concurrent ATS/board fetcher, robots.txt gate, IP-pinned redirects, liveness
 │       ├── docgen/            # LaTeX CV/resume/cover generation + ATS text check + contentSha256 provenance
@@ -159,14 +163,15 @@ ApplyOS/
 ├── templates/                 # ATS-safe LaTeX templates
 ├── tools/                     # Python parity, link, spec, and security CI guards
 ├── docs/
-│   ├── strategy/              # Product vision, Candimark naming audit, competitive analysis
-│   ├── architecture/          # System design, repo structure, tech stack, agents & skills
+│   ├── redesign/              # Current-state audit, ADR-0016 analysis, agent ecosystem & roadmap
+│   ├── strategy/              # Product vision, naming audit, competitive analysis
+│   ├── architecture/          # System design, ADRs, repo structure, tech stack, agents & skills
 │   ├── quality/               # Accuracy, evaluation & security architecture
 │   ├── roadmap/               # P0–P4 implementation roadmap
 │   ├── guides/                # Harness setup guide (OpenCode, Claude Code, Codex, Antigravity, Droid)
-│   ├── v2/                    # ADRs, parity matrix, security audit, licensing, benchmarks, folder map
+│   ├── v2/                    # Parity matrix, security audit, licensing, benchmarks, folder map
 │   └── archive/v1-history/    # Preserved v1 phase & audit history
-├── .agents/                   # Open Agent Skills hub + MCP config
+├── .agents/ .mcp.json         # Open Agent Skills hub + MCP config
 ├── .claude/ .opencode/ .antigravitycli/ .codex/ .factory/
 └── input/ output/ workspace/  # Your personal data (local & gitignored)
 ```
@@ -191,7 +196,7 @@ koorpu ai-status   # Reports mode="harness", api_key_required=false, and detecte
 
 ### Strategy, Architecture & Quality (v2 Redesign)
 - **Product Vision:** [docs/strategy/PRODUCT-VISION.md](docs/strategy/PRODUCT-VISION.md)
-- **Brand Naming Audit (`Candimark`):** [docs/strategy/BRAND-NAMING-AUDIT.md](docs/strategy/BRAND-NAMING-AUDIT.md)
+- **Brand Naming Audit (`Koorpu`, prior `Candimark` audit):** [docs/redesign/NAMING-AND-RESEARCH.md](docs/redesign/NAMING-AND-RESEARCH.md) · [docs/strategy/BRAND-NAMING-AUDIT.md](docs/strategy/BRAND-NAMING-AUDIT.md)
 - **Competitive Analysis (vs `career-ops` & peers):** [docs/strategy/COMPETITIVE-ANALYSIS.md](docs/strategy/COMPETITIVE-ANALYSIS.md)
 - **System Architecture:** [docs/architecture/SYSTEM-ARCHITECTURE.md](docs/architecture/SYSTEM-ARCHITECTURE.md)
 - **Proposed Repository Structure:** [docs/architecture/REPOSITORY-STRUCTURE.md](docs/architecture/REPOSITORY-STRUCTURE.md)

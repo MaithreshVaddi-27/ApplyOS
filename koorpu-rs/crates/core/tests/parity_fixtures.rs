@@ -402,3 +402,26 @@ fn tracker_header_must_be_canonical_columns_in_order() {
     assert_eq!(rows[0].status, "no_response");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn koorpu_eval_corpus_files_parse_cleanly() {
+    let corpus_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join("..")
+        .join("..")
+        .join("koorpu")
+        .join("evals")
+        .join("corpus");
+    let manifest_raw = std::fs::read_to_string(corpus_dir.join("MANIFEST.json"))
+        .expect("koorpu/evals/corpus/MANIFEST.json must exist");
+    let manifest: serde_json::Value =
+        serde_json::from_str(&manifest_raw).expect("MANIFEST.json must be valid JSON");
+    assert!(manifest.is_object(), "manifest must be a JSON object");
+    for name in ["dedupe.json", "documents.json", "gates.json", "ranking.json"] {
+        let raw = std::fs::read_to_string(corpus_dir.join(name))
+            .unwrap_or_else(|e| panic!("missing corpus file {name}: {e}"));
+        let parsed: serde_json::Value =
+            serde_json::from_str(&raw).unwrap_or_else(|e| panic!("invalid JSON in {name}: {e}"));
+        assert!(!parsed.is_null(), "corpus file {name} must not be null");
+    }
+}

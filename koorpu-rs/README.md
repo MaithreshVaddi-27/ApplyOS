@@ -1,30 +1,33 @@
-# Koorpu Rust Workspace (`koorpu`)
+# Koorpu Rust Workspace (`koorpu-rs`)
 
-Native cross-platform Rust implementation alongside `koorpu/`, designed for maximum product quality and extensibility:
+Native cross-platform Rust implementation alongside `koorpu/`, designed for low memory, fast cold start, and zero API-key lock-in:
 
-- Single static native binary (`~8.7 MB`, `<5 ms` startup, zero JS/Python runtime prerequisite)
-- Embedded **SQLite + FTS5** store (`applyos-core`) with automatic migration from `workspace/seen_jobs.json`, CSV import, and formula-safe 14-column CSV export (`tracker export`)
-- Native async **16/16 ATS/board providers** (`--boards all`) + live posting `detail` hydration (`apply --fetch` / `detail <url>`) + external `--format json` portal CLI plugin bridge
-- `upskill` missing-skill demand analytics ranked against `profile.json`
-- Existing-LaTeX auto-detection (`lualatex`, `xelatex`, `pdflatex` across MacTeX, TeX Live, TinyTeX, MiKTeX) with `pdflatex` adaptation, `moderncv` / standalone `article` templates, and `pdftotext` ATS check (`applyos-docgen`)
-- Split-pane **interactive keyboard TUI** powered by `ratatui` with live `/` FTS5 search and `f` status filters (`applyos-tui`)
-- Full `--global` & `--project` CLI + AI-runtime skill/agent installer (`applyos-cli`)
+- Single stripped native binary (`6.1 MB`, `<10 ms` cold start, zero JS/Python runtime prerequisite for core CLI/TUI/MCP)
+- Embedded **SQLite WAL + FTS5** store (`koorpu-core`) with deterministic `export-seen` / `import-seen` bridging `workspace/seen_jobs.json`, CSV import, and formula-safe 14-column CSV export (`tracker export`)
+- Auditable SHA-256 **`eligibility`** evidence records, local zero-telemetry **`analytics`**, prompt-injection **`guard`**, claim **`provenance`**, and reversible **`pii`** scrubbing
+- Native async **16/16 ATS/board providers** (`koorpu-providers`) with DNS-gated IP-pinned SSRF protection, bounded `robots.txt` cache, and live posting `detail` hydration
+- Existing-LaTeX auto-detection (`lualatex`, `xelatex`, `pdflatex`) with `moderncv` / standalone `article` templates and `pdftotext` ATS check (`koorpu-docgen`)
+- Harness-only AI detection & untrusted-text fencing (`koorpu-ai`) — zero API keys required
+- Split-pane **interactive keyboard TUI** powered by `ratatui` with live `/` FTS5 search and `f` status filters (`koorpu-tui`)
+- Native **MCP `2025-11-25` stdio server** with **10 annotated read-only tools** (`koorpu mcp`) + full `--global` & `--project` CLI (`koorpu-cli`)
 
 ## Crates
 
 | Crate | Responsibility |
 |---|---|
-| `crates/core` | Cross-platform paths, AI runtime targets, SQLite + FTS5 storage + safe CSV export, `framework/scoring.json` evaluator, existing-LaTeX discovery & safe compilation |
-| `crates/providers` | 16 native ATS/board fetchers (`ats`, `boards`, `enterprise`), `fetch_posting_detail`, official domain validator (SSRF/lookalike guard), and external `--format json` plugin runner |
-| `crates/docgen` | Profile schema, claim traceability, LaTeX escaping, `moderncv` / `article` / custom template renderer, `pdftotext` ATS verification |
+| `crates/core` | Cross-platform paths, AI runtime targets, SQLite WAL + FTS5 storage, `framework/scoring.json` evaluator, `analytics`, `eligibility`, `integrity`, `provenance`, `pii`, `deadlines`/`ics` |
+| `crates/ai` | Harness detection, zero-key status, untrusted-text fencing |
+| `crates/providers` | 16 native ATS/board fetchers (`ats`, `boards`, `enterprise`), `fetch_posting_detail`, bounded `robots.txt` gate, SSRF IP-pinned redirects |
+| `crates/docgen` | Profile schema (incl. `working_languages`), claim traceability, LaTeX escaping, templates, `pdftotext` ATS verification |
 | `crates/tui` | Interactive `ratatui` pipeline + shortlist UI |
-| `crates/cli` | `clap` binary (`koorpu`) preserving `applyos <cmd> --format json` |
+| `crates/cli` | Single `koorpu` binary (CLI, `analytics`, `eligibility`, `export-seen`, `import-seen`, `ops`, wizard, 10-tool MCP server) |
 
 ## Building & Installing
 
 ```bash
 cd koorpu-rs
-cargo test --workspace
-cargo build --release -p applyos-cli
+cargo test --locked --workspace
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo build --locked --release -p koorpu-cli
 cargo install --locked --path crates/cli
 ```

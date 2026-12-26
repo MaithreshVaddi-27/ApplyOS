@@ -1,4 +1,4 @@
-//! Harness-first AI integration & untrusted-content safety layer for Candimark / ApplyOS v2.
+//! Harness-first AI integration & untrusted-content safety layer for Koorpu.
 //!
 //! Design commitments:
 //! - **Harness-only AI (zero API keys, zero billing):** Reasoning, tailoring, cover letters,

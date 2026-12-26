@@ -31,7 +31,8 @@ everything you need to operate the framework.
 `applyos <command> [flags] --format json`. One command, one flag vocabulary, JSON output as the
 contract, and no runtime-specific branching in the core or the specs. See
 [docs/design/public-api.md](docs/design/public-api.md) §2.1. Workflows below run through the specs;
-`applyos scrape | rank | apply | tracker | doctor | contract` run through the engine.
+`applyos scrape | rank | apply | tracker | doctor | contract` run through the engine, and the native
+Rust binary exposes `koorpu scrape | rank | apply | tracker | analytics | eligibility | export-seen | import-seen | guard | provenance | pii | deadlines | ics | doctor | mcp`.
 
 **Slash-command routing table (works in every runtime).** When the user invokes one of these,
 read the canonical spec file and follow it exactly. Never paraphrase or shortcut the workflow.

@@ -6,11 +6,11 @@ mod wizard;
 use anyhow::Result;
 use koorpu_ai::harness_status;
 use koorpu_core::{
-    atomic_write, collapse_plan, compute_dedupe_key, contains_word_ascii, detect_board_host,
-    detect_latex_engines, evaluate_posting_with_judgment, parse_judgment_by_url, resolve_paths,
-    resolve_runtime_targets, verification_info, ApplyosStore, Candidate, CollapseRow,
-    EvaluationResult, InstallScope, JudgmentInput, LatexEngineKind, ScoringModel, StoredPosting,
-    TrackerEntry,
+    atomic_write, build_eligibility_records, collapse_plan, compute_dedupe_key,
+    compute_funnel_summary, contains_word_ascii, detect_board_host, detect_latex_engines,
+    evaluate_posting_with_judgment, parse_judgment_by_url, resolve_paths, resolve_runtime_targets,
+    verification_info, ApplyosStore, Candidate, CollapseRow, EvaluationResult, InstallScope,
+    JudgmentInput, LatexEngineKind, ScoringModel, StoredPosting, TrackerEntry,
 };
 use koorpu_docgen::{
     build_application_pack, build_document_manifest, build_interview_prep, compile_with_existing_latex, validate_profile_value, verify_pdf_ats,
@@ -327,6 +327,25 @@ enum Commands {
         description: String,
         #[arg(long)]
         out: Option<PathBuf>,
+    },
+    /// Compute local, zero-telemetry application funnel analytics from the SQLite tracker.
+    Analytics,
+    /// Deterministically export stored postings to schemaVersion-1 `seen_jobs.json`.
+    ExportSeen {
+        #[arg(long)]
+        output: Option<PathBuf>,
+    },
+    /// Import a `seen_jobs.json` snapshot into the SQLite WAL/FTS5 store.
+    ImportSeen {
+        #[arg(long)]
+        input: PathBuf,
+    },
+    /// Inspect auditable SHA-256 eligibility evidence records for a stored posting.
+    Eligibility {
+        #[arg(long = "ref")]
+        ref_url: String,
+        #[arg(long)]
+        profile: Option<PathBuf>,
     },
     /// Show configured AI provider, budget caps, and offline fallback status (never prints secrets).
     AiStatus,
@@ -865,7 +884,7 @@ async fn main() -> Result<()> {
                 ctc_floor: ctc_floor.or(prof.ctc_floor),
                 notice_period_days: notice_period.or(prof.notice_period_days),
                 timezone: timezone.or(prof.timezone),
-                ..Default::default()
+                working_languages: prof.working_languages,
             };
             let rows = if query.trim() == "*" || query.trim().is_empty() {
                 store.list_postings(limit).unwrap_or_default()
@@ -1174,7 +1193,7 @@ async fn main() -> Result<()> {
                     ctc_floor: ctc_floor.or(prof.ctc_floor),
                     notice_period_days: notice_period.or(prof.notice_period_days),
                     timezone: timezone.clone().or_else(|| prof.timezone.clone()),
-                    ..Default::default()
+                    working_languages: prof.working_languages.clone(),
                 };
                 let item_judgment = judgment_single.as_ref().or_else(|| judgment_by_url.get(&item.ref_url));
                 let mut eval = evaluate_posting_with_judgment(&role_title, &item.description, item_loc.as_deref(), None, None, &cand, &model, item_judgment);
@@ -1516,6 +1535,12 @@ async fn main() -> Result<()> {
         }
         Commands::Doctor => {
             let runtimes = resolve_runtime_targets(paths.is_global, &cwd, &home);
+            let mut runtime_targets: Vec<PathBuf> = Vec::new();
+            for t in &runtimes {
+                if !runtime_targets.contains(&t.skills_dir) {
+                    runtime_targets.push(t.skills_dir.clone());
+                }
+            }
             let latex = detect_latex_engines(None);
             let store = ApplyosStore::open(&paths.db_path)?;
             let ai_status = harness_status();
@@ -1529,9 +1554,104 @@ async fn main() -> Result<()> {
                 "salaryData": cwd.join("salary_data.json").exists(),
                 "ai": ai_status,
                 "today": today_iso(),
-                "runtimeTargets": runtimes.iter().map(|t| t.skills_dir.clone()).collect::<Vec<_>>(),
+                "runtimeTargets": runtime_targets,
             });
             println!("{}", serde_json::to_string_pretty(&summary)?);
+        }
+        Commands::Analytics => {
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let entries = store.list_tracker(None)?;
+            let summary = compute_funnel_summary(&entries);
+            if cli.format == "json" {
+                println!("{}", serde_json::to_string_pretty(&summary)?);
+            } else {
+                println!(
+                    "Application funnel (local, zero-telemetry): {} total, {} responded ({:.1}% response rate), {} interview/beyond ({:.1}% interview rate)",
+                    summary.total_applications,
+                    summary.responded,
+                    summary.response_rate * 100.0,
+                    summary.interview_or_beyond,
+                    summary.interview_rate * 100.0,
+                );
+            }
+        }
+        Commands::ExportSeen { output } => {
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let target = output.unwrap_or_else(|| paths.workspace_dir.join("seen_jobs.json"));
+            let count = store.export_seen_json(&target)?;
+            if cli.format == "json" {
+                println!("{}", serde_json::to_string_pretty(&serde_json::json!({
+                    "path": target,
+                    "exported": count,
+                    "schemaVersion": 1,
+                }))?);
+            } else {
+                println!("Exported {count} posting(s) to {}", target.display());
+            }
+        }
+        Commands::ImportSeen { input } => {
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let count = store.import_seen_json(&input)?;
+            if cli.format == "json" {
+                println!("{}", serde_json::to_string_pretty(&serde_json::json!({
+                    "path": input,
+                    "imported": count,
+                }))?);
+            } else {
+                println!("Imported {count} posting(s) from {}", input.display());
+            }
+        }
+        Commands::Eligibility { ref_url, profile } => {
+            let store = ApplyosStore::open(&paths.db_path)?;
+            let item = store
+                .find_posting_by_url(&ref_url)?
+                .ok_or_else(|| anyhow::anyhow!("posting not found: {ref_url}"))?;
+            let model = find_scoring_model(&cwd);
+            let prof = load_profile_or_default(profile, &paths.profile_dir)?;
+            let cand = Candidate {
+                stage: prof.stage.unwrap_or_else(|| "experienced".into()),
+                skills: prof.skills,
+                locations: prof.location.into_iter().collect(),
+                grad_year: prof.grad_year.or(prof.graduation_year),
+                stipend_floor: prof.stipend_floor,
+                ctc_floor: prof.ctc_floor,
+                notice_period_days: prof.notice_period_days,
+                timezone: prof.timezone,
+                working_languages: prof.working_languages,
+            };
+            let ev = evaluate_posting_with_judgment(
+                &item.title,
+                &item.description,
+                item.location.as_deref(),
+                item.posted_date.as_deref(),
+                None,
+                &cand,
+                &model,
+                None,
+            );
+            let checked_at = chrono::Utc::now().to_rfc3339();
+            let records = build_eligibility_records(
+                &item.id,
+                &model.scoring_version,
+                &item.url,
+                &item.description,
+                &ev.gates,
+                false,
+                &checked_at,
+            );
+            if cli.format == "json" {
+                println!("{}", serde_json::to_string_pretty(&serde_json::json!({
+                    "posting": { "id": item.id, "title": item.title, "company": item.company, "url": item.url },
+                    "pass": ev.pass,
+                    "score": ev.score,
+                    "eligibilityRecords": records,
+                }))?);
+            } else {
+                println!("Eligibility evidence for {} — {} (score {:.0}):", item.title, item.company, ev.score);
+                for r in &records {
+                    println!("  [{:?} · {:?}] {} — {}", r.verdict, r.status, r.field, r.evidence_quote.as_deref().unwrap_or("(no quote)"));
+                }
+            }
         }
         Commands::Guard { file } => {
             ops::cmd_guard(&file, &cli.format)?;

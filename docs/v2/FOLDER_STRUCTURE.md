@@ -20,7 +20,7 @@ ApplyOS/
 ├── templates/                 # ATS-safe LaTeX templates
 ├── tools/                     # Python CI verification, spec parity, and security guards
 ├── docs/
-│   ├── strategy/              # Product vision, Candimark naming audit, competitive analysis
+│   ├── strategy/              # Product vision, prior naming audit, competitive analysis
 │   ├── architecture/          # System architecture, repo structure, tech stack, agent/skill design
 │   ├── quality/               # Accuracy/evaluation, security & privacy architecture
 │   ├── roadmap/               # P0–P4 implementation roadmap

@@ -108,20 +108,13 @@ Additional fresh candidates screened live via web search (2026-12-26):
 4. Run full verification: Python 693 tests, TS 929 tests, Rust workspace `cargo test` + `clippy -D warnings`, `security_guards.py`, `spec_parity.py`, `check_links.py`.
 5. Rename GitHub repo last (GitHub automatically redirects old clone URLs) and update local `git remote set-url origin ...`.
 
-### Recommendation: **Candimark** (one winner)
+### Final Decision (2026-12-26, Owner-Approved): **`Koorpu`**
 
-- It was already user-selected 2026-12-20 as the working brand; today's
-  independent checks strengthen it: zero GitHub name collisions, all three
-  package registries free, `.dev/.org/.app` apparently available, and the
-  strongest relevance/extensibility (`candimark discover|evaluate|prepare|track`).
-- **Vettora is rejected on evidence**, not taste: direct same-category GitHub
-  projects (resume screening, interview proctoring) plus every major TLD
-  registered. Adopting it would buy SEO/trademark confusion in exactly the
-  category the product competes in.
-- **Honesty constraint:** web/registry checks cannot establish global
-  uniqueness or registrability. Before any rename: IP India + WIPO Global
-  Brand DB + USPTO searches in Nice Classes 9/35/42 (plus Class 5 phonetic
-  check for *Candid/Kandid*), registrar purchase of `.dev` (pitch TLD) —
-  `.com` is taken, price/aftermarket unknown — and trademark counsel review.
-  Repo/crate/binary rename stays one atomic, separately-approved commit
-  (existing policy in BRAND-NAMING-AUDIT §6).
+- **Selected brand:** **`Koorpu`** (`KOOR-poo`, Telugu: కూర్పు — *craft, well-assembled composition*).
+- **Why `Koorpu` beat `Candimark` (prior working pick):**
+  1. **7/8 exact-handle availability** live (GitHub org/user, crates.io, npm, PyPI, `.dev`, `.org`, `.app` all 404; only `.com` taken).
+  2. **Lower phonetic/trademark risk** — avoids the crowded `Candi-`/`Candid`/`Kandid` stem (Class 5 + HR/ATS adjacency).
+  3. **Stronger product fit & CLI feel** — candidate-owned craft (not an HR grading tool), crisp 6-char verb prefix (`koorpu rank`, `koorpu mcp`), already renamed across `koorpu-rs/`, `koorpu/`, binary, and MCP tools.
+- **Pair abstract name with clear positioning everywhere:** *"Koorpu — local-first, evidence-verified career intelligence."*
+- **Historical note:** `Candimark` remains documented in the comparison tables above and in [BRAND-NAMING-AUDIT.md](../strategy/BRAND-NAMING-AUDIT.md) for decision provenance.
+- **Formal check still open:** IP India + WIPO Global Brand DB + USPTO searches in Nice Classes 9/35/42.

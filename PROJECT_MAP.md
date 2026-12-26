@@ -36,7 +36,7 @@ flowchart LR
     tracker --> report["/html-report\ndashboard"]
     subgraph engine["koorpu-rs/ native Rust core"]
         escrape["scrape"] --> erank["rank / guard / provenance"] --> eapply["apply / deadlines / ics"]
-        erank --> emcp["mcp (9 tools) / tui / ai-status"]
+        erank --> emcp["mcp (10 tools) / tui / ai-status"]
     end
     engine -.-> scrape
     emcp -.-> tui["ratatui TUI + harness MCP"]
@@ -106,7 +106,7 @@ holds the runnable Bun CLIs that touch the job boards.
 | `tools/` | Python tooling: `rank_state.py` (state engine), `security_guards.py`, `verify_pdf.py`, `lint_skills.py`, `robots_check.py`, `check_links.py` |
 | `tests/` | The Python test suite pinning the contracts above |
 | `scripts/` | `bootstrap.sh` / `bootstrap.ps1` (one-command setup), `check.sh` / `check.ps1` (one-command verification), `hybrid-smoke.sh` / `hybrid-smoke.ps1` (isolated binary smoke, mirrored) |
-| `docs/` | `strategy/` (vision, `Candimark` naming audit, competitive audit), `architecture/` (system, repo structure, tech stack, agents/skills, ADRs), `quality/` (accuracy & security), `roadmap/`, `guides/` (`HARNESS-SETUP.md`), `v2/`, and `archive/v1-history/` |
+| `docs/` | `redesign/` (current audit, ADR-0016, `Koorpu` naming & roadmap), `strategy/` (vision, prior naming audit, competitive audit), `architecture/` (system, repo structure, tech stack, agents/skills, ADRs), `quality/` (accuracy & security), `roadmap/`, `guides/` (`HARNESS-SETUP.md`), `v2/`, and `archive/v1-history/` |
 | `tools/salary_lookup.py` + `salary_data.json` (you create, at the repo root) | Salary benchmarking; `salary_data.example.json` at the root is the starter. Invocation is `python tools/salary_lookup.py …` (`/setup`, `/apply`, permission allowlists pin this path) |
 
 ## Who writes where (quick reference)

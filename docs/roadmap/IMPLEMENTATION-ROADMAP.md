@@ -1,9 +1,9 @@
 # Implementation Roadmap & Migration Plan
 
-> **Current Execution Stage:** **`P0 IN PROGRESS`** *(Working brand selected: **`Candimark`** — repo rename deferred until live registry/trademark clearance; Homebrew (`brew`) enabled for macOS & Linux)*  
+> **Current Execution Stage:** **`P0/P1 IN PROGRESS`** *(Final brand selected: **`Koorpu`** — renamed across repo, crates, binary, and MCP tools; Homebrew (`brew`) enabled for macOS & Linux)*  
 > ```
 > RECONNAISSANCE ✓ → COMPETITIVE AUDIT ✓ → BRAND DISCOVERY ✓ → PRODUCT DESIGN ✓ → ARCHITECTURE ✓
->     → [ APPROVAL: Candimark + Brew + P0 ] → P0 HARDENING → RESTRUCTURING → IMPLEMENTATION → VALIDATION → RELEASE
+>     → [ APPROVAL: Koorpu + Brew + P0 ] → P0 HARDENING → RESTRUCTURING → IMPLEMENTATION → VALIDATION → RELEASE
 > ```
 > **Safety Rule:** No destructive Git operations, permanent GitHub repo rename, remote URL changes, or `git mv` restructuring occur during P0. All P0 bug fixes happen in place on branch `v2`.
 
@@ -14,7 +14,7 @@
 ### P0 — Pre-Restructure Hardening, Decisions & Correctness *(Immediate Gate)*
 *Goal: Eliminate verified bugs and drift in place while locks/approvals are finalized — small, easily bisectable commits on branch `v2`.*
 
-- [x] **Decision Gate (Human):** Working brand selected as **`Candimark`** (pending live registry/domain/IP India/WIPO/USPTO clearance before renaming repo/crates); **Homebrew (`brew`)** enabled for macOS & Linux in `scripts/bootstrap.sh` (`--install-deps` + hints) and planned tap/formula in P4; **harness-only AI** locked in (`OpenCode`, `Claude Code`, `Codex CLI`, `Antigravity CLI`, `Factory Droid` via MCP — no paid API keys, no small local Ollama models).
+- [x] **Decision Gate (Human):** Final brand locked as **`Koorpu`** (`KOOR-poo`, Telugu: కూర్పు — craft, well-assembled composition; formal IP India/WIPO/USPTO Nice 9/35/42 check remains an external follow-up); **Homebrew (`brew`)** enabled for macOS & Linux in `scripts/bootstrap.sh` (`--install-deps` + hints) and planned tap/formula in P4; **harness-only AI** locked in (`OpenCode`, `Claude Code`, `Codex CLI`, `Antigravity CLI`, `Factory Droid` via MCP — no paid API keys, no small local Ollama models).
 - [x] **Fix `integrity.rs` UTF-8 panics:** Replaced byte-offset slicing with char-boundary-safe helpers + multi-byte/case-expansion regression tests.
 - [x] **Simplify `applyos-ai` to zero-key harness safety layer:** Removed paid API-key HTTP/Ollama plumbing (`reqwest`/`tokio` dropped from `applyos-ai`); kept `harness_status()`, `detect_harnesses()`, case-insensitive `fence_untrusted_text()`, and `parse_structured_json()`.
 - [x] **Fix `pii.rs` edge cases:** Collision-free placeholder allocation + ISO date/timestamp false-positive guard + regression tests.

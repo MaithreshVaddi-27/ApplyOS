@@ -3,9 +3,9 @@ use crate::{compute_skill_gaps, find_scoring_model, load_profile_or_default};
 use anyhow::Result;
 use applyos_ai::harness_status;
 use applyos_core::{
-    audit_provenance_markdown_with_base, detect_latex_engines, evaluate_posting_with_judgment,
-    filter_closing_soon, parse_judgment_by_url, resolve_runtime_targets, scan_posting_integrity,
-    ApplyosStore, Candidate, ResolvedPaths,
+    audit_provenance_markdown_with_base, build_eligibility_records, detect_latex_engines,
+    evaluate_posting_with_judgment, filter_closing_soon, parse_judgment_by_url,
+    resolve_runtime_targets, scan_posting_integrity, ApplyosStore, Candidate, ResolvedPaths,
 };
 use applyos_docgen::build_interview_prep;
 use serde_json::{json, Value};
@@ -230,6 +230,7 @@ fn call_tool(name: &str, args: &Value, paths: &ResolvedPaths, cwd: &Path) -> Res
             } else {
                 store.search_fts(query.trim(), limit).unwrap_or_default()
             };
+            let checked_at = chrono::Utc::now().to_rfc3339();
             let scored: Vec<Value> = rows
                 .into_iter()
                 .map(|p| {
@@ -243,7 +244,20 @@ fn call_tool(name: &str, args: &Value, paths: &ResolvedPaths, cwd: &Path) -> Res
                         &model,
                         judgment_by_url.get(&p.url),
                     );
-                    json!({ "posting": p, "evaluation": ev })
+                    let eligibility_records = build_eligibility_records(
+                        &p.id,
+                        &model.scoring_version,
+                        &p.url,
+                        &p.description,
+                        &ev.gates,
+                        false,
+                        &checked_at,
+                    );
+                    json!({
+                        "posting": p,
+                        "evaluation": ev,
+                        "eligibilityRecords": eligibility_records
+                    })
                 })
                 .collect();
             Ok(json!({ "count": scored.len(), "results": scored }))

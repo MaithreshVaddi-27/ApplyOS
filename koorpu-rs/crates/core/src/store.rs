@@ -535,7 +535,11 @@ impl ApplyosStore {
             let posted_date = entry.get("posted_date").and_then(Value::as_str).map(ToString::to_string);
             let description = entry.get("description").and_then(Value::as_str).unwrap_or("").to_string();
             let rank_score = entry.get("rank_score").and_then(Value::as_f64);
-            let verdict = entry.get("verdict").and_then(Value::as_str).map(ToString::to_string);
+            let verdict = entry
+                .get("rank_verdict")
+                .or_else(|| entry.get("verdict"))
+                .and_then(Value::as_str)
+                .map(ToString::to_string);
             self.upsert_posting(&StoredPosting {
                 id: key.clone(),
                 dedupe_key: key.clone(),
@@ -657,7 +661,7 @@ impl ApplyosStore {
                     .and_then(serde_json::Number::from_f64)
                     .map_or(Value::Null, Value::Number),
             );
-            obj.insert("verdict".into(), verdict.map_or(Value::Null, Value::String));
+            obj.insert("rank_verdict".into(), verdict.map_or(Value::Null, Value::String));
             obj.insert("deadline".into(), deadline.map_or(Value::Null, Value::String));
             seen.insert(dedupe_key, Value::Object(obj));
             count += 1;
@@ -922,6 +926,13 @@ mod tests {
         let alpha = reloaded.find_posting_by_url("https://a.example/1").unwrap().unwrap();
         assert_eq!(alpha.company, "Alpha");
         assert_eq!(alpha.rank_score, Some(90.0));
+        assert_eq!(alpha.verdict.as_deref(), Some("Strong Fit"));
+        let exported_json: Value = serde_json::from_slice(&b1).unwrap();
+        assert_eq!(
+            exported_json["seen"]["https://a.example/1"]["rank_verdict"].as_str(),
+            Some("Strong Fit"),
+            "export_seen_json must use canonical rank_verdict from framework/seen_store.schema.json"
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 

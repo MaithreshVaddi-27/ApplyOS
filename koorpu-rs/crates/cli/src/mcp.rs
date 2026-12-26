@@ -1,5 +1,5 @@
 use crate::ops::collect_deadline_rows;
-use crate::{compute_skill_gaps, find_scoring_model, load_profile_or_default};
+use crate::{compute_skill_gaps, load_profile_or_default};
 use anyhow::Result;
 use koorpu_ai::harness_status;
 use koorpu_core::{
@@ -179,6 +179,41 @@ fn tool_definitions() -> Value {
     ])
 }
 
+/// Constrain an optional caller-supplied `profile` path to stay inside the
+/// active workspace (`cwd`) or `profile_dir`, preventing arbitrary file reads
+/// via MCP tool arguments.
+fn validate_mcp_profile_path(
+    raw: Option<&str>,
+    cwd: &Path,
+    profile_dir: &Path,
+) -> Result<Option<std::path::PathBuf>> {
+    let Some(raw) = raw.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(None);
+    };
+    let candidate = Path::new(raw);
+    let resolved = if candidate.is_absolute() {
+        candidate.to_path_buf()
+    } else {
+        cwd.join(candidate)
+    };
+    let canon = std::fs::canonicalize(&resolved)
+        .map_err(|_| anyhow::anyhow!("profile file not found or unreadable: {raw}"))?;
+    let allowed_roots = [
+        std::fs::canonicalize(cwd).ok(),
+        std::fs::canonicalize(profile_dir).ok(),
+    ];
+    let allowed = allowed_roots
+        .iter()
+        .flatten()
+        .any(|root| canon.starts_with(root));
+    if !allowed {
+        return Err(anyhow::anyhow!(
+            "profile path must reside inside the workspace or profile directory"
+        ));
+    }
+    Ok(Some(canon))
+}
+
 fn call_tool(name: &str, args: &Value, paths: &ResolvedPaths, cwd: &Path) -> Result<Value> {
     match name {
         "koorpu_doctor" => {
@@ -213,14 +248,15 @@ fn call_tool(name: &str, args: &Value, paths: &ResolvedPaths, cwd: &Path) -> Res
         "koorpu_rank" => {
             let query = args.get("query").and_then(Value::as_str).unwrap_or("*");
             let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(20).clamp(1, 100) as usize;
-            let max_age = args.get("maxAgeDays").and_then(Value::as_i64).unwrap_or(30).max(1);
+            let max_age = args.get("maxAgeDays").and_then(Value::as_i64).unwrap_or(30).clamp(1, 365);
 
             let store = ApplyosStore::open(&paths.db_path)?;
-            let model = find_scoring_model(cwd);
-            let prof_path = args
-                .get("profile")
-                .and_then(Value::as_str)
-                .map(std::path::PathBuf::from);
+            let model = crate::try_find_scoring_model(cwd).map_err(|e| anyhow::anyhow!(e))?;
+            let prof_path = validate_mcp_profile_path(
+                args.get("profile").and_then(Value::as_str),
+                cwd,
+                &paths.profile_dir,
+            )?;
             let prof = load_profile_or_default(prof_path, &paths.profile_dir).unwrap_or_default();
             let judgment_by_url = match args.get("judgmentByUrl") {
                 Some(v) => parse_judgment_by_url(v).map_err(|e| anyhow::anyhow!(e))?,
@@ -235,7 +271,7 @@ fn call_tool(name: &str, args: &Value, paths: &ResolvedPaths, cwd: &Path) -> Res
                 ctc_floor: prof.ctc_floor,
                 notice_period_days: prof.notice_period_days,
                 timezone: prof.timezone,
-                ..Default::default()
+                working_languages: prof.working_languages,
             };
             let rows = if query.trim() == "*" || query.trim().is_empty() {
                 store.list_postings(limit).unwrap_or_default()
@@ -266,13 +302,18 @@ fn call_tool(name: &str, args: &Value, paths: &ResolvedPaths, cwd: &Path) -> Res
                         &checked_at,
                     );
                     json!({
+                        "untrustedExternalContent": true,
                         "posting": p,
                         "evaluation": ev,
                         "eligibilityRecords": eligibility_records
                     })
                 })
                 .collect();
-            Ok(json!({ "count": scored.len(), "results": scored }))
+            Ok(json!({
+                "untrustedExternalContent": true,
+                "count": scored.len(),
+                "results": scored
+            }))
         }
         "koorpu_detail" => {
             let target = args
@@ -298,10 +339,11 @@ fn call_tool(name: &str, args: &Value, paths: &ResolvedPaths, cwd: &Path) -> Res
         "koorpu_upskill" => {
             let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(10).clamp(1, 50) as usize;
             let store = ApplyosStore::open(&paths.db_path)?;
-            let prof_path = args
-                .get("profile")
-                .and_then(Value::as_str)
-                .map(std::path::PathBuf::from);
+            let prof_path = validate_mcp_profile_path(
+                args.get("profile").and_then(Value::as_str),
+                cwd,
+                &paths.profile_dir,
+            )?;
             let prof = load_profile_or_default(prof_path, &paths.profile_dir).unwrap_or_default();
             let postings = store.list_postings(250).unwrap_or_default();
             let gaps = compute_skill_gaps(&postings, &prof.skills, limit);

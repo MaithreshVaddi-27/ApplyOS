@@ -1,23 +1,30 @@
 # Redesign — architecture & agent ecosystem (2026-12-26)
 
-Branch `redesign/architecture-agent-ecosystem` (created from `v2` @ `311dfee`;
-`v2` unchanged). This pack is the evidence-backed audit and proposal from the
-2026-12-26 mission. **No code restructuring or rename has been applied yet** —
-major implementation waits for approval of §"Decision needed" in
-[ARCHITECTURE-AND-MIGRATION.md](ARCHITECTURE-AND-MIGRATION.md).
+Branch `redesign/architecture-agent-ecosystem` (**HEAD `91c96d5`**; created from
+`v2` @ `311dfee`, `v2` unchanged). This pack is the evidence-backed audit,
+competitive analysis, architecture reassessment, and roadmap updated after the
+`5925a8b`…`91c96d5` P0 & **Koorpu** brand commits. **Research/planning stop
+gate active:** no further code edits, migrations, schema changes, or deletions
+will run until the checklist in
+[IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) §4 is approved.
 
-| Mission deliverable | Where it lives |
+| Deliverable | Canonical doc |
 |---|---|
-| 1. Complete repository audit | [AUDIT-2026-12-26.md](AUDIT-2026-12-26.md) |
-| 2. Competitor & technology research | [NAMING-AND-RESEARCH.md](NAMING-AND-RESEARCH.md) §1–2; full prior audit: [`docs/strategy/COMPETITIVE-ANALYSIS.md`](../strategy/COMPETITIVE-ANALYSIS.md) (2026-12-20, source-level) |
-| 3. Proposed architecture & folder tree | [ARCHITECTURE-AND-MIGRATION.md](ARCHITECTURE-AND-MIGRATION.md) §1–3 |
-| 4. Product roadmap & priorities | [ARCHITECTURE-AND-MIGRATION.md](ARCHITECTURE-AND-MIGRATION.md) §5 |
-| 5. Naming evaluation (≥10, incl. Vettora) | [NAMING-AND-RESEARCH.md](NAMING-AND-RESEARCH.md) §3 |
-| 6. Migration plan & ADRs | [ARCHITECTURE-AND-MIGRATION.md](ARCHITECTURE-AND-MIGRATION.md) §4, §6 (proposed ADR-0014/0015; existing ADR-0001…0013 in [`docs/architecture/adr/`](../architecture/adr/README.md)) |
-| 7. Agent compatibility matrix | [ARCHITECTURE-AND-MIGRATION.md](ARCHITECTURE-AND-MIGRATION.md) §3 |
-| 8. Implementation & test results | [AUDIT-2026-12-26.md](AUDIT-2026-12-26.md) §6 (baseline, executed) |
+| Current-state audit & HEAD `91c96d5` delta | [AUDIT-2026-12-26.md](AUDIT-2026-12-26.md) |
+| Competitor comparison & differentiation | [COMPETITOR_ANALYSIS.md](COMPETITOR_ANALYSIS.md) · [PRODUCT_RESEARCH.md](PRODUCT_RESEARCH.md) |
+| Naming evaluation (Koorpu selected; Vettora rejected) | [NAMING-AND-RESEARCH.md](NAMING-AND-RESEARCH.md) |
+| Target architecture, ADR-0016 re-evaluation & folder tree | [ARCHITECTURE_PROPOSAL.md](ARCHITECTURE_PROPOSAL.md) · [RUST-TS-PYTHON-DECISION.md](RUST-TS-PYTHON-DECISION.md) |
+| Agent ecosystem, MCP & multi-harness matrix | [AGENT_ECOSYSTEM.md](AGENT_ECOSYSTEM.md) |
+| Prioritised P0/P1/P2 roadmap | [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md) |
+| Implementation sequence, risks & approval checklist | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) |
+| Prior historical snapshots (preserved) | [ARCHITECTURE-AND-MIGRATION.md](ARCHITECTURE-AND-MIGRATION.md) · [P0-2-FINDINGS.md](P0-2-FINDINGS.md) |
 
-Ponytail note: most restructuring this mission asks for (Rust crates, thin
-adapters, scoring parity, Candimark audit) already landed in `v2` commits
-`524a22f`…`311dfee`. This pack consolidates and verifies it instead of
-re-doing it — a second rewrite would be the expensive, risky option.
+**Headline verdict (HEAD `91c96d5`):** Option B / **ADR-0016** (Rust canonical
+engine convergence) remains the right direction, with a **929-test TS deletion
+gate** (not 663). Major P0 items (MCP `2025-11-25` + annotations, `job-scraper`
+`<24 KB`, `EligibilityRecord`, `analytics.rs`, `working_languages`, Koorpu
+rename) are already committed, **but the `applyos/` → `koorpu/` rename left
+broken paths** in CI, bootstrap scripts, `boards.rs`, `enterprise.rs`,
+`main.rs`, and `skills.rs`, and two independent reviews uncovered targeted
+MEDIUM security/wiring issues that must be fixed in P0 before retiring any TS
+engine unit.

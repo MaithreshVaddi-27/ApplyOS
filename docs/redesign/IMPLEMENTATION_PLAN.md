@@ -1,61 +1,49 @@
-# Implementation Plan & Migration Strategy
+# Implementation Plan & Migration Strategy (@ HEAD `91c96d5`)
 
 **Date:** 2026-12-26  
-**Branch:** `redesign/architecture-agent-ecosystem`  
-**Status:** **STOP — AWAITING EXPLICIT USER APPROVAL.** No code, schema, skill frontmatter, or module deletion will be executed until approved.
+**Branch:** `redesign/architecture-agent-ecosystem` (**HEAD `91c96d5`**)  
+**Status:** **STOP — AWAITING EXPLICIT USER APPROVAL.** No code, schema, skill frontmatter, harness config, or module deletion will be executed until approved.
 
 ---
 
 ## 1. Execution Ground Rules (Non-Negotiable)
 
-1. **Preserve all work:** Never touch `v2`, never discard uncommitted changes on `redesign/architecture-agent-ecosystem`.
-2. **One bounded packet per commit:** Additive changes first, parity proof second, deletion **last** in its own revertible commit.
+1. **Preserve all work:** Never touch `v2`, never reset/overwrite existing commits (`5925a8b`…`91c96d5`).
+2. **One bounded packet per commit:** Fix first, prove parity second, delete **last** in its own revertible commit.
 3. **Zero schema/weight forks:** `framework/scoring.json` stays the single canonical weights source.
-4. **Raised ADR-0016 deletion gate:** Because `koorpu/` has **929 passing tests** (not 663), no TS engine module is deleted until its entire behavior surface is triaged into shared fixtures (`tests/fixtures/parity/`), Rust tests (`cargo test --locked`), or explicitly waived.
+4. **Raised ADR-0016 deletion gate:** Because `koorpu/` has **929 tests** (928 pass, 1 fail @ `lifecycle.test.ts:183`), no TS engine module is deleted until its entire behavior surface + `koorpu/evals/corpus/` are covered by Rust tests / shared parity fixtures or explicitly waived.
 5. **Mandatory verification before claiming green:**
    - `python3 -m unittest discover -s tests -t .`
-   - `python3 tools/security_guards.py && python3 tools/spec_parity.py`
-   - `cd applyos && bun test`
-   - `cargo test --manifest-path applyos-rs/Cargo.toml --locked --workspace` (run network-mock tests outside loopback-restricted sandboxes / in CI)
-   - `cargo clippy --manifest-path applyos-rs/Cargo.toml --locked --workspace --all-targets -- -D warnings`
+   - `python3 tools/security_guards.py && python3 tools/spec_parity.py && python3 tools/check_links.py`
+   - `cd koorpu && bun test`
+   - `cargo test --manifest-path koorpu-rs/Cargo.toml --locked --workspace` (run loopback mock tests outside sandbox / in CI)
+   - `cargo clippy --manifest-path koorpu-rs/Cargo.toml --locked --workspace --all-targets -- -D warnings`
 
 ---
 
 ## 2. Staged Rollout & Rollback Plan
 
-| Stage | Scope (Exact Files) | Verification Gate | Rollback Point |
-|---|---|---|---|
-| **M0 (Done)** | Redesign pack (`docs/redesign/*.md` — 6 canonical docs). | `python3 tools/check_links.py` | Delete new docs |
-| **M1 (P0-3)** | Commit/snapshot existing verified uncommitted P0 fixes (17 modified + 6 untracked skill dirs + ADR-0016) cleanly on `redesign/architecture-agent-ecosystem`. | 693 Python OK, 929 TS OK, Rust non-network crates OK, `security_guards.py` OK, `spec_parity.py` OK. | `git revert <m1>` |
-| **M2 (P0-1/2)** | `applyos-rs/crates/cli/src/mcp.rs` (`2025-11-25` negotiation + `annotations` + `title` on 9 tools); new root `.mcp.json`; add `mcp` block to `opencode.json`. | Live stdio MCP probe; `cargo test -p applyos-cli`; `python3 -m unittest tests.test_opencode_config`; `security_guards.py`. | `git revert <m2>` |
-| **M3 (P0-4)** | Unified authoritative store (`applyos-rs/crates/core/src/store.rs`, `ops.rs`): add deterministic `export`/`import` JSON snapshot + SQLite-only `deadlines` + 10× concurrent-write test. | Round-trip byte-identical export/import; `seen_store_cases.json` + `tracker_status_cases.json` cargo-green. | Keep JSON read path active behind flag |
-| **M4 (P1-1)** | ADR-0015 skill conformance: resolve `job-scraper` `name` vs folder decision; move deep reference prose to `.agents/skills/job-scraper/references/` (target <24 KB); document `cli-shared` ignore; CI `skills-ref` / `lint_skills.py`. | `tests/test_skill_mirrors.py`, `lint_skills.py` (with PyYAML), per-harness invocation smoke in `claude`/`codex`/`opencode`/`agy`. | `git revert <m4>` |
-| **M5 (P1-2)** | `framework/scoring.json` v2 (+ v1 compat reader), `applyos-rs/crates/core/src/scoring.rs`, `tools/spec_parity.py`, `tests/fixtures/parity/`. | Existing India/SWE suites unchanged + new non-SWE & non-English fixtures pass. | Keep v1 reader default |
-| **M6 (P1-3/4)** | `EligibilityRecord` re-fetch & quoted evidence + structured CV AST / fail-closed claim verifier (`docgen/`). | Synthetic hallucination mutation suite 100% caught; `verify_pdf.py` final-PDF check unchanged. | Feature flag off |
-| **M7 (P1-5/6)** | Opportunistic monolith splits (`scoring/`, `commands/`) + `.unwrap()` cleanup + ADR-0016 Wave-1 TS test triage → delete TS unit **only** in separate commit after 3-OS CI parity. | 3-OS CI green; binary ≤6.5 MB; `doctor` ≤0.15s; 0 non-test `.unwrap()` in split modules. | `git revert <delete-commit>` |
-| **M8 (P2)** | Refreshable employer index, local analytics, fuzz/property suite, optional localhost Web UI, scheduled `cargo audit`/`bun audit`, brand rename (separate counsel gate). | Per-feature acceptance criteria in [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md). | Per-feature flag / revert |
+| Stage | Status | Scope (Exact Files) | Verification Gate | Rollback Point |
+|---|---|---|---|---|
+| **M0** | **Done** | Redesign docs updated to HEAD `91c96d5` (`docs/redesign/*.md`). | `python3 tools/check_links.py` | `git checkout -- docs/redesign/` |
+| **M1 (Done)** | **Done (`5925a8b`…`91c96d5`)** | MCP `2025-11-25` + 10-tool annotations, `job-scraper` `<24 KB` + `name == dir`, `EligibilityRecord`, `analytics.rs`, `working_languages`, `export_seen_json`, Koorpu rename. | Python 693/0/7, `security_guards`, `spec_parity`, `check_links`. | Already committed |
+| **M2 (P0-1/2)** | **Pending Approval** | Fix stale `applyos/` paths (`.github/workflows/ci.yml`, `scripts/bootstrap.{sh,ps1}`, `boards.rs:793`, `enterprise.rs:682`, `main.rs:522-523`, `skills.rs:51`, `tests/test_bootstrap_scripts.py:24,77`); resolve `koorpu/apps/cli/tests/lifecycle.test.ts:183`. | `cargo test -p koorpu-providers --lib registry_yaml`; `cd koorpu && bun test` (929/929); `python3 -m unittest discover`. | `git revert <m2>` |
+| **M3 (P0-3/4)** | **Pending Approval** | Security fixes: `robots.rs:76,159-162,203-209` (UTF-8 panic + cache bounds), `integrity.rs:95-134,240-249` (CSS normalization), `mcp.rs` (`profile` path check, untrusted framing on `koorpu_rank`, `.clamp(1,365)`, replace `exit(1)` in `main.rs:510-516`), narrow `koorpu *` allowlist (`opencode.json:34`, `.claude/settings.json:29`), rename MCP key `"applyos"`→`"koorpu"`. | New regression tests in `koorpu-providers`, `koorpu-core`, `koorpu-cli`; `security_guards.py` OK. | `git revert <m3>` |
+| **M4 (P0-5)** | **Pending Approval** | Fix `store.rs::export_seen_json` schema parity (`"rank_verdict"` + missing fields); wire `export`/`import`/`analytics`/`eligibility` in CLI; populate `Candidate.working_languages` from profile loader. | Contract round-trip test vs `framework/contract.json` & `seen_store.schema.json`; CLI JSON envelope tests. | `git revert <m4>` |
+| **M5 (P1-1/2)** | Planned | `allowed-tools` policy across 7 substantive skills + 12 wrappers; `scoring.json` v2 (+ v1 compat reader) for domain/language/market generalization. | `lint_skills.py`, `test_skill_mirrors.py`, non-SWE & non-English parity fixtures, `spec_parity.py`. | `git revert <m5>` |
+| **M6 (P1-3/4)** | Planned | Live `EligibilityRecord` re-fetch & quoted evidence + structured CV AST / fail-closed claim verifier (`docgen/`). | Synthetic hallucination mutation suite 100% caught; `verify_pdf.py` final-PDF check unchanged. | Feature flag off |
+| **M7 (P1-5/6/7)** | Planned | Opportunistic monolith splits (`scoring/`, `commands/`) + `.unwrap()` cleanup + Rust `koorpu/evals/corpus/` runner + ADR-0016 Wave-1 TS test triage → delete TS unit **only** in separate commit after 3-OS CI green; MCP `2026-07-28` stateless adapter. | 3-OS CI green; binary ≤6.5 MB; `doctor` ≤0.15s; 0 non-test `.unwrap()` in split modules. | `git revert <delete-commit>` |
+| **M8 (P2)** | Planned | Refreshable employer index, local analytics dashboards, fuzz/property suite, optional localhost Web UI, scheduled `cargo audit`/`bun audit`, Koorpu trademark clearance. | Per-feature acceptance criteria in [PRODUCT_ROADMAP.md](PRODUCT_ROADMAP.md). | Per-feature flag / revert |
 
 ---
 
-## 3. Reconciling Disagreements & Unresolved Risks (Phase F: Review)
+## 3. Explicit Approval Checklist (Reply to Proceed)
 
-| # | Disagreement / Risk | Evidence | Resolution / Decision Needed |
-|---|---|---|---|
-| **R1** | **TS test count under-reported in ADR-0016** | `RUST-TS-PYTHON-DECISION.md` cites 663 TS tests; live `bun test` ran **929 passing tests** across 74 files. | Keep Option B (ADR-0016), but formally bind the deletion gate to the full 929-test surface. |
-| **R2** | **`job-scraper` naming break** | `name: scrape` ≠ dir `job-scraper`. Fixing `name: job-scraper` breaks `/scrape` muscle memory in Claude Code; renaming dir to `scrape` breaks OpenCode path IDs and spec refs. | **User decision needed:** (a) keep dir `job-scraper` + `name: job-scraper` (strict spec) with thin `/scrape` command alias in `.claude/commands/scrape.md`, or (b) rename dir to `scrape` across repo. *(Recommended: option a.)* |
-| **R3** | **Sandbox loopback failures in `applyos-providers`** | 7/24 unit tests fail inside network-restricted sandbox (`http://pub-a.ssrf-test.invalid:...`). | Confirm those 7 pass outside sandbox / in GitHub Actions CI before M7; consider marking mock-server tests cleanly. |
-| **R4** | **MCP `2025-11-25` vs `2026-07-28`** | Some current stdio hosts still speak `2025-11-25` (`initialize` handshake); `2026-07-28` is stateless-first. | Ship `2025-11-25` negotiation + annotations in M2 (zero breaking change); add `2026-07-28` stateless adapter in P1-7. |
-| **R5** | **Cross-harness independent review incomplete** | Built-in `research` subagents failed due to transient DNS outage (`daily-cloudcode-pa.googleapis.com`). | Run handoff prompts A & B in [AGENT_ECOSYSTEM.md](AGENT_ECOSYSTEM.md) §5 via `claude`/`codex`/`opencode` if desired before M2+. |
-| **R6** | **`allowed-tools` portability** | 24/44 skills include experimental `allowed-tools` in YAML frontmatter. | Keep only if verified ignored cleanly by Codex/OpenCode/Antigravity; otherwise migrate permissions exclusively to harness adapter configs. |
-| **R7** | **`applyos-rs` not on `$PATH`** | `.agents/mcp.json` runs bare `applyos-rs mcp`. | Document/automate install into `~/.cargo/bin` or `~/.local/bin` in bootstrap + add clear error hint in docs. |
+Before I modify any code, schema, skill frontmatter, harness config, or CI file, please confirm:
 
----
-
-## 4. Explicit Approval Checklist (Reply to Proceed)
-
-Before I modify any code, schema, skill frontmatter, or harness config, please confirm:
-
-1. **Approve P0 execution order (`M1 → M2 → M3`):** commit green baseline → MCP `2025-11-25` + annotations + `.mcp.json`/`opencode.json` → unified SQLite-authoritative store with JSON export/import?
-2. **`job-scraper` decision (`R2`):** Option **(a)** keep directory `job-scraper` + set `name: job-scraper` (strict `agentskills.io`) + preserve `/scrape` via existing `.claude/commands/scrape.md` *(recommended)*, or Option **(b)** rename directory to `scrape`?
-3. **ADR-0016 gate amendment (`R1`):** Confirm Option B remains approved with the **upgraded 929-test deletion gate**?
-4. **Optional cross-harness review (`R5`):** Proceed directly after approval, or run the handoff prompts in `claude`/`codex`/`opencode` first?
+1. **Approve P0 batch (`M2 → M3 → M4`):**
+   - `M2`: Fix stale `applyos/` paths + `lifecycle.test.ts:183` (update test to drop deleted engineering skills, OR restore those skills?).
+   - `M3`: Fix `robots.rs` UTF-8 panic/cache bounds, `integrity.rs` hidden-CSS bypasses, `mcp.rs` `profile` confinement/`exit(1)`/untrusted framing, narrow `koorpu *` allowlist to read-only subcommands, rename MCP key `"applyos"` → `"koorpu"`.
+   - `M4`: Fix `export_seen_json` contract schema drift and wire `analytics`, `eligibility`, `export`/`import`, and `working_languages` into CLI/profile loading.
+2. **Confirm ADR-0016 deletion gate:** Option B remains approved with the **929-test TS deletion gate + Rust `koorpu/evals/corpus/` runner**.
+3. **Confirm binary alias policy:** Keep `koorpu` as the sole binary in `koorpu-rs/crates/cli/Cargo.toml` (and update remaining `applyos` doc/test refs), OR re-add a temporary `applyos` compatibility alias for 1 release?

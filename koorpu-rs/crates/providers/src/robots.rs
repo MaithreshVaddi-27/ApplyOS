@@ -71,14 +71,23 @@ pub fn parse_robots(text: &str) -> RobotsRules {
     rules
 }
 
+fn hex_val(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
 fn percent_decode(s: &str) -> String {
     let bytes = s.as_bytes();
     let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(v);
+            if let (Some(hi), Some(lo)) = (hex_val(bytes[i + 1]), hex_val(bytes[i + 2])) {
+                out.push((hi << 4) | lo);
                 i += 3;
                 continue;
             }
@@ -161,6 +170,8 @@ pub fn looks_like_robots(text: &str) -> bool {
     false
 }
 
+const MAX_ROBOTS_CACHE_ENTRIES: usize = 256;
+
 fn cache() -> &'static Mutex<HashMap<String, (Instant, RobotsRules)>> {
     static CACHE: OnceLock<Mutex<HashMap<String, (Instant, RobotsRules)>>> = OnceLock::new();
     CACHE.get_or_init(|| Mutex::new(HashMap::new()))
@@ -219,7 +230,11 @@ pub async fn check_robots(_client: &Client, raw_url: &str) -> Result<(), String>
                 let mut body: Vec<u8> = Vec::new();
                 while body.len() < MAX_ROBOTS_BYTES {
                     match resp.chunk().await {
-                        Ok(Some(bytes)) => body.extend_from_slice(&bytes),
+                        Ok(Some(bytes)) => {
+                            let remaining = MAX_ROBOTS_BYTES - body.len();
+                            let take = bytes.len().min(remaining);
+                            body.extend_from_slice(&bytes[..take]);
+                        }
                         _ => break,
                     }
                 }
@@ -229,10 +244,22 @@ pub async fn check_robots(_client: &Client, raw_url: &str) -> Result<(), String>
                 }
                 parse_robots(&text)
             };
-            cache()
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .insert(origin.clone(), (Instant::now(), rules.clone()));
+            {
+                let mut map = cache().lock().unwrap_or_else(|e| e.into_inner());
+                if map.len() >= MAX_ROBOTS_CACHE_ENTRIES {
+                    map.retain(|_, (at, _)| at.elapsed() < ROBOTS_TTL);
+                }
+                if map.len() >= MAX_ROBOTS_CACHE_ENTRIES {
+                    if let Some(oldest_key) = map
+                        .iter()
+                        .min_by_key(|(_, (at, _))| *at)
+                        .map(|(k, _)| k.clone())
+                    {
+                        map.remove(&oldest_key);
+                    }
+                }
+                map.insert(origin.clone(), (Instant::now(), rules.clone()));
+            }
             rules
         }
     };
@@ -270,6 +297,12 @@ mod tests {
         // $ anchor: matches extension exactly, not longer URLs
         assert!(!allowed("User-agent: *\nDisallow: /*.pdf$\n", "/a/b.pdf"));
         assert!(allowed("User-agent: *\nDisallow: /*.pdf$\n", "/a/b.pdfx"));
+    }
+
+    #[test]
+    fn percent_decode_handles_non_ascii_without_panicking() {
+        assert_eq!(percent_decode("%aé"), "%aé");
+        assert_eq!(percent_decode("/jobs/%2F1"), "/jobs//1");
     }
 
     #[test]

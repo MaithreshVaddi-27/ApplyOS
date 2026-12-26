@@ -164,7 +164,7 @@ describe("standalone lifecycle (init / setup / report / skills)", () => {
     }
   });
 
-  test("bundles workflow skills, curated engineering skills, and read-only agents", () => {
+  test("bundles workflow skills and read-only agents", () => {
     const repo = findRepoRoot(import.meta.dir);
     expect(repo).not.toBeNull();
     const skills = discoverBundledSkills(repo!).map((s) => s.name);
@@ -175,10 +175,11 @@ describe("standalone lifecycle (init / setup / report / skills)", () => {
       "echo-traps",
       "posting-guard",
       "latex-toolchain",
-      "tdd",
-      "security-review",
-      "systematic-debugging",
-      "karpathy-guidelines",
+      "ghost-job-vetter",
+      "cover-letter-grounded",
+      "application-followup",
+      "career-switcher-map",
+      "non-swe-cv-check",
     ]) {
       expect(skills).toContain(required);
     }
@@ -191,13 +192,13 @@ describe("standalone lifecycle (init / setup / report / skills)", () => {
     // Verify pre-existing user-owned skills are preserved cleanly on collision.
     const tmp = mkdtempSync(join(tmpdir(), "applyos-collision-"));
     try {
-      const preExisting = join(tmp, ".claude", "skills", "tdd");
+      const preExisting = join(tmp, ".claude", "skills", "job-scraper");
       mkdirSync(preExisting, { recursive: true });
-      writeFileSync(join(preExisting, "SKILL.md"), "# User custom TDD\n", "utf8");
+      writeFileSync(join(preExisting, "SKILL.md"), "# User custom job-scraper\n", "utf8");
       const res = installSkillsAndAgents({ scope: "project", cwd: tmp, home: tmp });
-      const tddAction = res.actions.find((a) => a.runtime === "claude" && a.name === "tdd");
-      expect(tddAction?.status).toBe("skipped-user-owned");
-      expect(readFileSync(join(preExisting, "SKILL.md"), "utf8")).toBe("# User custom TDD\n");
+      const skillAction = res.actions.find((a) => a.runtime === "claude" && a.name === "job-scraper");
+      expect(skillAction?.status).toBe("skipped-user-owned");
+      expect(readFileSync(join(preExisting, "SKILL.md"), "utf8")).toBe("# User custom job-scraper\n");
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

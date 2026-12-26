@@ -1,108 +1,73 @@
 # Agent Ecosystem — Portable Skills, MCP & Multi-Harness Support
 
-**Date:** 2026-12-26  
+**Date:** 2026-12-26 (Updated @ HEAD `91c96d5`)  
 **Branch:** `redesign/architecture-agent-ecosystem`  
-**Status:** Proposal — awaiting explicit approval before modifying skills or harness configs  
+**Status:** Verified read-only — awaiting explicit approval before further config/skill edits  
 **Standards Verified (2026-12-26):** [agentskills.io/specification](https://agentskills.io/specification) · [MCP Specification (`2025-11-25` / `2026-07-28`)](https://modelcontextprotocol.io/)
 
 ---
 
-## 1. Verified Installed Environment (2026-12-26)
+## 1. Verified Installed Environment & Harness State (`91c96d5`)
 
-### 1.1 CLI Harnesses & Runtimes Found on This Machine
-| Binary / Harness | Status | Version | Project Adapter Present? |
+### 1.1 CLI Harnesses & Project Adapters
+| Harness | Default Role | Project Adapter Present? | MCP Config Present? |
 |---|---|---|---|
-| `claude` (Claude Code CLI) | **[FACT] Installed** | `2.1.352` | `.claude/` (commands, skills mirror, agents, `settings.json`), `CLAUDE.md` — **no root `.mcp.json`** |
-| `codex` (OpenAI Codex CLI) | **[FACT] Installed** | `0.180.0` | `.codex/agents/` (3 TOML) — reads `.agents/skills/` |
-| `opencode` (OpenCode CLI) | **[FACT] Installed** | installed | `.opencode/{agent,command}/`, `opencode.json` (**permissions only — no `mcp` entry**) |
-| `agy` (Google Antigravity) | **[FACT] Installed** | `1.6.4` | `.antigravitycli/README.md`, `GEMINI.md` thin pointer — reads `.agents/skills/` |
-| `droid` (Factory Droid) | **[FACT] Not installed** | — | `.factory/droids/` (3 files) — reads `AGENTS.md` + `.agents/skills/` |
-| `applyos` / `applyos-rs` | **[FACT] Not on `$PATH`** | built in `applyos-rs/target/` | `.agents/mcp.json` calls bare `applyos-rs mcp` — **fails if not installed on `$PATH`** |
-| `bun` / `cargo` / `python3` | **[FACT] Installed** | `1.4.5` / `1.100.1` / `3.13.18` | `PyYAML` missing locally (`tools/lint_skills.py` cannot run locally) |
+| **OpenCode** | **Default recommended** (`AGENTS.md`, `opencode.json`) | `.opencode/{agent,command}/`, `opencode.json` | Yes (`opencode.json:4`, key still `"applyos"` → `["koorpu","mcp"]`) |
+| **Claude Code** | First-class peer | `.claude/` (commands, 19 skill copies, agents, `settings.json`), `CLAUDE.md` | Yes (`.mcp.json:3`, key still `"applyos"` → `["koorpu","mcp"]`) |
+| **Codex CLI** | First-class peer | `.codex/agents/` (3 TOML) — reads `.agents/skills/` | Manual / plugin config |
+| **Google Antigravity** | First-class peer | `.antigravitycli/README.md`, `GEMINI.md` thin pointer — reads `.agents/skills/` | Yes (`.agents/mcp.json:3`, key still `"applyos"` → `["koorpu","mcp"]`) |
+| **Factory Droid** | First-class peer | `.factory/droids/` (3 files) — reads `AGENTS.md` + `.agents/skills/` | Yes (`.agents/mcp.json:3`) |
 
-### 1.2 Global vs. Project Reuse Inventory (Avoid Duplication)
-- **[FACT] Project canonical hub:** `.agents/skills/` (**45 directories**):
-  - **13** zero-dep portal-search CLIs (`arbeitnow`, `careers`, `cutshort`, `freehire`, `internshala`, `linkedin`, `naukri`, `remoteok`, `remotive`, `unstop`, `wayup`, `wellfound`, `weworkremotely`).
-  - **19** methodology skills (byte-mirrored into `.claude/skills/`, incl. 3 untracked: `application-followup`, `career-switcher-map`, `non-swe-cv-check`; `tests/test_skill_mirrors.py` passes).
-  - **12** `source-command-*` thin wrappers.
-  - **1** non-skill code directory: `cli-shared` (no `SKILL.md` — keep out of skill indexes).
-  - *(Note: `job-scraper` is counted inside the 19 methodology skills above.)*
-- **[FACT] Global skill libraries:** `~/.gemini/config/skills/` contains **310** skills (personal machine installs). `~/.agents/skills`, `~/.config/opencode/skills`, `~/.claude/skills`, `~/.codex/skills` were not present/accessible in the sandboxed check.
-- **[REC] Policy:** **Never vendor global skills into the repo.** Keep ApplyOS skills self-contained under `.agents/skills/` so clones are reproducible and avoid ID collisions across harnesses.
-- **[FACT] Home MCP configs checked:** `~/.claude.json`, `~/.codex/config.toml`, `~/.config/opencode/opencode.json`, `~/.gemini/antigravity-cli/settings.json` were missing/not accessible in the sandboxed check. **Zero repo-managed MCP registrations exist in root `.mcp.json` or `opencode.json`.**
+*(Note: `koorpu` is defined as the sole `[[bin]]` target in `koorpu-rs/crates/cli/Cargo.toml:7-9` — no `applyos` binary alias exists, though several docs/tests still cite `applyos`. Ensure `koorpu` is installed on `$PATH`.)*
+
+### 1.2 Reuse Policy (Project vs. Global)
+- **Canonical hub:** `.agents/skills/` (**45 dirs** = 13 zero-dep portal-search CLIs + 19 methodology skills + 12 `source-command-*` thin wrappers + `cli-shared` code-only dir).
+- **19 byte-identical copies** in `.claude/skills/` (`tests/test_skill_mirrors.py` passes; note: copies, not symlinks, so CI guard enforces parity).
+- **Never vendor personal global skills** (e.g. `~/.gemini/config/skills/`). Keep Koorpu skills self-contained under `.agents/skills/` for reproducible clones and zero ID collisions.
+- **No repo-bundled plugins needed:** keep plugins optional personal harness tooling; expose Koorpu cleanly through portable Agent Skills + `koorpu mcp`.
 
 ---
 
-## 2. Verified `agentskills.io` Conformance Audit (All 45 Dirs)
+## 2. Verified `agentskills.io` Conformance Audit @ `91c96d5`
 
-Executed directly against every `.agents/skills/*/SKILL.md` on 2026-12-26:
-
-| Finding | Exact Evidence | Impact | Priority |
-|---|---|---|---|
-| **F-SK1: `job-scraper` name mismatch** | `name: scrape` ≠ directory `job-scraper` | Violates `agentskills.io` ("`name` MUST match parent directory"). Claude derives `/scrape` from `name`; OpenCode derives path ID `job-scraper` — divergent invocation! | **P1** |
-| **F-SK2: `job-scraper` exceeds Antigravity preload cap** | **349 lines / 29,100 bytes** (> 24 KB Antigravity preloaded-body limit) | Silent body truncation on load in Antigravity. | **P1** |
-| **F-SK3: `allowed-tools` in 24 skills** | Experimental, Claude-Code-specific YAML field present in 24/44 `SKILL.md` files (13 portal CLIs + 11 methodology skills incl. `job-scraper`, `upskill`, `posting-guard`, etc.) | Harnesses outside Claude Code ignore or warn on experimental `allowed-tools`. Needs explicit portability check per harness. | **P1** |
-| **F-SK4: `cli-shared` lives inside `.agents/skills/`** | No `SKILL.md` (shared TS helper code) | Naive skill scanners log a broken skill warning. Move/document exclusion in `lint_skills.py` & `skills-ref` ignores. | **P2** |
-| **F-SK5: Local validator gap** | `tools/lint_skills.py` fails with `PyYAML` missing; `skills-ref` not installed locally | Contributors cannot validate frontmatter offline before pushing to CI. | **P1** |
-
-*(All other 43 `SKILL.md` files passed: `name` matches directory, `description` present and ≤1024 chars, body ≤500 lines and ≤24 KB!)*
+| Check | Result @ `91c96d5` | Priority |
+|---|---|---|
+| `name == parent dir` (44 `.agents/skills/` + 19 `.claude/skills/`) | **PASS** (0 mismatches; `job-scraper` fixed in `31c3397`) | Done |
+| Body size `< 24 KB` (`24,576 B`) Antigravity preload cap | **PASS** (`job-scraper/SKILL.md` = **23,812 B**, ~764 B headroom; `references/details.md` = 3,600 B) | Done (watch headroom) |
+| `allowed-tools` consistency | **OPEN (MEDIUM):** missing on 7 substantive skills (`application-form-filler`, `interview-prep-generator`, `job-description-analyzer`, `offer-comparison-analyzer`, `resume-tailor`, `salary-negotiation-prep`, `tech-resume-optimizer`) + 12 `source-command-*` wrappers | **P1** |
+| `cli-shared/` non-skill dir inside `.agents/skills/` | **OPEN (LOW):** lacks `SKILL.md` (shared TS library); exclude cleanly in scanner configs / `lint_skills.py` | **P2** |
+| Local `PyYAML` / `skills-ref` availability | **OPEN (LOW):** `lint_skills.py` cannot run locally without `PyYAML` installed | **P1** |
 
 ---
 
 ## 3. First-Class Harness Compatibility Matrix
 
-| Surface | OpenCode | Claude Code (`2.1.352`) | Codex (`0.180.0`) | Antigravity (`1.6.4`) | Factory Droid |
+| Surface | OpenCode (default) | Claude Code | Codex | Antigravity | Factory Droid |
 |---|---|---|---|---|---|
 | **Entry instructions** | `AGENTS.md` + `opencode.json` | `CLAUDE.md` + `AGENTS.md` | `AGENTS.md` | `AGENTS.md` + `GEMINI.md` | `AGENTS.md` |
-| **Canonical skills path** | `.agents/skills/` (compat) | `.claude/skills/` (mirror) | `.agents/skills/` | `.agents/skills/` (default) | `.agents/skills/` |
-| **Invocation** | `@skill-id` / skill tool | `/skill-name` + auto | `$skill` explicit (2% budget, name-only list) | `/skill-name` + auto | host-defined |
+| **Skills path** | `.agents/skills/` | `.claude/skills/` (copy mirror) | `.agents/skills/` | `.agents/skills/` | `.agents/skills/` |
+| **Invocation** | `@skill-id` / skill tool | `/skill-name` + auto | `$skill` explicit (2% budget) | `/skill-name` + auto | host-defined |
 | **Subagents** | `.opencode/agent/*.md` | `.claude/agents/*.md` | `.codex/agents/*.toml` | native subagents | `.factory/droids/*.md` |
-| **MCP registration** | **MISSING** in `opencode.json` | **MISSING** root `.mcp.json` | manual / plugin config | `.agents/mcp.json` | `.agents/mcp.json` |
-| **Action needed** | Add `mcp` block in `opencode.json`; align `job-scraper` | Add root `.mcp.json`; decide `/scrape` alias | Document explicit `$skill` routing in `AGENTS.md` | Trim `job-scraper/SKILL.md` <24 KB (`references/`) | Keep thin `.factory/droids/` |
+| **MCP key & command** | `"applyos"` → `["koorpu","mcp"]` | `"applyos"` → `["koorpu","mcp"]` | manual | `"applyos"` → `["koorpu","mcp"]` | `"applyos"` → `["koorpu","mcp"]` |
+| **Action needed** | Rename key→`"koorpu"`; scope `koorpu *` allowlist | Rename key→`"koorpu"`; scope `Bash(koorpu:*)` | Document `$skill` routing + MCP snippet | Monitor `job-scraper` 764 B headroom | Keep thin `.factory/droids/` |
 
 ---
 
-## 4. MCP Server Evolution (`applyos-rs mcp`)
+## 4. MCP Server Status & Security Findings (`koorpu-rs/crates/cli/src/mcp.rs`)
 
-- **[FACT] Current state (`applyos-rs/crates/cli/src/mcp.rs`):** 9 stdio JSON-RPC tools (`applyos_doctor`, `applyos_rank`, `applyos_detail`, `applyos_tracker_list`, `applyos_upskill`, `applyos_interview_prep`, `applyos_guard`, `applyos_provenance`, `applyos_deadlines`). Hardcodes `"protocolVersion": "2024-11-05"`. **Zero `annotations`** (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`, `title`) on any tool.
-- **[FACT] Spec reality (2026-12-26):**
-  - `2025-11-25` (stable stdio + annotations + capability negotiation).
-  - **`2026-07-28`** (latest: stateless core, no `initialize` handshake/session ID, `server/discover`, `ttlMs`/`cacheScope`, `Mcp-Method`/`Mcp-Name`/`MCP-Protocol-Version` headers, JSON Schema 2020-12, `x-mcp-header`).
-- **[REC] Two-phase upgrade (zero new server, zero new crates):**
-  1. **P0:** Negotiate `2025-11-25` (echo supported client version), add `title` + `annotations` (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`) on all 9 read/pure tools, and add thin `.mcp.json` + `opencode.json` `mcp` entry pointing to `applyos-rs mcp`. Document `$HOME/.cargo/bin` or release install path so `applyos-rs` resolves cleanly.
-  2. **P1:** Add `ttlMs`/`cacheScope` hints + stateless request dispatcher adapter compatible with `2026-07-28` while preserving stdio backwards compatibility.
-  - **Security note:** Per MCP `2026-07-28`, tool annotations are *hints*, never standalone authorization; keep server-side read-only invariants and `initialize`/response safety `instructions` marking external postings as untrusted data.
+- **Done (`5925a8b`, `ac9c205`):** Negotiates `["2025-11-25", "2025-03-26", "2024-11-05"]` (fallback `2025-11-25`). All **10 tools** (`koorpu_doctor`, `koorpu_rank`, `koorpu_detail`, `koorpu_tracker_list`, `koorpu_upskill`, `koorpu_interview_prep`, `koorpu_guard`, `koorpu_provenance`, `koorpu_deadlines`, `koorpu_analytics`) declare `title` + read-only `annotations`.
+- **Remaining security/hardening items (Independent Security Review):**
+  1. **MEDIUM:** Constrain caller-supplied `profile` arg in `koorpu_rank`/`koorpu_upskill` (`mcp.rs:64,102,224-228,303-307`) to `paths.profile_dir` / workspace root (block arbitrary file read).
+  2. **LOW:** Add `untrustedExternalContent: true` + `integrityFindings` framing to `koorpu_rank` (`mcp.rs:265-272`), matching `koorpu_detail` and `koorpu_guard`.
+  3. **LOW:** Replace `std::process::exit(1)` inside `find_scoring_model(cwd)` (`main.rs:510-516`) with a returned `Result` so MCP never crashes on a missing model.
+  4. **LOW:** Clamp `maxAgeDays` with `.clamp(1, 365)` in `koorpu_rank` (`mcp.rs:219`) and add byte-length caps on `query`, `text`, `markdown`.
+  5. **MEDIUM:** Narrow `koorpu *` (`opencode.json:34`) and `Bash(koorpu:*)` (`.claude/settings.json:29`) to explicit read-only subcommands instead of pre-approving `setup`, `init`, `tracker set/import/export`, `apply --compile`, `scrape`.
+- **Future (`P1-7`):** Add stateless request handling + `ttlMs`/`cacheScope` metadata aligned with MCP **`2026-07-28`** while keeping stdio `2025-11-25` compatibility.
 
 ---
 
-## 5. Independent Review Status & Ready-to-Run Handoff Prompts
+## 5. Independent Reviews Executed (2026-12-26)
 
-During this session, two built-in `research` subagents were launched for independent reviews (`Independent Architecture Reviewer` and `Agent Ecosystem Auditor`), but both failed immediately due to a **transient DNS/network error** (`dial tcp: lookup daily-cloudcode-pa.googleapis.com: no such host`). Their core file/line/metric checks were executed directly in-session instead.
-
-To obtain **cross-harness independent sign-off** before approving implementation, run either prompt below directly in `claude`, `codex`, or `opencode`:
-
-### Handoff Prompt A — Claude Code / Codex Architecture Critique
-```text
-You are reviewing the ApplyOS redesign proposal on branch redesign/architecture-agent-ecosystem (read-only — do NOT edit files).
-Read:
-- docs/architecture/adr/0016-rust-canonical-engine-convergence.md
-- docs/redesign/ARCHITECTURE_PROPOSAL.md
-- docs/redesign/PRODUCT_RESEARCH.md
-- applyos-rs/crates/cli/src/mcp.rs
-- framework/scoring.json
-Verify independently:
-1. Is the deletion gate for TS units sufficient given koorpu/ has 929 passing tests vs Rust's 82 #[test]?
-2. Which single state migration step (SQLite WAL/FTS5 vs seen_jobs.json) has the lowest regression risk?
-3. Are there any hidden edge cases in MCP 2025-11-25 negotiation + 2026-07-28 readiness for stdio-local tools?
-Return a bulleted critique separating blockers, disagreements, and recommended edits to docs/redesign/.
-```
-
-### Handoff Prompt B — OpenCode / Antigravity Skill Portability Check
-```text
-Audit .agents/skills/ (read-only) for portability across OpenCode, Claude Code, Codex 0.180, and Antigravity 1.6.4.
-Verify:
-1. Should job-scraper be renamed to scrape or keep folder job-scraper with name: job-scraper (breaking /scrape vs OpenCode path ID)?
-2. Does moving deep content out of job-scraper/SKILL.md (29,100B) into references/ break any existing tests in tests/test_skill_mirrors.py or tools/spec_parity.py?
-3. Should experimental allowed-tools remain in SKILL.md frontmatter or move behind thin harness adapters?
-Return a concise decision table.
-```
+Both built-in `research` subagents completed read-only reviews on HEAD `91c96d5`:
+- **Independent Architecture Reviewer** (`60036501`): verified `applyos/` rename breakage, partial wiring (`analytics.rs`, `eligibility.rs`, `export_seen_json`, `working_languages`), ADR-0016 blockers, and Rust monoliths.
+- **Independent Security & Agent Reviewer** (`f5b196b3`): verified MCP `2025-11-25` + 10-tool annotations, `profile` path read, `koorpu *` allowlist scope, `robots.rs` UTF-8 panic + cache bounds, and `integrity.rs` hidden-CSS bypasses.

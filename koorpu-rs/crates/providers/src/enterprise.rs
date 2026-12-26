@@ -679,7 +679,7 @@ mod tests {
     #[test]
     fn registry_yaml_all_16_providers_supported_natively() {
         let reg = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("..").join("..").join("..").join("applyos").join("packages").join("provider").join("registry.yaml");
+            .join("..").join("..").join("..").join("koorpu").join("packages").join("provider").join("registry.yaml");
         let raw = std::fs::read_to_string(reg).unwrap();
         let mut ids = Vec::new();
         for line in raw.lines() {

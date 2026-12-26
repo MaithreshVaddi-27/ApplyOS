@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "applyos": {
+    "koorpu": {
       "command": "koorpu",
       "args": ["mcp"]
     }

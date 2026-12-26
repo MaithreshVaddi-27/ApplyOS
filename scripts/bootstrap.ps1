@@ -60,11 +60,11 @@ if (-not $Py) {
 if (Get-Command bun -ErrorAction SilentlyContinue) {
   $BunVersion = (& bun --version 2>$null) -replace '^v', ''
   $Pinned = ''
-  if (Test-Path "applyos\.bun-version") {
-    $Pinned = (Get-Content "applyos\.bun-version" -Raw).Trim()
+  if (Test-Path "koorpu\.bun-version") {
+    $Pinned = (Get-Content "koorpu\.bun-version" -Raw).Trim()
   }
   if ($Pinned -and $BunVersion -ne $Pinned) {
-    Warn "bun $BunVersion - the repository pins $Pinned (applyos\.bun-version)"
+    Warn "bun $BunVersion - the repository pins $Pinned (koorpu\.bun-version)"
   } else {
     Ok "bun $BunVersion"
   }
@@ -108,10 +108,10 @@ else { Fail "no PDF text extractor - install poppler-utils, or run: pip install 
 
 if (Get-Command bun -ErrorAction SilentlyContinue) {
   Step "Installing the engine"
-  Push-Location "applyos"
+  Push-Location "koorpu"
   & bun install --frozen-lockfile | Out-Null
-  if ($LASTEXITCODE -eq 0) { Ok "applyos\ workspace links resolve" }
-  else { Fail "bun install failed inside applyos\" }
+  if ($LASTEXITCODE -eq 0) { Ok "koorpu\ workspace links resolve" }
+  else { Fail "bun install failed inside koorpu\" }
   Pop-Location
 
   Step "Installing the portal CLIs"
@@ -127,13 +127,13 @@ if (Get-Command bun -ErrorAction SilentlyContinue) {
 
   if ($Global) {
     Step "Installing ApplyOS CLI, skills, and agents globally"
-    Push-Location "applyos\apps\cli"
+    Push-Location "koorpu\apps\cli"
     & bun link | Out-Null
-    if ($LASTEXITCODE -eq 0) { Ok "linked global applyos binary" }
-    else { Warn "bun link failed - run manually inside applyos\apps\cli" }
+    if ($LASTEXITCODE -eq 0) { Ok "linked global koorpu binary" }
+    else { Warn "bun link failed - run manually inside koorpu\apps\cli" }
     Pop-Location
 
-    & bun run applyos\apps\cli\src\cli.ts install-skills --global | Out-Null
+    & bun run koorpu\apps\cli\src\cli.ts install-skills --global | Out-Null
     if ($LASTEXITCODE -eq 0) { Ok "installed bundled skills and read-only agents globally" }
     else { Warn "global skill install failed" }
   }
@@ -172,9 +172,9 @@ if (-not $SkipTests) {
   }
 
   if (Get-Command bun -ErrorAction SilentlyContinue) {
-    Push-Location "applyos"
+    Push-Location "koorpu"
     & bun run test | Out-Null
-    if ($LASTEXITCODE -eq 0) { Ok "engine test suite" } else { Fail "engine test suite - run: cd applyos && bun run test" }
+    if ($LASTEXITCODE -eq 0) { Ok "engine test suite" } else { Fail "engine test suite - run: cd koorpu && bun run test" }
     & bun run --filter "*" typecheck | Out-Null
     if ($LASTEXITCODE -eq 0) { Ok "engine typecheck" } else { Fail "engine typecheck" }
     Pop-Location

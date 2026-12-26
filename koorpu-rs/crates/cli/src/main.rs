@@ -507,8 +507,12 @@ fn scope_from_flags(global: bool, project: bool) -> InstallScope {
 const EMBEDDED_REGISTRY: &str =
     include_str!("../../../../koorpu/packages/provider/registry.yaml");
 
+pub(crate) fn try_find_scoring_model(cwd: &std::path::Path) -> Result<ScoringModel, String> {
+    ScoringModel::load_from_cwd(cwd).map_err(|e| e.to_string())
+}
+
 pub(crate) fn find_scoring_model(cwd: &std::path::Path) -> ScoringModel {
-    match ScoringModel::load_from_cwd(cwd) {
+    match try_find_scoring_model(cwd) {
         Ok(m) => m,
         Err(e) => {
             eprintln!("error: {e}");
@@ -519,8 +523,8 @@ pub(crate) fn find_scoring_model(cwd: &std::path::Path) -> ScoringModel {
 
 fn find_registry_yaml_text(cwd: &std::path::Path) -> String {
     for p in [
-        cwd.join("applyos").join("packages").join("provider").join("registry.yaml"),
-        cwd.join("..").join("applyos").join("packages").join("provider").join("registry.yaml"),
+        cwd.join("koorpu").join("packages").join("provider").join("registry.yaml"),
+        cwd.join("..").join("koorpu").join("packages").join("provider").join("registry.yaml"),
     ] {
         if let Ok(text) = std::fs::read_to_string(&p) {
             return text;

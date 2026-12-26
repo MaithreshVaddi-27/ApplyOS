@@ -21,7 +21,7 @@ POWERSHELL = REPO / "scripts" / "bootstrap.ps1"
 
 # The dependency surfaces a fresh clone needs. Missing any of these is what
 # produced the "Cannot find module '@applyos/core'" failure on a fresh clone.
-REQUIRED_SURFACES = ("applyos", ".agents/skills/*-search/cli")
+REQUIRED_SURFACES = ("koorpu", ".agents/skills/*-search/cli")
 
 
 class BootstrapScriptsTests(unittest.TestCase):
@@ -74,11 +74,11 @@ class BootstrapScriptsTests(unittest.TestCase):
         # The specific fix: the engine is its own Bun workspace and needs its
         # own `bun install`, which the old instructions omitted.
         text = BASH.read_text(encoding="utf-8")
-        self.assertRegex(text, r"cd applyos.*bun install|applyos.*install --frozen-lockfile")
+        self.assertRegex(text, r"cd koorpu.*bun install|koorpu.*install --frozen-lockfile")
 
     def test_powershell_script_installs_the_engine(self):
         text = POWERSHELL.read_text(encoding="utf-8")
-        self.assertRegex(text, r"(?i)applyos")
+        self.assertRegex(text, r"(?i)koorpu")
 
     def test_neither_script_touches_personal_data(self):
         # The candidate's profile, tracker, and archives must never be read,

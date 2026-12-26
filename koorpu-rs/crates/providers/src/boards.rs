@@ -790,7 +790,7 @@ mod tests {
     #[test]
     fn reads_real_registry_yaml_seeded_companies() {
         let reg = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("..").join("..").join("..").join("applyos").join("packages").join("provider").join("registry.yaml");
+            .join("..").join("..").join("..").join("koorpu").join("packages").join("provider").join("registry.yaml");
         let seeds = load_registry_companies(&reg).unwrap();
         assert!(seeds.iter().any(|s| s.company == "Groww" && s.board == "greenhouse"));
         assert!(seeds.iter().any(|s| s.company == "CRED" && s.board == "lever"));

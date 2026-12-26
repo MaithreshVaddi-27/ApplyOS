@@ -92,6 +92,8 @@ pub struct CandidateProfile {
     pub timezone: Option<String>,
     #[serde(default)]
     pub skills: Vec<String>,
+    #[serde(default, alias = "workingLanguages", skip_serializing_if = "Vec::is_empty")]
+    pub working_languages: Vec<String>,
     #[serde(default)]
     pub experience: Vec<ExperienceEntry>,
     #[serde(default)]

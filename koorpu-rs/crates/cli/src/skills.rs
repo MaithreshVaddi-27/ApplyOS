@@ -48,7 +48,7 @@ pub fn discover_bundled_skills(repo_root: &Path) -> Vec<(String, PathBuf)> {
     let mut out = Vec::new();
     for base in [
         repo_root.join(".claude").join("skills"),
-        repo_root.join("applyos").join("skills"),
+        repo_root.join("koorpu").join("skills"),
     ] {
         if let Ok(entries) = std::fs::read_dir(&base) {
             for e in entries.flatten() {

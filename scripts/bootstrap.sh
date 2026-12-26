@@ -167,7 +167,7 @@ fi
 
 if [ -n "$BUN_BIN" ]; then
   step "Installing the engine"
-  if (cd applyos && "$BUN_BIN" install --frozen-lockfile); then
+  if (cd koorpu && "$BUN_BIN" install --frozen-lockfile); then
     ok "koorpu/ workspace links resolve"
   else
     fail "bun install failed inside koorpu/"
@@ -230,15 +230,15 @@ if [ "$SKIP_TESTS" -eq 0 ]; then
   fi
 
   if [ -n "$BUN_BIN" ]; then
-    if (cd applyos && "$BUN_BIN" run test >/dev/null 2>&1); then
+    if (cd koorpu && "$BUN_BIN" run test >/dev/null 2>&1); then
       ok "engine test suite"
     else
-      fail "engine test suite — run: cd applyos && bun run test"
+      fail "engine test suite — run: cd koorpu && bun run test"
     fi
-    if (cd applyos && "$BUN_BIN" run --filter "*" typecheck >/dev/null 2>&1); then
+    if (cd koorpu && "$BUN_BIN" run --filter "*" typecheck >/dev/null 2>&1); then
       ok "engine typecheck"
     else
-      fail "engine typecheck — run: cd applyos && bun run --filter \"*\" typecheck"
+      fail "engine typecheck — run: cd koorpu && bun run --filter \"*\" typecheck"
     fi
   fi
 

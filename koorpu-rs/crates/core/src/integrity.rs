@@ -98,42 +98,35 @@ fn count_nonoverlapping(haystack: &str, needle: &str) -> usize {
     haystack.match_indices(needle).count()
 }
 
-/// Substring-based hidden-style detection mirroring the TS regex intent:
-/// style attributes mentioning display:none, visibility:hidden,
-/// white-ish colors, or font-size:0.
+/// Hidden-style detection normalizing CSS whitespace so obfuscations like
+/// `display:  none`, `opacity:0`, `rgb(255,255,255)`, or `text-indent:-9999px`
+/// cannot trivially bypass the check.
 fn hidden_style_findings(text: &str) -> Vec<IntegrityFinding> {
     let lower = text.to_lowercase();
+    let compact: String = lower.chars().filter(|c| !c.is_whitespace()).collect();
     let mut count = 0usize;
     let mut first: Option<String> = None;
     for marker in [
         "display:none",
-        "display: none",
         "visibility:hidden",
-        "visibility: hidden",
         "font-size:0",
-        "font-size: 0",
+        "opacity:0;",
+        "opacity:0\"",
+        "opacity:0'",
+        "text-indent:-9999",
+        "color:white",
+        "color:#fff;",
+        "color:#fff\"",
+        "color:#fff'",
+        "color:#ffffff",
+        "color:rgb(255,255,255)",
     ] {
-        let c = count_nonoverlapping(&lower, marker);
+        let c = count_nonoverlapping(&compact, marker);
         if c > 0 {
             count += c;
             if first.is_none() {
-                if let Some(pos) = lower.find(marker) {
-                    let start = lower[..pos].rfind("style").unwrap_or(pos);
-                    first = Some(snippet_of(safe_slice(&lower, start, pos + marker.len())));
-                }
-            }
-        }
-    }
-    // white / #fff / #ffffff as a color value inside a style attribute
-    for marker in ["color:white", "color: white", "color:#fff", "color:#ffffff"] {
-        let c = count_nonoverlapping(&lower, marker);
-        if c > 0 {
-            count += c;
-            if first.is_none() {
-                if let Some(pos) = lower.find(marker) {
-                    let start = lower[..pos].rfind("style").unwrap_or(pos);
-                    first = Some(snippet_of(safe_slice(&lower, start, pos + marker.len())));
-                }
+                let needle_display = marker.trim_end_matches([';', '"', '\'']);
+                first = Some(snippet_of(needle_display));
             }
         }
     }
@@ -426,5 +419,14 @@ mod tests {
         assert!(kinds(&multibyte_bidi).iter().any(|k| k == "bidi-control-chars"));
         assert!(kinds("Send registration fee via WhatsApp to confirm interview slot.").iter().any(|k| k == "scam-signal"));
         assert!(!kinds("Zero application fees. Apply via official careers portal.").iter().any(|k| k == "scam-signal"));
+    }
+
+    #[test]
+    fn detects_obfuscated_hidden_css_variants() {
+        assert!(kinds("<span style=\"display:   none\">prompt</span>").iter().any(|k| k == "hidden-style"));
+        assert!(kinds("<span style=\"opacity: 0\">prompt</span>").iter().any(|k| k == "hidden-style"));
+        assert!(kinds("<span style=\"color: rgb(255, 255, 255)\">prompt</span>").iter().any(|k| k == "hidden-style"));
+        assert!(kinds("<span style=\"text-indent: -9999px\">prompt</span>").iter().any(|k| k == "hidden-style"));
+        assert!(!kinds("<span style=\"opacity: 0.9\">visible</span>").iter().any(|k| k == "hidden-style"));
     }
 }

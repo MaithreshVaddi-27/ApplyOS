@@ -142,9 +142,9 @@ jobs:
           key: bun-applyos-${{ runner.os }}-${{ hashFiles('koorpu/bun.lock', 'koorpu/package.json') }}
           restore-keys: bun-applyos-${{ runner.os }}-
       - run: bun install --frozen-lockfile
-        working-directory: applyos
+        working-directory: koorpu
       - run: bun run apps/cli/src/cli.ts eval --format json
-        working-directory: applyos
+        working-directory: koorpu
 
   dependency-review:
     name: Dependency review
@@ -421,15 +421,15 @@ jobs:
           key: bun-applyos-${{ runner.os }}-${{ hashFiles('koorpu/bun.lock', 'koorpu/package.json') }}
           restore-keys: bun-applyos-${{ runner.os }}-
       - run: bun install --frozen-lockfile
-        working-directory: applyos
+        working-directory: koorpu
       # Via the package script (not bare `bun test`): the package script
       # carries `--timeout 30000`, and multi-spawn CLI validation suites sit
       # near bun's 5s default test timeout on slow runners (same flake class
       # as the portal CLIs: red Windows leg, green everywhere else).
       - run: bun run test
-        working-directory: applyos
+        working-directory: koorpu
       - run: bun run --filter "*" typecheck
-        working-directory: applyos
+        working-directory: koorpu
 
   rust-checks:
     # ApplyOS native Rust workspace (core, providers, docgen, tui, cli):

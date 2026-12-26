@@ -1,32 +1,29 @@
-# Architecture Proposal — ApplyOS Redesign (ADR-0016 Re-Evaluated)
+# Architecture Proposal — Koorpu Redesign (ADR-0016 Re-Evaluated @ `91c96d5`)
 
 **Date:** 2026-12-26  
-**Branch:** `redesign/architecture-agent-ecosystem`  
-**Status:** Proposal — awaiting explicit approval before any structural edits, migrations, or deletions  
+**Branch:** `redesign/architecture-agent-ecosystem` (**HEAD `91c96d5`**)  
+**Status:** Proposal — awaiting explicit approval before any code edits, schema changes, or module deletions  
 **Accepted Baseline:** [ADR-0016 (Option B: Rust canonical engine convergence)](../architecture/adr/0016-rust-canonical-engine-convergence.md)  
 **Prior Snapshot:** [ARCHITECTURE-AND-MIGRATION.md](ARCHITECTURE-AND-MIGRATION.md) · [RUST-TS-PYTHON-DECISION.md](RUST-TS-PYTHON-DECISION.md)
 
 ---
 
-## 1. Challenging ADR-0016 with New Evidence (Keep Option B, Fix the Gate!)
+## 1. Challenging ADR-0016 with Live Evidence (Keep Option B, Fix the Gate & Broken Paths)
 
-ADR-0016 (Option B: Rust canonical engine, unit-by-unit) is **sound in direction** — keeping the 6.1 MB single binary, the only MCP server, and the only native TUI, while eliminating the 2× change tax on scoring/gate/store changes.
+ADR-0016 (Option B: Rust canonical engine, unit-by-unit) is **sound in direction** — keeping the ~6.1 MB single binary, the only MCP server (`koorpu mcp`), and the only native TUI, while eliminating the 2× change tax on scoring/gate/store changes.
 
-**However, our independent audit found one major flaw in ADR-0016's risk baseline:**
-- **[FACT]** Earlier docs (`RUST-TS-PYTHON-DECISION.md`, `AUDIT-2026-12-26.md`) measured TS as **663 tests** and assumed 23 failed without install.
-- **[FACT]** Live execution of `cd applyos && bun test` shows **929 passing tests, 0 failures, 14,689 `expect()` calls across 74 files**!
-- **[FACT]** Rust currently has **82 `#[test]`** functions workspace-wide and **149 `.unwrap()`/`.expect()`** occurrences inside `crates/*/src/` (incl. inline tests), with two large monoliths: `scoring.rs` (1,957L / 81 KB) and `main.rs` (1,682L / 73 KB).
+**However, live verification @ `91c96d5` found three facts that must govern execution:**
+- **[FACT]** TypeScript (`koorpu/`) has **929 tests across 74 files** (**928 pass, 1 fail** @ `apps/cli/tests/lifecycle.test.ts:183`), NOT the 663 tests cited in ADR-0016.
+- **[FACT]** Rust (`koorpu-rs/`) now has **106 `#[test]`/`#[tokio::test]`** functions (up from 82), **no Rust runner for `koorpu/evals/corpus/`**, and **172 `.unwrap()`/`.expect()`** occurrences inside `koorpu-rs/crates/*/src/` (`providers/src/lib.rs` 38, `store.rs` 36, `scoring.rs` 28, `mcp.rs` 16).
+- **[FACT]** The `applyos/` → `koorpu/` rename (`91c96d5`) left **broken hard-coded `applyos/` paths** in `.github/workflows/ci.yml:139-142,391-401`, `scripts/bootstrap.sh`, `scripts/bootstrap.ps1`, `koorpu-rs/crates/providers/src/{boards.rs:793,enterprise.rs:682}`, `koorpu-rs/crates/cli/src/{main.rs:522-523,skills.rs:51}`, and `tests/test_bootstrap_scripts.py:24,77`. Notably, `main.rs:520-529` **silently falls back** to `EMBEDDED_REGISTRY` when the stale path fails.
 
 ### Recommendation [REC] — Keep Option B, Tighten the Convergence Contract
-1. **Keep Rust (`applyos-rs`) as the approved canonical engine direction** — do *not* reverse ADR-0016.
-2. **Raise the deletion gate:** No TS engine unit may be deleted until its **929-test behavior surface** (not just the original 663-test estimate) is triaged into:
-   - shared JSON parity fixtures (`tests/fixtures/parity/*.json`),
-   - Rust unit/property/integration tests (`cargo test --locked`), or
-   - explicitly waived obsolete tests with maintainer sign-off.
-3. **Eliminate dual-state split-brain BEFORE adding new features:** Decide one authoritative runtime store (`SQLite` WAL/FTS5 with atomic, human-diffable JSON/CSV/MD export/import) so `applyos-rs`, MCP, and spec workflows stop drifting between `store.rs` and `workspace/seen_jobs.json`.
+1. **Keep Rust (`koorpu-rs`) as the canonical engine** — do *not* reverse ADR-0016.
+2. **Raise the deletion gate:** No TS engine unit may be deleted until its **929-test behavior surface** is triaged into shared JSON parity fixtures (`tests/fixtures/parity/*.json` + `koorpu/evals/corpus/` runner in Rust), Rust tests (`cargo test --locked`), or explicitly waived tests.
+3. **Fix broken rename paths & partial wiring FIRST:** Fix `applyos/` → `koorpu/` refs before retiring anything, and align `store.rs::export_seen_json` with `framework/contract.json` (`"rank_verdict"` vs `"verdict"`).
 4. **Keep TypeScript & Python where they genuinely win:**
-   - **TypeScript/Bun stays permanently** for the 13 zero-runtime-dep portal-search skill CLIs (14K LOC, contributor-friendly ADR-0006 contract) + `cli-shared`.
-   - **Python stays permanently** for `verify_pdf.py` (final-PDF text extraction via `pypdf`/Poppler), `security_guards.py`, `lint_skills.py`, `spec_parity.py`, and `check_links.py`.
+   - **TypeScript/Bun stays permanently** for the 13 zero-runtime-dep portal-search skill CLIs (ADR-0006) + `cli-shared`.
+   - **Python stays permanently** for `verify_pdf.py` (final-PDF text extraction), `security_guards.py`, `lint_skills.py`, `spec_parity.py`, and `check_links.py`.
 
 ---
 
@@ -75,13 +72,13 @@ ADR-0016 (Option B: Rust canonical engine, unit-by-unit) is **sound in direction
 
 | Layer | Owner | Current Issue & Evidence | Proposed Improvement | Priority |
 |---|---|---|---|---|
-| **Scoring & Gates** | Rust `core::scoring` (reading `framework/scoring.json`) | `scoring.rs` is 1,957L / 81 KB; `scoring.json` v1 hardcodes `"technical"`, English-only `language` FAIL, India-only `stipend`/`bond`, and `compensation` vs `ctc` naming drift. | Split into `scoring/{model,gates,explain,normalize}.rs` (opportunistic, behavior-preserving); evolve `scoring.json` to **v2** (domain-neutral competencies, configurable working languages, pluggable regional gates). | **P1** |
-| **State & Persistence** | Rust `core::store` (SQLite WAL/FTS5) | Split-brain between SQLite (`store.rs`, 827L) and `workspace/seen_jobs.json` (`rank_state.py`). `deadlines` already merges both! | Make SQLite WAL/FTS5 the single write source of truth; provide deterministic `applyos-rs export` / `import` for git-diffable JSON/CSV/MD snapshots. Retire `rank_state.py` only after full parity. | **P0/P1** |
-| **Discovery & Fetching** | Rust `providers/` + TS `*-search` skill CLIs | `providers/src/lib.rs` (1,057L, 38 `.unwrap`/`.expect`). 7 loopback mock tests fail inside restricted sandboxes. | Keep TS portal CLIs as zero-dep skill format (ADR-0006). Harden Rust `providers` error paths (`?` instead of `unwrap`), separate mock-server tests into integration harness, add refreshable compressed employer index (never bloated in Git). | **P1/P2** |
-| **Integrity & Security** | Rust `core::{integrity,security,pii,provenance}` | Negation-aware `SCAM_PHRASES` fixed (`F1`), but no property/fuzz corpus for UTF-8/homoglyph/injection edge cases. | Add fuzz/property test corpus (zero-width, bidi, Cyrillic/Latin homoglyphs, hidden CSS, role delimiters, negation windows). Keep `pii.rs` strictly non-destructive in-memory. | **P1** |
-| **MCP Server** | Rust `cli::mcp` (449L) | Hardcodes `protocolVersion: "2024-11-05"`, **0 tool annotations**, no `server/discover`, no `ttlMs`/`cacheScope`, no root `.mcp.json` or `opencode.json` `mcp` entry. | **Step 1 (P0):** Negotiate `2025-11-25` + add `annotations` (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`) on all 9 tools + `title` strings. **Step 2 (P1):** Design stateless request handling & caching metadata ready for **`2026-07-28`**. | **P0** |
-| **CLI & Monolith** | Rust `cli/src/main.rs` (1,682L / 73 KB) | Holds CLI dispatch, subcommands, JSON formatting, and glue in one file (`ops.rs` extraction started). | Continue extracting cohesive modules (`commands/{rank,tracker,guard,docs,mcp}.rs`) strictly in touched hunks — zero big-bang rewrite. | **P1** |
-| **Documents & ATS** | Rust `docgen/` + Python `verify_pdf.py` | `docgen` (1,025L) generates packs, Python verifies final PDF. | Add structured CV AST + fail-closed claim verifier (`applyos-rs verify-claims`) before LaTeX compile; keep `verify_pdf.py` as mandatory post-render gate. | **P1** |
+| **Scoring & Gates** | Rust `core::scoring` (reading `framework/scoring.json`) | `scoring.rs` is **2,026 L**; `working_languages` exists (`scoring.rs:163,493-532`) but is **never populated by any loader/CLI/MCP**. `scoring.json` v1 still hardcodes `"technical"`, English-only note, India-only `stipend`/`bond`. | Wire `working_languages` end-to-end; split into `scoring/{model,gates,explain,normalize}.rs` (opportunistic); evolve `scoring.json` to **v2**. | **P1** |
+| **State & Persistence** | Rust `core::store` (SQLite WAL/FTS5) | `export_seen_json` (`store.rs:620-668`) is **unwired** and **diverges from `framework/contract.json`** (`"verdict"` vs `"rank_verdict"`; omits `status`, `rank_date`, `scores`, `location_verdict`, `language_gate`, `explanation`). | Fix `export_seen_json` schema parity + wire `koorpu export/import`; make SQLite WAL/FTS5 single write source of truth. | **P0/P1** |
+| **Discovery & Fetching** | Rust `providers/` + TS `*-search` skill CLIs | `boards.rs:793` & `enterprise.rs:682` fail on stale `applyos/` path. `robots.rs:76` has UTF-8 slice panic; `robots.rs:159-162,203-209` has unbounded cache & chunk overshoot. | Fix stale `applyos/` paths + `robots.rs` panic/bounds; keep TS portal CLIs (ADR-0006); reduce 38 `.unwrap` in `providers/src/lib.rs`. | **P0** |
+| **Integrity & Security** | Rust `core::{integrity,security,pii,provenance}` | `integrity.rs:95-134,240-249` misses `display:  none`, `opacity:0`, `rgb(255,255,255)`, `text-indent:-9999px`, unclosed `<!--`; homoglyph table covers only 13 Cyrillic chars. | Normalize CSS whitespace/comments + broaden homoglyphs + add adversarial fuzz/property corpus. | **P0/P1** |
+| **MCP Server** | Rust `cli::mcp` (564 L) | **Done:** negotiates `2025-11-25`, 10 tools with read-only `annotations`. **Remaining:** caller `profile` unconstrained (`mcp.rs:64,102,224-228,303-307`), `find_scoring_model` calls `exit(1)` (`main.rs:510-516`), `koorpu_rank` lacks untrusted framing & `.clamp(1,365)`, server key still `"applyos"`. | Harden `profile` path check + return `Result` + add untrusted framing + rename key to `"koorpu"`; plan **`2026-07-28`** stateless adapter in P1. | **P0** |
+| **CLI & Monolith** | Rust `cli/src/main.rs` (**1,684 L**) | `async fn main()` spans ~995 L (`:580–1574`); `analytics.rs` & `eligibility.rs` are **MCP-only** (not wired to CLI); `main.rs:522-523` silently falls back to `EMBEDDED_REGISTRY`; `skills.rs:51` checks `applyos/skills`. | Fix stale paths + surface `analytics`/`eligibility` in CLI + extract `commands/{rank,tracker,guard,docs,mcp}.rs` in touched hunks. | **P0/P1** |
+| **Documents & ATS** | Rust `docgen/` + Python `verify_pdf.py` | `docgen` (1,025 L) generates packs; Python verifies final PDF. | Add structured CV AST + fail-closed claim verifier before LaTeX compile; keep `verify_pdf.py` mandatory post-render gate. | **P1** |
 
 ---
 

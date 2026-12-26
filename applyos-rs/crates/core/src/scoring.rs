@@ -433,9 +433,15 @@ pub fn location_gate(location: Option<&str>, candidate: &Candidate) -> GateResul
     for cand_loc in &candidate.locations {
         let norm_cand = normalize_location(cand_loc);
         let cand_city = norm_cand.split(',').next().unwrap_or("").trim();
+        let cand_country = norm_cand
+            .split(',')
+            .nth(1)
+            .map(str::trim)
+            .unwrap_or("");
         if loc.contains(&norm_cand)
             || (!cand_city.is_empty() && loc.contains(cand_city))
             || (!loc_city.is_empty() && norm_cand.contains(loc_city))
+            || (loc.contains("remote") && !cand_country.is_empty() && loc.contains(cand_country))
         {
             return pass("location");
         }
@@ -643,9 +649,33 @@ pub fn batch_gate(description: &str, candidate: &Candidate) -> GateResult {
 }
 
 /// Extract numeric monetary amount tied to `unit_markers` without confusing headcounts or work-hours.
+/// Split text into sentences on `;`, `!`, `?`, `\n`, or `.` when NOT between two ASCII digits
+/// so decimal compensation values like `3.5 LPA` or `$1.2M` are never split across sentences.
+fn split_sentences_preserving_decimals(text: &str) -> Vec<&str> {
+    let bytes = text.as_bytes();
+    let mut out = Vec::new();
+    let mut start = 0usize;
+    for (i, &b) in bytes.iter().enumerate() {
+        let is_sep = matches!(b, b';' | b'!' | b'?' | b'\n')
+            || (b == b'.'
+                && !(i > 0
+                    && i + 1 < bytes.len()
+                    && bytes[i - 1].is_ascii_digit()
+                    && bytes[i + 1].is_ascii_digit()));
+        if is_sep {
+            out.push(&text[start..i]);
+            start = i + 1;
+        }
+    }
+    if start <= text.len() {
+        out.push(&text[start..]);
+    }
+    out
+}
+
 fn parse_first_amount_near(text_lower: &str, unit_markers: &[&str]) -> Option<f64> {
     let time_words = ["hour", "hours", "hr", "hrs", "day", "days", "week", "weeks", "intern", "interns", "people", "month", "months"];
-    for sentence in text_lower.split(['.', ';', '!', '?', '\n']) {
+    for sentence in split_sentences_preserving_decimals(text_lower) {
         let mut best_pos: Option<usize> = None;
         for marker in unit_markers {
             if let Some(p) = sentence.find(marker) {
@@ -797,15 +827,18 @@ pub fn bond_gate(description: &str) -> GateResult {
     if description.trim().is_empty() {
         return not_evaluated("bond");
     }
-    // Phase A mirror (eval g-020): "no service bond" is not a bond.
+    // Phase A mirror (eval g-020): "no service bond" / "zero service bond" is not a bond.
     let lower_bond = description.to_lowercase();
     for term in ["service agreement", "service bond", "training bond", "bond of"] {
         if let Some(pos) = lower_bond.find(term) {
-            let from = pos.saturating_sub(25);
+            let mut from = pos.saturating_sub(25);
+            while from > 0 && !lower_bond.is_char_boundary(from) {
+                from -= 1;
+            }
             let before = &lower_bond[from..pos];
             if before
                 .split(|c: char| !c.is_alphabetic())
-                .any(|w| matches!(w, "no" | "not" | "without" | "never"))
+                .any(|w| matches!(w, "no" | "not" | "without" | "never" | "zero" | "none" | "free"))
             {
                 continue;
             }
@@ -1456,17 +1489,15 @@ fn evaluate_inner(
     }
 
     // H3 score-parity (2026-12-08): TS scorePosting is canonical (ADR-0011).
-    // Technical = candidate skills present in the posting text (TS
-    // substring includes, over-match included) over the CANDIDATE count;
-    // experience = TS titleMatch. The old Rust JD-denominator + stage
-    // keyword heuristics are gone; score is derived from the explanation
-    // below so the two can never diverge.
+    // Technical = candidate skills present in the posting text using
+    // word-boundary matching (preventing "rust" matching "trust" or "go"
+    // matching "good") over the CANDIDATE count; experience = titleMatch.
     let cand_hit_skills: Vec<&String> = candidate
         .skills
         .iter()
         .filter(|s| {
             let l = s.trim().to_lowercase();
-            !l.is_empty() && text.contains(&l)
+            !l.is_empty() && contains_word_ascii(&text, &l)
         })
         .collect();
     let tech_raw = if candidate.skills.is_empty() {
@@ -1480,15 +1511,28 @@ fn evaluate_inner(
     // same dimension once (x0.25 total, never compounded); TS canonical in
     // applyos/packages/matching/src/score.ts `requiredYearsFloor`.
     let frame_discountable = candidate.stage == "student" || candidate.stage == "fresher";
+    let title_lower = title.to_lowercase();
     let senior_title = frame_discountable
         && ["senior", "principal", "staff", "lead", "manager", "architect", "director", "sr"]
             .iter()
-            .any(|w| contains_word_ascii(&title.to_lowercase(), w));
+            .any(|w| contains_word_ascii(&title_lower, w));
     let floor_sentence = if frame_discountable && !senior_title {
         required_years_floor(description)
     } else {
         None
     };
+    let mut notes = Vec::new();
+    if senior_title {
+        notes.push(format!(
+            "seniority mismatch for {} frame (title \"{title}\"); experience dimension discounted x0.25",
+            candidate.stage
+        ));
+    } else if let Some(ref fs) = floor_sentence {
+        notes.push(format!(
+            "years-floor mismatch for {} frame (\"{fs}\"); experience dimension discounted x0.25",
+            candidate.stage
+        ));
+    }
     let exp_raw = {
         let raw = title_match(title, &candidate.skills);
         if senior_title || floor_sentence.is_some() {
@@ -1508,7 +1552,6 @@ fn evaluate_inner(
         .unwrap_or(StageWeights { technical: 0.0, experience: 0.0, behavioral: 0.0, career: 0.0 });
 
     // TS quoteSkill: the posting's own spelling of the first hit skill.
-    let title_lower = title.to_lowercase();
     let technical_evidence = cand_hit_skills
         .first()
         .map(|s| {
@@ -1559,7 +1602,7 @@ fn evaluate_inner(
         gaps,
         explanation,
         judgment_version,
-        notes: Vec::new(),
+        notes,
         verification: None,
     }
 }
@@ -1726,6 +1769,30 @@ mod tests {
     }
 
     #[test]
+    fn manual_e2e_regressions_decimal_lpa_zero_bond_remote_country_and_seniority_note() {
+        let model = ScoringModel::from_embedded().unwrap();
+        let cand = Candidate {
+            stage: "fresher".into(),
+            skills: vec!["Python".into(), "SQL".into()],
+            locations: vec!["Bengaluru, India".into()],
+            ctc_floor: Some(10.0),
+            ..Default::default()
+        };
+        // Decimal CTC `3.5 LPA` must parse as 3.5 (never 5.0).
+        let comp = compensation_gate("Hiring freshers. CTC: 3.5 LPA.", &cand);
+        assert_eq!(comp.verdict, GateVerdict::FLAG);
+        assert!(comp.note.contains("3.5 LPA"), "got: {}", comp.note);
+        // Negated `Zero service bond` must PASS.
+        assert_eq!(bond_gate("Competitive pay. Zero service bond. Immediate joining.").verdict, GateVerdict::PASS);
+        // `Remote (India)` matches candidate in `Bengaluru, India`.
+        assert_eq!(location_gate(Some("Remote (India)"), &cand).verdict, GateVerdict::PASS);
+        assert_eq!(location_gate(Some("Berlin, Germany (Onsite)"), &cand).verdict, GateVerdict::FAIL);
+        // Seniority mismatch emits explicit advisory note.
+        let senior = evaluate_posting("Senior Principal Architect", "Python role.", Some("Bengaluru"), &cand, &model);
+        assert!(senior.notes.iter().any(|n| n.contains("seniority mismatch")), "notes: {:?}", senior.notes);
+    }
+
+    #[test]
     fn utf8_and_money_parser_edge_cases_match_audit_rules() {
         // Multi-byte chars (₹, —, İ) must never panic when slicing eligibility or bond snippets.
         let tricky = "İstanbul role — ₹25,000 stipend. Service bond of 2 years with ₹50,000 indemnity. Must be a citizen of Utopia.";
@@ -1773,9 +1840,10 @@ mod tests {
             &broad,
             &model,
         );
-        // ADR-0012 canonical semantics (substring hits 4/12 incl. "sql" inside
-        // "PostgreSQL", experience+judgment dimensions contribute 0) give 12.
-        assert_eq!(eval_jd.score, 12.0, "expected canonical score 12, got {}", eval_jd.score);
+        // Word-boundary skill matching (fixing substring over-match): Go,
+        // PostgreSQL, and Redis match 3/12 ("sql" does NOT match inside
+        // "PostgreSQL"); experience+judgment contribute 0 => 0.25 * 0.35 * 100 = 8.75 -> 9.
+        assert_eq!(eval_jd.score, 9.0, "expected word-boundary score 9, got {}", eval_jd.score);
         assert_eq!(eval_jd.verdict, Band::PoorFit);
         assert!(eval_jd.gaps.iter().all(|g| g.contains("incomplete score")), "gaps: {:?}", eval_jd.gaps);
 

@@ -1,0 +1,13 @@
+{
+  "notes": "Hybrid packet ADR-0016 Packet 1 (store/state+tracker). Oracle: TS normalizeStatus in applyos/packages/core/src/tracker.ts recorded 2026-12-26. 'expected' is the agreed Rust contract; 'expected_ts' is included only where the TS oracle differs by a documented known diff (canonical-status case preservation is a TS read-side quirk; Rust canonicalizes canonical statuses for its SQLite derived index).",
+  "cases": [
+    {"input": "no response", "expected": "no_response"},
+    {"input": "offer declined", "expected": "offer_declined"},
+    {"input": "No Response ", "expected": "no_response"},
+    {"input": " drafted", "expected": "drafted"},
+    {"input": "no-response", "expected": "no-response"},
+    {"input": "unknown-status", "expected": "unknown-status"},
+    {"input": "", "expected": ""},
+    {"input": "APPLIED", "expected": "applied", "expected_ts": "APPLIED", "known_diff": "TS normalizeStatus preserves case on non-alias input; Rust canonicalizes the 9 canonical statuses case-insensitively"}
+  ]
+}

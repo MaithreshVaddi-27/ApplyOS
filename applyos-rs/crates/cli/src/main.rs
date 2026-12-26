@@ -554,13 +554,20 @@ fn today_iso() -> String {
 }
 
 fn safe_slug(company: &str, role: &str, ref_url: &str) -> String {
-    let raw: String = format!("{company}-{role}")
-        .to_lowercase()
-        .chars()
-        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
-        .collect();
-    let prefix: String = raw.trim_matches('-').chars().take(52).collect();
-    let base = if prefix.is_empty() { "posting".to_string() } else { prefix };
+    let mut collapsed = String::new();
+    let mut prev_dash = true;
+    for c in format!("{company}-{role}").to_lowercase().chars() {
+        if c.is_ascii_alphanumeric() {
+            collapsed.push(c);
+            prev_dash = false;
+        } else if !prev_dash {
+            collapsed.push('-');
+            prev_dash = true;
+        }
+    }
+    let prefix: String = collapsed.trim_matches('-').chars().take(52).collect();
+    let prefix = prefix.trim_end_matches('-');
+    let base = if prefix.is_empty() { "posting" } else { prefix };
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for b in ref_url.as_bytes() {
         hash ^= u64::from(*b);
@@ -1251,17 +1258,26 @@ async fn main() -> Result<()> {
                     "profile.json",
                 );
                 manifest_json["manifest"] = document_manifest.clone();
-                // Phase D: manifest ATS facts must describe the compiled PDF
-                // when one exists, not the Markdown source.
+                // Phase D: manifest ATS facts must honestly reflect whether the
+                // compiled PDF text layer was actually extracted — never claim
+                // `extractable: true` from pre-render Markdown when `pdftotext` is absent.
                 if let Some(ats) = &ats_status {
-                    if ats.checked {
-                        manifest_json["manifest"]["ats"] = serde_json::json!({
+                    manifest_json["manifest"]["ats"] = if ats.checked {
+                        serde_json::json!({
+                            "checked": true,
                             "extractable": ats.ok,
                             "chars": ats.extracted_chars,
-                        });
-                    }
+                        })
+                    } else {
+                        serde_json::json!({
+                            "checked": false,
+                            "extractable": serde_json::Value::Null,
+                            "chars": 0,
+                            "reason": ats.reason,
+                        })
+                    };
                 }
-                let manifest_str = serde_json::to_string_pretty(&document_manifest)?;
+                let manifest_str = serde_json::to_string_pretty(&manifest_json["manifest"])?;
                 atomic_write(&manifest_path, manifest_str.as_bytes())?;
 
                 store.upsert_tracker(&TrackerEntry {

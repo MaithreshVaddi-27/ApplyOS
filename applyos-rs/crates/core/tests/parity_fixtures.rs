@@ -328,3 +328,76 @@ fn remoteok_pointer_counts_match() {
         pointer["expected_entries"].as_u64().expect("expected_entries") as usize
     );
 }
+
+// ADR-0016 Packet 1 (store/state+tracker): TS is the oracle
+// (tracker.ts normalizeStatus, state.ts migrate). Recorded 2026-12-26.
+
+#[test]
+fn tracker_status_cases_match_ts() {
+    let fx = read_json("tests/fixtures/parity/tracker_status_cases.json");
+    assert_eq!(applyos_core::TRACKER_COLUMNS.len(), 14);
+    for case in fx["cases"].as_array().expect("cases array") {
+        let input = case["input"].as_str().expect("input");
+        assert_eq!(
+            applyos_core::normalize_tracker_status(input),
+            case["expected"].as_str().expect("expected"),
+            "input {input:?}"
+        );
+    }
+}
+
+#[test]
+fn seen_store_cases_match_ts() {
+    let fx = read_json("tests/fixtures/parity/seen_store_cases.json");
+    for case in fx["cases"].as_array().expect("cases array") {
+        let name = case["name"].as_str().expect("name");
+        let store = applyos_core::ApplyosStore::open_in_memory().unwrap();
+        let dir = std::env::temp_dir().join(format!("applyos-packet1-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("seen_jobs.json");
+        std::fs::write(&path, serde_json::to_string(&case["store"]).unwrap()).unwrap();
+        let result = store.import_seen_json(&path);
+        if let Some(want) = case["expected_error_contains"].as_str() {
+            let err = result.expect_err("case must be refused");
+            assert!(format!("{err}").contains(want), "case {name}: {err}");
+        } else {
+            assert_eq!(
+                result.unwrap(),
+                case["expected_imported"].as_u64().expect("expected_imported") as usize,
+                "case {name}"
+            );
+            let postings = store.list_postings(10).unwrap();
+            assert_eq!(postings.len(), 1, "case {name}");
+            assert_eq!(
+                postings[0].location.as_deref(),
+                case["expected_location"].as_str(),
+                "case {name}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[test]
+fn tracker_header_must_be_canonical_columns_in_order() {
+    let store = applyos_core::ApplyosStore::open_in_memory().unwrap();
+    let dir = std::env::temp_dir().join(format!("applyos-packet1-header-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let bad = dir.join("bad.csv");
+    std::fs::write(&bad, "role,company,status\nBackend,Acme,applied\n").unwrap();
+    let err = store.import_tracker_csv(&bad).expect_err("non-canonical header must be refused");
+    assert!(format!("{err}").contains("14 canonical columns"), "{err}");
+
+    let good = dir.join("good.csv");
+    std::fs::write(
+        &good,
+        "date,company,sector,role,role_type,channel,status,contact_person,fit_rating,notes,cv_file,cover_letter_file,source,deadline\n\
+         2026-12-01,Acme,SaaS,Backend,internship,portal,no response,Alice,4,note,cv.pdf,,remoteok,2026-12-20\n",
+    )
+    .unwrap();
+    assert_eq!(store.import_tracker_csv(&good).unwrap(), 1);
+    let rows = store.list_tracker(Some("no_response")).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].status, "no_response");
+    let _ = std::fs::remove_dir_all(&dir);
+}

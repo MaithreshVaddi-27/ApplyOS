@@ -325,7 +325,12 @@ def rust_semantics_diffs(canonical_gates, scoring_text=None, cli_text=None,
         diffs.append("rust: scoring.rs renormalizes weights (total_weight) — ADR-0012 forbids it")
     if "totalWeight" in explain_text or "effective(" in explain_text and "const effective" in explain_text:
         diffs.append("engine: explain.ts renormalizes weights (totalWeight) — ADR-0012 forbids it")
-    if "seniority mismatch" in scoring_text:
+    # A seniority *advisory note* (discount in evaluate_inner) is ADR-0013-legal;
+    # only seniority logic inside eligibility_gate itself is the ADR-0012 veto.
+    _elig_start = scoring_text.find("pub fn eligibility_gate")
+    _elig_end = scoring_text.find("\npub fn ", _elig_start + 1) if _elig_start >= 0 else -1
+    _elig_body = scoring_text[_elig_start:_elig_end] if _elig_start >= 0 else scoring_text
+    if "senior" in _elig_body:
         diffs.append("rust: scoring.rs has a seniority veto inside eligibility — ADR-0012 removes it")
     if "gates.push(stale_gate" in scoring_text:
         diffs.append("rust: scoring.rs appends the stale advisory to the gate list — ADR-0012 forbids it")

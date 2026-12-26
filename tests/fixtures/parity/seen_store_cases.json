@@ -1,0 +1,34 @@
+{
+  "notes": "Hybrid packet ADR-0016 Packet 1 (store/state+tracker). Oracle: TS migrate/readSeenStore in applyos/packages/core/src/state.ts recorded 2026-12-26. Rust import_seen_json targets the same outcomes; the legacy location verdict itself is not stored in SQLite (no location_verdict column) — known diff: TS migrate preserves it as location_verdict, Rust drops it after removing it from location.",
+  "cases": [
+    {
+      "name": "legacy-location-pass",
+      "store": {"seen": {"https://x/1": {"title": "T", "company": "C", "url": "https://x/1", "portal": "lever", "location": "PASS"}}},
+      "expected_imported": 1,
+      "expected_location": null,
+      "expected_location_verdict_ts": "PASS"
+    },
+    {
+      "name": "bare-map-store",
+      "store": {"https://x/1": {"title": "T", "company": "C", "url": "https://x/1", "portal": "lever", "location": "Bengaluru"}},
+      "expected_imported": 1,
+      "expected_location": "Bengaluru"
+    },
+    {
+      "name": "normal-entry",
+      "store": {"schemaVersion": 1, "seen": {"https://x/1": {"title": "T", "company": "C", "url": "https://x/1", "portal": "lever", "location": null, "rank_score": 72}}},
+      "expected_imported": 1,
+      "expected_location": null
+    },
+    {
+      "name": "future-version-refused",
+      "store": {"schemaVersion": 2, "seen": {}},
+      "expected_error_contains": "version 2"
+    },
+    {
+      "name": "malformed-entry-refused",
+      "store": {"seen": {"https://x/1": "oops"}},
+      "expected_error_contains": "not an object"
+    }
+  ]
+}

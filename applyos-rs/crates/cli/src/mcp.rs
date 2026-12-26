@@ -32,6 +32,7 @@ fn tool_definitions() -> Value {
                     "query": { "type": "string", "description": "FTS search query or '*' for all stored postings" },
                     "limit": { "type": "integer", "minimum": 1, "maximum": 100 },
                     "maxAgeDays": { "type": "integer", "minimum": 1, "maximum": 365 },
+                    "profile": { "type": "string", "description": "Optional explicit path to profile.json (defaults to workspace profile)" },
                     "judgmentByUrl": { "type": "object", "description": "{version, byUrl:{url:{behavioral:{score,reason},career:{...}}}} (ADR-0012); absent => incomplete scores" }
                 },
                 "additionalProperties": false
@@ -64,7 +65,8 @@ fn tool_definitions() -> Value {
             "inputSchema": {
                 "type": "object",
                 "properties": {
-                    "limit": { "type": "integer", "minimum": 1, "maximum": 50 }
+                    "limit": { "type": "integer", "minimum": 1, "maximum": 50 },
+                    "profile": { "type": "string", "description": "Optional explicit path to profile.json (defaults to workspace profile)" }
                 },
                 "additionalProperties": false
             }
@@ -159,7 +161,11 @@ fn call_tool(name: &str, args: &Value, paths: &ResolvedPaths, cwd: &Path) -> Res
 
             let store = ApplyosStore::open(&paths.db_path)?;
             let model = find_scoring_model(cwd);
-            let prof = load_profile_or_default(None, &paths.profile_dir).unwrap_or_default();
+            let prof_path = args
+                .get("profile")
+                .and_then(Value::as_str)
+                .map(std::path::PathBuf::from);
+            let prof = load_profile_or_default(prof_path, &paths.profile_dir).unwrap_or_default();
             let judgment_by_url = match args.get("judgmentByUrl") {
                 Some(v) => parse_judgment_by_url(v).map_err(|e| anyhow::anyhow!(e))?,
                 None => std::collections::HashMap::new(),
@@ -221,10 +227,24 @@ fn call_tool(name: &str, args: &Value, paths: &ResolvedPaths, cwd: &Path) -> Res
         "applyos_upskill" => {
             let limit = args.get("limit").and_then(Value::as_u64).unwrap_or(10).clamp(1, 50) as usize;
             let store = ApplyosStore::open(&paths.db_path)?;
-            let prof = load_profile_or_default(None, &paths.profile_dir).unwrap_or_default();
+            let prof_path = args
+                .get("profile")
+                .and_then(Value::as_str)
+                .map(std::path::PathBuf::from);
+            let prof = load_profile_or_default(prof_path, &paths.profile_dir).unwrap_or_default();
             let postings = store.list_postings(250).unwrap_or_default();
             let gaps = compute_skill_gaps(&postings, &prof.skills, limit);
-            Ok(json!({ "postingsScanned": postings.len(), "gaps": gaps }))
+            let warning = if prof.skills.is_empty() {
+                Some("profile has no skills loaded (pass `profile` path or run setup) — listed items reflect raw JD demand, not personal gaps")
+            } else {
+                None
+            };
+            Ok(json!({
+                "postingsScanned": postings.len(),
+                "profileSkillsLoaded": prof.skills.len(),
+                "warning": warning,
+                "gaps": gaps
+            }))
         }
         "applyos_interview_prep" => {
             let company = args

@@ -13,6 +13,7 @@
 | [0009](0009-one-scoring-model.md) | One scoring model, with a versioned judgment input | accepted | 2026-11-26 |
 | [0010](0010-persisted-explanations-one-schema.md) | Explanations are persisted; one schema guards the seen store | accepted | 2026-12-02 |
 | [0011](0011-hybrid-rust-front-door.md) | Hybrid front door: Rust distribution shell, TS/Python canonical core | accepted | 2026-12-08 |
+| [0016](0016-rust-canonical-engine-convergence.md) | Rust becomes the canonical engine, unit-by-unit (Option B) | accepted | 2026-12-26 |
 
 ## Lifecycle
 

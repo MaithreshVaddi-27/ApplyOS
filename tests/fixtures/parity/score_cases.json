@@ -77,7 +77,7 @@
       "expected_score": 0
     },
     {
-      "name": "broad profile: substring skill hits (sql inside postgresql) count, TS semantics",
+      "name": "broad profile: word-boundary skill hits (sql does not match inside postgresql)",
       "candidate": {
         "stage": "fresher",
         "skills": [
@@ -101,7 +101,7 @@
       "title": "Backend Software Engineer",
       "description": "Looking for strong Go, PostgreSQL, and Redis fundamentals for backend APIs.",
       "location": "Bengaluru",
-      "expected_score": 12
+      "expected_score": 9
     },
     {
       "name": "p5 senior title discounts experience for fresher (Phase E r-011)",

@@ -88,10 +88,16 @@ pub(crate) fn cmd_guard(file: &Path, format: &str) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn resolve_provenance_base_dir(file: &Path) -> &Path {
+    file.parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."))
+}
+
 pub(crate) fn cmd_provenance(file: &Path, format: &str) -> Result<()> {
     let text = std::fs::read_to_string(file)?;
-    let base_dir = file.parent().filter(|p| !p.as_os_str().is_empty());
-    let report = audit_provenance_markdown_with_base(&text, base_dir);
+    let base_dir = resolve_provenance_base_dir(file);
+    let report = audit_provenance_markdown_with_base(&text, Some(base_dir));
     if format == "json" {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
@@ -208,4 +214,22 @@ pub(crate) fn cmd_ics(
 pub(crate) fn cmd_ai_status() -> Result<()> {
     println!("{}", serde_json::to_string_pretty(&harness_status())?);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn resolve_provenance_base_dir_handles_bare_filenames() {
+        assert_eq!(resolve_provenance_base_dir(Path::new("stories.md")), Path::new("."));
+        assert_eq!(
+            resolve_provenance_base_dir(Path::new("./notes/stories.md")),
+            Path::new("./notes")
+        );
+        assert_eq!(
+            resolve_provenance_base_dir(Path::new("/tmp/ws/stories.md")),
+            Path::new("/tmp/ws")
+        );
+    }
 }

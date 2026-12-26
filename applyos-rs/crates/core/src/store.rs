@@ -28,19 +28,40 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// Normalize legacy tracker status variants to canonical `framework` vocabulary.
+/// The 14 canonical tracker columns, in order (framework contract; TS
+/// `TRACKER_COLUMNS` in packages/core/src/contract.ts is the oracle).
+pub const TRACKER_COLUMNS: [&str; 14] = [
+    "date",
+    "company",
+    "sector",
+    "role",
+    "role_type",
+    "channel",
+    "status",
+    "contact_person",
+    "fit_rating",
+    "notes",
+    "cv_file",
+    "cover_letter_file",
+    "source",
+    "deadline",
+];
+
+/// Normalize a tracker status on read, mirroring TS `normalizeStatus`
+/// (packages/core/src/tracker.ts): trim, map the two legacy space aliases
+/// case-insensitively, and return anything else trimmed-but-unchanged —
+/// except the 9 canonical statuses, which Rust also canonicalizes
+/// case-insensitively (documented known diff, see
+/// tests/fixtures/parity/tracker_status_cases.json). Legacy spellings are
+/// normalized on read and never written to the tracker CSV.
 pub fn normalize_tracker_status(raw: &str) -> String {
-    let low = raw.trim().to_lowercase().replace([' ', '-'], "_");
-    match low.as_str() {
-        "" => "drafted".into(),
-        "no_reply" | "ghosted" => "no_response".into(),
-        "shortlisted" | "phone_screen" => "screen".into(),
-        "interviewing" => "interview".into(),
-        "offered" => "offer".into(),
-        "rejected" => "rejected".into(),
-        "accepted" => "accepted".into(),
-        "withdrawn" => "withdrawn".into(),
-        other => other.to_string(),
+    let trimmed = raw.trim();
+    match trimmed.to_lowercase().as_str() {
+        "no response" => "no_response".into(),
+        "offer declined" => "offer_declined".into(),
+        low @ ("drafted" | "applied" | "interview" | "offer" | "hired" | "rejected"
+        | "no_response" | "offer_declined" | "withdrawn") => low.to_string(),
+        _ => trimmed.to_string(),
     }
 }
 
@@ -455,16 +476,62 @@ impl ApplyosStore {
         }
         let raw = std::fs::read_to_string(path)?;
         let root: Value = serde_json::from_str(&raw)?;
-        let Some(seen_map) = root.get("seen").and_then(Value::as_object) else {
+        // Mirror TS migrate(): a future schema version is refused loudly,
+        // never silently imported by an older build.
+        if let Some(v) = root.get("schemaVersion").and_then(Value::as_i64) {
+            if v > 1 {
+                anyhow::bail!(
+                    "the seen store is version {v}, but this build only understands version 1. \
+                     A newer ApplyOS wrote it - update before reading."
+                );
+            }
+        }
+        // TS readSeenStore accepts both the {seen:{...}} wrapper and a bare
+        // entry map. Non-object entries are reported by key (TS wording),
+        // not defaulted into fake postings.
+        let Some(seen_map) = root
+            .get("seen")
+            .and_then(Value::as_object)
+            .or_else(|| root.as_object())
+        else {
             return Ok(0);
         };
+        let malformed: Vec<&String> = seen_map
+            .iter()
+            .filter(|(_, entry)| !entry.is_object())
+            .map(|(k, _)| k)
+            .collect();
+        if !malformed.is_empty() {
+            let shown: Vec<String> = malformed.iter().take(5).map(|k| format!("{k:?}")).collect();
+            let more = if malformed.len() > 5 {
+                format!(" (+{} more)", malformed.len() - 5)
+            } else {
+                String::new()
+            };
+            anyhow::bail!(
+                "the seen store has {} {} that {} not an object: {}{}. \
+                 Each key must map to a job-entry object.",
+                malformed.len(),
+                if malformed.len() == 1 { "entry" } else { "entries" },
+                if malformed.len() == 1 { "is" } else { "are" },
+                shown.join(", "),
+                more,
+            );
+        }
         let mut imported = 0;
         for (key, entry) in seen_map {
             let title = entry.get("title").and_then(Value::as_str).unwrap_or("Untitled").to_string();
             let company = entry.get("company").and_then(Value::as_str).unwrap_or("Unknown").to_string();
             let url = entry.get("url").and_then(Value::as_str).unwrap_or(key).to_string();
             let portal = entry.get("portal").and_then(Value::as_str).unwrap_or("unknown").to_string();
-            let location = entry.get("location").and_then(Value::as_str).map(ToString::to_string);
+            // TS normaliseLegacyLocation: a PASS/FAIL/FLAG verdict stored in
+            // `location` is not a place — never import it as one. (The
+            // verdict itself has no SQLite column; known diff, see fixture.)
+            let location = entry
+                .get("location")
+                .and_then(Value::as_str)
+                .filter(|loc| !matches!(*loc, "PASS" | "FAIL" | "FLAG"))
+                .map(ToString::to_string);
             let posted_date = entry.get("posted_date").and_then(Value::as_str).map(ToString::to_string);
             let description = entry.get("description").and_then(Value::as_str).unwrap_or("").to_string();
             let rank_score = entry.get("rank_score").and_then(Value::as_f64);
@@ -498,6 +565,12 @@ impl ApplyosStore {
             return Ok(0);
         };
         let headers: Vec<String> = headers_raw.iter().map(|s| s.trim().to_string()).collect();
+        // Mirror TS readTracker: the header must be the 14 canonical
+        // columns in order — a renamed/reordered header is refused loudly
+        // instead of silently importing nothing.
+        if headers.iter().map(String::as_str).collect::<Vec<_>>() != TRACKER_COLUMNS.to_vec() {
+            anyhow::bail!("tracker invalid: header must have the 14 canonical columns in order");
+        }
         let idx = |name: &str| headers.iter().position(|h| h == name);
         let (Some(i_company), Some(i_role), Some(i_status)) = (idx("company"), idx("role"), idx("status")) else {
             return Ok(0);
@@ -544,9 +617,7 @@ impl ApplyosStore {
     /// Export tracker rows into canonical 14-column CSV with formula-injection neutralization & atomic write.
     pub fn export_tracker_csv(&self, path: &Path) -> Result<usize> {
         let rows = self.list_tracker(None)?;
-        let mut out = String::from(
-            "date,company,sector,role,role_type,channel,status,contact_person,fit_rating,notes,cv_file,cover_letter_file,source,deadline\n",
-        );
+        let mut out = format!("{}\n", TRACKER_COLUMNS.join(","));
         for r in &rows {
             let line = [
                 sanitize_csv_cell(&r.date),

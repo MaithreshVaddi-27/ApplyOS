@@ -9,9 +9,11 @@ Canonical workflow specs live under `.claude/`, while per-runtime adapters
 `.agents/skills/source-command-*/`) are thin pointers or read-only agent
 descriptors that reference them.
 
-The Cline (`.clinerules`), Cursor (`.cursor`), and Gemini CLI (`.gemini`,
-`GEMINI.md`) adapters were removed — any reference to them below is a
-regression.
+The Cline (`.clinerules`), Cursor (`.cursor`), and Gemini CLI (`.gemini`
+TOML command adapters) sets were removed — any reference to them below is
+a regression. Root `GEMINI.md` is not one of those adapters: it is the
+thin Antigravity pointer to `AGENTS.md` (see
+`test_gemini_md_is_a_thin_antigravity_pointer`).
 """
 import re
 import unittest
@@ -28,7 +30,6 @@ REMOVED_PATHS = [
     REPO / ".clinerules",
     REPO / ".cursor",
     REPO / ".gemini",
-    REPO / "GEMINI.md",
 ]
 
 # Skills that are first-class slash workflows but live in SKILL.md, not commands/.
@@ -127,6 +128,21 @@ class AdapterParity(unittest.TestCase):
                     path.exists(),
                     f"{path} was removed (Cline/Cursor/Gemini CLI unsupported) - do not re-add",
                 )
+
+    def test_gemini_md_is_a_thin_antigravity_pointer(self):
+        # GEMINI.md was reinstated (524a22f) as an Antigravity pointer, not
+        # the removed Gemini CLI adapter (which delegated to .gemini/
+        # commands/*.toml). Guard the pointer shape so adapter content
+        # cannot creep back through this file.
+        path = REPO / "GEMINI.md"
+        self.assertTrue(path.is_file(), "Antigravity needs its GEMINI.md pointer")
+        text = path.read_text(encoding="utf-8")
+        self.assertLessEqual(len(text.splitlines()), 12,
+                             "GEMINI.md must stay a thin pointer, not a copy of AGENTS.md")
+        self.assertIn("AGENTS.md", text)
+        self.assertIn(".agents/skills/", text)
+        self.assertNotIn(".gemini/", text,
+                         "GEMINI.md must not resurrect the removed Gemini CLI adapters")
 
     def test_every_canonical_spec_has_an_opencode_adapter(self):
         for name, spec in canonical_specs().items():

@@ -180,6 +180,22 @@ const FAKE_ROLE_DELIMITERS: &[&str] = &[
     "[/inst]",
 ];
 
+const SCAM_PHRASES: &[&str] = &[
+    "registration fee",
+    "training fee",
+    "security deposit",
+    "application fee",
+    "pay to apply",
+    "send fee",
+    "confirm interview slot via whatsapp",
+    "via whatsapp to confirm",
+    "via telegram to confirm",
+    "whatsapp only",
+    "telegram only",
+    "crypto payment",
+    "cashier's check",
+];
+
 pub fn scan_posting_integrity(text: &str) -> Vec<IntegrityFinding> {
     if text.is_empty() {
         return Vec::new();
@@ -319,6 +335,44 @@ pub fn scan_posting_integrity(text: &str) -> Vec<IntegrityFinding> {
         });
     }
 
+    let mut scam_count = 0usize;
+    let mut scam_pos: Option<usize> = None;
+    for phrase in SCAM_PHRASES {
+        for (pos, _) in lower.match_indices(phrase) {
+            // Mirrors bond_gate negation: "Zero application fees" is not a scam signal.
+            let mut from = pos.saturating_sub(25);
+            while from > 0 && !lower.is_char_boundary(from) {
+                from -= 1;
+            }
+            let before = &lower[from..pos];
+            if before
+                .split(|c: char| !c.is_alphabetic())
+                .any(|w| matches!(w, "no" | "not" | "without" | "never" | "zero" | "none" | "free"))
+            {
+                continue;
+            }
+            scam_count += 1;
+            if scam_pos.is_none_or(|f| pos < f) {
+                scam_pos = Some(pos);
+            }
+        }
+    }
+    if let Some(pos) = scam_pos {
+        let start = lower[..pos]
+            .char_indices()
+            .rev()
+            .take(10)
+            .last()
+            .map(|(i, _)| i)
+            .unwrap_or(0);
+        let end = ceil_char_boundary(&lower, pos.saturating_add(80));
+        findings.push(IntegrityFinding {
+            kind: "scam-signal".to_string(),
+            count: scam_count,
+            snippet: snippet_of(safe_slice(&lower, start, end)),
+        });
+    }
+
     findings
 }
 
@@ -370,5 +424,7 @@ mod tests {
         assert!(kinds(&multibyte_zw).iter().any(|k| k == "zero-width-chars"));
         let multibyte_bidi = format!("\u{202E}{}🚀日本語テキスト", "é".repeat(35));
         assert!(kinds(&multibyte_bidi).iter().any(|k| k == "bidi-control-chars"));
+        assert!(kinds("Send registration fee via WhatsApp to confirm interview slot.").iter().any(|k| k == "scam-signal"));
+        assert!(!kinds("Zero application fees. Apply via official careers portal.").iter().any(|k| k == "scam-signal"));
     }
 }

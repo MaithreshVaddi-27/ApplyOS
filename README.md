@@ -46,28 +46,45 @@
 
 ## 3-Step Quick Start
 
-### 1. Install system dependencies (Homebrew on macOS & Linux) & build Rust binary
+### 1. Clone
+
+> **Run your own search from a private repository.** `applyos-rs setup`
+> (step 4 below; `/setup` in agent runtimes) writes your personal data —
+> name, contact details, employment history, salary expectations — into
+> **tracked** files in this repo. If this copy is for your own job search,
+> create a private repository and push this code there first (or run in a
+> local `--global`/`--project` workspace), and never publish to a public
+> remote after populating your profile. The sensitive files (tracker,
+> salary data, `input/`, application archives) are gitignored either way.
+> See [SECURITY.md](SECURITY.md).
 
 ```bash
 git clone -b v2 https://github.com/MaithreshVaddi-27/ApplyOS.git
 cd ApplyOS
+```
 
+### 2. Install system dependencies (Homebrew on macOS & Linux) & build Rust binary
+
+```bash
 # macOS & Linux: uses Homebrew (`brew`) when present for python, bun, and poppler
 ./scripts/bootstrap.sh --install-deps --skip-tests
+# the script installs the engine with a frozen lockfile
+# (bun install --frozen-lockfile inside applyos/) plus every portal CLI
 
 # Single native Rust binary (no Node, Bun, Python, or Chromium required for core CLI/TUI/MCP)
 cd applyos-rs
 cargo install --locked --path crates/cli
 ```
 
-### 2. Verify everything works offline
+### 3. Verify everything works offline
 
 ```bash
 applyos-rs doctor
 applyos-rs ai-status
+./scripts/check.sh   # tools/check_contribution.py — the full offline gate CI runs
 ```
 
-### 3. Set up your profile & run your job search
+### 4. Set up your profile & run your job search
 
 ```bash
 applyos-rs setup                                    # guided terminal wizard (or --from-resume cv.pdf)
@@ -95,7 +112,7 @@ One canonical instruction file ([AGENTS.md](AGENTS.md)), one portable skills hub
 | **Any Agent Skills / MCP Host** | `AGENTS.md` + `.agents/skills/` | `applyos-rs mcp` (JSON-RPC 2.0 stdio) |
 | **No agent at all** | Standalone `applyos-rs` CLI & TUI | Not required |
 
-Sync the **16 portable methodology skills** (including `ghost-job-vetter`, `cover-letter-grounded`, `company-brief`, `posting-guard`, `echo-traps`, `resume-tailor`, `interview-prep-generator`, `upskill`, and more) into your installed agent runtimes in one command:
+Sync the **19 portable methodology skills** (including `ghost-job-vetter`, `cover-letter-grounded`, `company-brief`, `career-switcher-map`, `application-followup`, `non-swe-cv-check`, `posting-guard`, `echo-traps`, `resume-tailor`, `interview-prep-generator`, `upskill`, and more) into your installed agent runtimes in one command:
 
 ```bash
 applyos-rs --global install-skills

@@ -6,6 +6,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { collapseReqSpread, dedupeKey } from "../src/dedupe";
+import { migrate } from "../src/state";
+import { normalizeStatus } from "../src/tracker";
 import { BANDS, stageWeights } from "../src/scoring";
 import type { JobPosting } from "../src/types";
 
@@ -46,6 +48,39 @@ describe("parity fixtures: scoring tables", () => {
   test("bands match the shared snapshot", () => {
     expect(BANDS).toEqual(fixture.bands);
   });
+});
+
+// ADR-0016 Packet 1 (store/state+tracker): same fixtures asserted in Rust
+// (applyos-rs/crates/core/tests/parity_fixtures.rs). TS is the oracle; the
+// one documented known diff is canonical-status case preservation.
+describe("parity fixtures: tracker status normalization (Packet 1)", () => {
+  const fx = readJson("tracker_status_cases.json");
+  for (const c of fx.cases) {
+    test(JSON.stringify(c.input), () => {
+      expect(normalizeStatus(c.input)).toBe(c.expected_ts ?? c.expected);
+    });
+  }
+});
+
+describe("parity fixtures: seen store migration (Packet 1)", () => {
+  const fx = readJson("seen_store_cases.json");
+  for (const c of fx.cases) {
+    test(c.name, () => {
+      if (c.expected_error_contains) {
+        expect(() => migrate(c.store)).toThrow(c.expected_error_contains);
+        return;
+      }
+      // readSeenStore accepts a bare entry map; migrate() takes the wrapper.
+      const seen = c.store.seen && typeof c.store.seen === "object" ? c.store.seen : c.store;
+      const got = migrate({ schemaVersion: c.store.schemaVersion, seen });
+      const entries = Object.values(got.seen) as Record<string, unknown>[];
+      expect(entries).toHaveLength(c.expected_imported);
+      expect(entries[0].location ?? null).toBe(c.expected_location);
+      if (c.expected_location_verdict_ts) {
+        expect(entries[0].location_verdict).toBe(c.expected_location_verdict_ts);
+      }
+    });
+  }
 });
 
 describe("parity fixtures: remoteok pointer", () => {

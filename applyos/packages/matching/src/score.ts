@@ -86,19 +86,43 @@ function words(text: string): Set<string> {
   return new Set(text.toLowerCase().replace(/[^a-z0-9+#. ]/g, " ").split(/\s+/).filter((w) => w.length > 2));
 }
 
-/** Fraction of candidate skills appearing in the posting text. */
+function containsWordAscii(haystackLower: string, wordLower: string): boolean {
+  if (!wordLower || haystackLower.length < wordLower.length) return false;
+  const isAlnum = (code: number) =>
+    (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+  let start = 0;
+  while (start <= haystackLower.length - wordLower.length) {
+    const pos = haystackLower.indexOf(wordLower, start);
+    if (pos === -1) return false;
+    const beforeOk = pos === 0 || !isAlnum(haystackLower.charCodeAt(pos - 1));
+    const after = pos + wordLower.length;
+    const afterOk = after === haystackLower.length || !isAlnum(haystackLower.charCodeAt(after));
+    if (beforeOk && afterOk) return true;
+    start = pos + 1;
+  }
+  return false;
+}
+
+/** Fraction of candidate skills appearing in the posting text (word-boundary matched). */
 export function skillOverlap(skills: string[], text: string): { hit: string[]; miss: string[] } {
   const hay = text.toLowerCase();
   const hit: string[] = [];
   const miss: string[] = [];
-  for (const s of skills) (hay.includes(s.toLowerCase()) ? hit : miss).push(s);
+  for (const s of skills) {
+    const l = s.trim().toLowerCase();
+    (l && containsWordAscii(hay, l) ? hit : miss).push(s);
+  }
   return { hit, miss };
 }
 
 /** Title match: does the posting title echo the candidate's target words. */
 export function titleMatch(title: string, skills: string[]): number {
+  const titleLower = title.toLowerCase();
   const t = words(title);
-  const hits = skills.filter((s) => t.has(s.toLowerCase()) || title.toLowerCase().includes(s.toLowerCase()));
+  const hits = skills.filter((s) => {
+    const l = s.toLowerCase();
+    return t.has(l) || containsWordAscii(titleLower, l);
+  });
   if (!skills.length) return 0.5;
   return Math.min(1, hits.length / Math.min(skills.length, 3));
 }
@@ -157,8 +181,9 @@ export function scorePosting(g: GatedPosting, candidate: Candidate, judgment?: J
   const technicalQuotes = hit.map((s) => quoteSkill(s, text)).filter(Boolean);
   const technicalRaw = candidate.skills.length ? hit.length / candidate.skills.length : 0;
 
-  // Experience: the posting title echoing the target words.
-  const titleHits = candidate.skills.filter((s) => g.posting.title.toLowerCase().includes(s.toLowerCase()));
+  // Experience: the posting title echoing the target words (word-boundary matched).
+  const titleLower = g.posting.title.toLowerCase();
+  const titleHits = candidate.skills.filter((s) => containsWordAscii(titleLower, s.toLowerCase()));
   // Phase E (eval r-011): a senior-level title is level-misaligned evidence
   // for student/fresher frames (spec §2: function/level alignment). The
   // engine discounts — never vetoes (ADR-0012) — the experience raw score.

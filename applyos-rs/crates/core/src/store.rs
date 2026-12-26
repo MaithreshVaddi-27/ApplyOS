@@ -614,6 +614,62 @@ impl ApplyosStore {
         Ok(count)
     }
 
+    /// Deterministically export stored postings into schemaVersion-1 `seen_jobs.json`
+    /// format using sorted keys and crash-safe `atomic_write`.
+    /// This bridges authoritative SQLite WAL/FTS5 storage with git-diffable JSON snapshots.
+    pub fn export_seen_json(&self, path: &Path) -> Result<usize> {
+        let mut stmt = self.conn.prepare(
+            "SELECT dedupe_key, id, title, company, location, posted_date, url, portal, description, rank_score, verdict, deadline
+             FROM postings ORDER BY dedupe_key ASC",
+        )?;
+        let mut seen = serde_json::Map::new();
+        let rows = stmt.query_map([], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+                r.get::<_, String>(3)?,
+                r.get::<_, Option<String>>(4)?,
+                r.get::<_, Option<String>>(5)?,
+                r.get::<_, String>(6)?,
+                r.get::<_, String>(7)?,
+                r.get::<_, String>(8)?,
+                r.get::<_, Option<f64>>(9)?,
+                r.get::<_, Option<String>>(10)?,
+                r.get::<_, Option<String>>(11)?,
+            ))
+        })?;
+        let mut count = 0usize;
+        for row in rows {
+            let (dedupe_key, id, title, company, location, posted_date, url, portal, description, rank_score, verdict, deadline) = row?;
+            let mut obj = serde_json::Map::new();
+            obj.insert("id".into(), Value::String(id));
+            obj.insert("title".into(), Value::String(title));
+            obj.insert("company".into(), Value::String(company));
+            obj.insert("location".into(), location.map_or(Value::Null, Value::String));
+            obj.insert("posted_date".into(), posted_date.map_or(Value::Null, Value::String));
+            obj.insert("url".into(), Value::String(url));
+            obj.insert("portal".into(), Value::String(portal));
+            obj.insert("description".into(), Value::String(description));
+            obj.insert(
+                "rank_score".into(),
+                rank_score
+                    .and_then(serde_json::Number::from_f64)
+                    .map_or(Value::Null, Value::Number),
+            );
+            obj.insert("verdict".into(), verdict.map_or(Value::Null, Value::String));
+            obj.insert("deadline".into(), deadline.map_or(Value::Null, Value::String));
+            seen.insert(dedupe_key, Value::Object(obj));
+            count += 1;
+        }
+        let mut root = serde_json::Map::new();
+        root.insert("schemaVersion".into(), Value::Number(1.into()));
+        root.insert("seen".into(), Value::Object(seen));
+        let rendered = serde_json::to_string_pretty(&Value::Object(root))?;
+        atomic_write(path, rendered.as_bytes())?;
+        Ok(count)
+    }
+
     /// Export tracker rows into canonical 14-column CSV with formula-injection neutralization & atomic write.
     pub fn export_tracker_csv(&self, path: &Path) -> Result<usize> {
         let rows = self.list_tracker(None)?;
@@ -822,6 +878,89 @@ mod tests {
         let dls = store.list_deadline_rows().unwrap();
         assert!(dls.iter().any(|r| r.2.as_deref() == Some("2026-12-20")));
         assert!(dls.iter().any(|r| r.2.as_deref() == Some("2026-12-25")));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn export_seen_json_round_trips_deterministically() {
+        let dir = std::env::temp_dir().join(format!("applyos-rs-export-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let store = ApplyosStore::open_in_memory().unwrap();
+        for (k, company, score) in [
+            ("https://z.example/2", "Zeta", 65.0),
+            ("https://a.example/1", "Alpha", 90.0),
+        ] {
+            store
+                .upsert_posting(&StoredPosting {
+                    id: k.into(),
+                    dedupe_key: k.into(),
+                    title: "Engineer".into(),
+                    company: company.into(),
+                    location: Some("Remote".into()),
+                    posted_date: Some("2026-12-20".into()),
+                    url: k.into(),
+                    portal: "greenhouse".into(),
+                    description: "Build reliable systems.".into(),
+                    rank_score: Some(score),
+                    verdict: Some("Strong Fit".into()),
+                })
+                .unwrap();
+        }
+        let exp1 = dir.join("seen1.json");
+        let exp2 = dir.join("seen2.json");
+        assert_eq!(store.export_seen_json(&exp1).unwrap(), 2);
+        assert_eq!(store.export_seen_json(&exp2).unwrap(), 2);
+        let b1 = std::fs::read(&exp1).unwrap();
+        let b2 = std::fs::read(&exp2).unwrap();
+        assert_eq!(b1, b2, "repeated exports must be byte-identical");
+
+        let reloaded = ApplyosStore::open_in_memory().unwrap();
+        assert_eq!(reloaded.import_seen_json(&exp1).unwrap(), 2);
+        assert_eq!(reloaded.count_postings().unwrap(), 2);
+        let alpha = reloaded.find_posting_by_url("https://a.example/1").unwrap().unwrap();
+        assert_eq!(alpha.company, "Alpha");
+        assert_eq!(alpha.rank_score, Some(90.0));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn wal_concurrent_writes_lose_zero_records() {
+        let dir = std::env::temp_dir().join(format!("applyos-rs-wal-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_path = dir.join("applyos.db");
+
+        // Ensure schema is initialized before spawning writers.
+        let _init = ApplyosStore::open(&db_path).unwrap();
+        let mut handles = Vec::new();
+        for i in 0..10 {
+            let path = db_path.clone();
+            handles.push(std::thread::spawn(move || {
+                let s = ApplyosStore::open(&path).unwrap();
+                let url = format!("https://concurrent.example/jobs/{i}");
+                s.upsert_posting(&StoredPosting {
+                    id: format!("job-{i}"),
+                    dedupe_key: url.clone(),
+                    title: format!("Role {i}"),
+                    company: format!("Co-{i}"),
+                    location: Some("Remote".into()),
+                    posted_date: Some("2026-12-26".into()),
+                    url,
+                    portal: "lever".into(),
+                    description: "Concurrent WAL test posting.".into(),
+                    rank_score: Some(75.0),
+                    verdict: Some("Strong Fit".into()),
+                })
+                .unwrap();
+            }));
+        }
+        for h in handles {
+            h.join().unwrap();
+        }
+        let check = ApplyosStore::open(&db_path).unwrap();
+        assert_eq!(check.count_postings().unwrap(), 10, "zero writes may be lost under 10 concurrent workers");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

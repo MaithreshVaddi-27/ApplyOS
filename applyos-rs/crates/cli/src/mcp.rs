@@ -223,6 +223,7 @@ fn call_tool(name: &str, args: &Value, paths: &ResolvedPaths, cwd: &Path) -> Res
                 ctc_floor: prof.ctc_floor,
                 notice_period_days: prof.notice_period_days,
                 timezone: prof.timezone,
+                ..Default::default()
             };
             let rows = if query.trim() == "*" || query.trim().is_empty() {
                 store.list_postings(limit).unwrap_or_default()

@@ -164,6 +164,7 @@ fn gate_cases_match_ts() {
             ctc_floor: cand_json["ctcFloor"].as_f64(),
             notice_period_days: cand_json["noticePeriodDays"].as_u64().map(|n| n as u32),
             timezone: cand_json["timezone"].as_str().map(str::to_string),
+            ..Default::default()
         };
         let description = case["description"].as_str().unwrap_or("");
         let location = case["location"].as_str();

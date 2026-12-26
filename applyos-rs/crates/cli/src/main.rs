@@ -861,6 +861,7 @@ async fn main() -> Result<()> {
                 ctc_floor: ctc_floor.or(prof.ctc_floor),
                 notice_period_days: notice_period.or(prof.notice_period_days),
                 timezone: timezone.or(prof.timezone),
+                ..Default::default()
             };
             let rows = if query.trim() == "*" || query.trim().is_empty() {
                 store.list_postings(limit).unwrap_or_default()
@@ -1169,6 +1170,7 @@ async fn main() -> Result<()> {
                     ctc_floor: ctc_floor.or(prof.ctc_floor),
                     notice_period_days: notice_period.or(prof.notice_period_days),
                     timezone: timezone.clone().or_else(|| prof.timezone.clone()),
+                    ..Default::default()
                 };
                 let item_judgment = judgment_single.as_ref().or_else(|| judgment_by_url.get(&item.ref_url));
                 let mut eval = evaluate_posting_with_judgment(&role_title, &item.description, item_loc.as_deref(), None, None, &cand, &model, item_judgment);

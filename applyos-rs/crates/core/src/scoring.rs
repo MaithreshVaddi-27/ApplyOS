@@ -158,6 +158,9 @@ pub struct Candidate {
     pub ctc_floor: Option<f64>,
     pub notice_period_days: Option<u32>,
     pub timezone: Option<String>,
+    /// Candidate working languages (lowercase, e.g. `["english", "german"]`).
+    /// Empty defaults to English-only parity with `framework/scoring.json` v1.0.0.
+    pub working_languages: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -473,6 +476,50 @@ pub fn language_gate(description: &str) -> GateResult {
             format!("{lang} essential"),
         ] {
             if contains_word_ascii(&lower, &pat) {
+                return GateResult {
+                    gate: "language".into(),
+                    verdict: GateVerdict::FAIL,
+                    note: format!("requires working language: \"{pat}\""),
+                };
+            }
+        }
+    }
+    pass("language")
+}
+
+/// Candidate-aware language gate (scoring v2 foundation, backwards-compatible with v1.0.0).
+/// When `candidate.working_languages` is empty, behaves identically to `language_gate`.
+/// When populated, passes a non-English requirement if the candidate lists that language.
+pub fn language_gate_for_candidate(description: &str, candidate: &Candidate) -> GateResult {
+    if description.trim().is_empty() {
+        return not_evaluated("language");
+    }
+    if candidate.working_languages.is_empty() {
+        return language_gate(description);
+    }
+    let lower = description.to_lowercase();
+    let known: Vec<String> = candidate
+        .working_languages
+        .iter()
+        .map(|s| s.trim().to_lowercase())
+        .filter(|s| !s.is_empty())
+        .collect();
+    for lang in NON_ENGLISH_LANGS {
+        for pat in [
+            format!("fluent in {lang}"),
+            format!("fluent {lang}"),
+            format!("{lang} required"),
+            format!("{lang} must"),
+            format!("{lang} essential"),
+        ] {
+            if contains_word_ascii(&lower, &pat) {
+                if known.iter().any(|k| k == lang) {
+                    return GateResult {
+                        gate: "language".into(),
+                        verdict: GateVerdict::PASS,
+                        note: format!("required language \"{lang}\" matches candidate working languages"),
+                    };
+                }
                 return GateResult {
                     gate: "language".into(),
                     verdict: GateVerdict::FAIL,
@@ -1440,7 +1487,7 @@ fn evaluate_inner(
     let gates = vec![
         eligibility_for_candidate(description, candidate),
         location_gate(location, candidate),
-        language_gate(description),
+        language_gate_for_candidate(description, candidate),
         batch_gate(description, candidate),
         stipend_gate(description, candidate),
         compensation_gate(description, candidate),
@@ -1756,6 +1803,28 @@ mod tests {
     fn language_gate_vetoes_non_english_fluency_without_false_positive() {
         assert_eq!(language_gate("Fluent in Hindi required for field visits").verdict, GateVerdict::FAIL);
         assert_eq!(language_gate("Strong English communication skills").verdict, GateVerdict::PASS);
+        // Scoring v2 foundation: candidate-aware language gate (empty = v1 English-only parity).
+        let default_cand = Candidate::default();
+        assert_eq!(
+            language_gate_for_candidate("Fluent in German required", &default_cand).verdict,
+            GateVerdict::FAIL
+        );
+        let de_cand = Candidate {
+            working_languages: vec!["English".into(), "German".into()],
+            ..Default::default()
+        };
+        assert_eq!(
+            language_gate_for_candidate("Fluent in German required", &de_cand).verdict,
+            GateVerdict::PASS
+        );
+        let fr_cand = Candidate {
+            working_languages: vec!["english".into(), "french".into()],
+            ..Default::default()
+        };
+        assert_eq!(
+            language_gate_for_candidate("Fluent in German required", &fr_cand).verdict,
+            GateVerdict::FAIL
+        );
     }
 
     #[test]

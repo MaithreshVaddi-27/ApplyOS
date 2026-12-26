@@ -73,6 +73,41 @@ collision evidence: [`docs/strategy/BRAND-NAMING-AUDIT.md`](../strategy/BRAND-NA
 | Meritbook | verified merit record | 3 | 4 | 5 | 4 | 4 | 3 | 23 | Unrelated mindfulness repo + university page (Round 2) |
 | **Vettora** | vetting + ora(voice/edge?) | 2 | 4 | 5 | 3 | 4 | 1 | **19 — REJECT** | GH `in:name` = **22 repos**, incl. *"Smart Resume Screener"* and an AI interview/proctoring app — direct career-tech collisions; RDAP: `.com/.dev/.org/.app` **all registered**; crates/npm/PyPI free (404) but that does not cure the above |
 
+### Telugu-Rooted Shortlist (English Script, Non-Generic — 2026-12-26)
+
+| Rank | Name | Telugu | Pronunciation | Meaning & Project Fit | Live Check (Web / GH / npm / crates.io) |
+|---|---|---|---|---|---|
+| **1 ★** | **`Koorpu`** | కూర్పు | `KOOR-poo` | Craft, well-assembled composition (verified CV, story & career path brought together) | **7/8 FREE** — GH user/org `404`, crates.io `404`, npm `404`, PyPI `404`, `.dev/.org/.app` `404` (only `.com` `200`) |
+| **2** | **`Thova`** | తోవ | `THO-va` | Clear road / pathway (short 2-syllable, warm, globally effortless) | 5/8 free — GH `200`, `.com/.app` `200`, crates/npm/PyPI/`.dev/.org` `404` |
+| **3** | **`Tarkam`** | తర్కం | `TAR-kam` | Reasoned logic, evidence-based judgment (nails deterministic explainable scoring) | 5/8 free — GH `200`, `.com/.org` `200`, crates/npm/PyPI/`.dev/.app` `404` |
+| **4** | **`Merugu`** | మెరుగు | `meh-ROO-goo` | Polish, refine, sharpen (tailoring resumes, upskilling, career growth) | **Clean** — 0 products (only a contributor surname on GH; exact RDAP pending) |
+
+**Exact-Handle Winner (2026-12-26):** **`Koorpu`** — the only finalist with GitHub org/user, crates.io, npm, PyPI, `.dev`, `.org`, and `.app` all returning `404` live. (Trademark portal search IP India / WIPO / USPTO Nice 9/35/42 still required before atomic rename.)
+
+**Eliminated Telugu/Indian candidates (live collisions found 2026-12-26):** `Yogyam` (`yogyamai.in` AI mock-interview + global careers app), `Nijam` (`nijam.dev`), `Gurutu` (`gurutu.in` software firm), `Neru` (open-source desktop app), `Nija` (clipboard app + ERP firm), `Daari` (AI itinerary app), `Dharini` (ARTPARK platform), `Gamya` (assistive/logistics apps), `Cheyuta` (state pension schemes), `Kramam` (VCS repo), `Velugu` (`V6 Velugu` media), `Thelupu` (colour "white" / IME dict).
+
+### Live Re-Check Addendum (2026-12-26) & Rename Blast Radius
+
+Additional fresh candidates screened live via web search (2026-12-26):
+
+| Candidate | Meaning | Live Web Result | Verdict |
+|---|---|---|---|
+| **Candimark** ★ | candidate + candid(truth) + mark(evidence) | 0 software/AI/career/GitHub collisions found (`.dev`/`.org`/`.app` free per prior RDAP check; `candimark.com` registered; Class-5 phonetic check open) | **#1 Winner** |
+| **Candigraph** | candidate + candid + knowledge graph (`profile → roles → gaps → outcomes`) | 0 collisions found live | **#2 Strongest Backup** |
+| **Candiledger** | candidate + candid + verifiable evidence ledger | 0 collisions found live | **#3 Backup (audit/truth angle)** |
+| **Candiward** | candidate + guard/protection | 0 collisions found live | Viable (less clear on career growth) |
+| **Candistead / Candiforge** | candidate + stead / forge | 0 collisions found live | Viable (weaker product clarity) |
+| **Rejected live today** | `Candibrief` (`candibrief.com`), `Candikeep` (`candikeep.com`), `Vouchmark` (`vouchmark.com`), `GroundBrief` (`groundbrief.com.au`), `Veridocket` (`veridocketusa.com`), `FolioFact` (SEC API), `SkillDocket` (resume builder), `JobDocket`, `MeritSpec` (Rust crate), `Verifolio`, `Meritpath`, `RoleProof`/`Proofrole`, `Candiway`, `Truekeel`, `Faircourse`, `Candidock` (registered domain) | Direct or adjacent collisions found | **Reject** |
+
+**Measured Rename Blast Radius (2026-12-26):** **515 files** reference `applyos` (excluding `.git`, `target`, `node_modules`): `docs/` 168 · `applyos/` 101 · `tests/` 85 · `.agents/` 39 · `.claude/` 32 · `applyos-rs/` 28 · `tools/` 22 · `scripts/` 5 · `framework/` 3 · `.opencode`/`.github`/`.factory`/`.codex` 3 each · `examples/` 2 · `SETUP.md` 1.
+
+**Safe Atomic Rename Checklist (execute ONLY after final name & counsel clearance):**
+1. Formal trademark search: IP India, WIPO Global Brand DB, USPTO (Nice Classes 9, 35, 42; + Class 5 phonetic check for `Candi-`).
+2. Reserve GitHub repo/org name + registrar domain (e.g. `.dev` / `.org` / `.app`) + crates.io / npm / PyPI names.
+3. One atomic rename commit on branch: binary/crate names (`Cargo.toml`), MCP server name (`.mcp.json`, `opencode.json`, `.agents/mcp.json`, `mcp.rs`), CLI alias (keep `applyos-rs` compat shim for 1 release), `AGENTS.md`, `README.md`, `NOTICE` (preserve upstream credits verbatim!).
+4. Run full verification: Python 693 tests, TS 929 tests, Rust workspace `cargo test` + `clippy -D warnings`, `security_guards.py`, `spec_parity.py`, `check_links.py`.
+5. Rename GitHub repo last (GitHub automatically redirects old clone URLs) and update local `git remote set-url origin ...`.
+
 ### Recommendation: **Candimark** (one winner)
 
 - It was already user-selected 2026-12-20 as the working brand; today's

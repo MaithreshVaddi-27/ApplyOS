@@ -5,7 +5,7 @@
 // year, stipend/CTC floors, notice period) are asked only because the
 // matching gates use them, and each prompt says so.
 use anyhow::{bail, Result};
-use applyos_docgen::{CandidateProfile, EducationEntry, ExperienceEntry, ProfileBullet};
+use koorpu_docgen::{CandidateProfile, EducationEntry, ExperienceEntry, ProfileBullet};
 use std::io::{BufRead, Write};
 
 pub const STAGES: [&str; 4] = ["student", "fresher", "experienced", "remote-global"];
@@ -668,11 +668,11 @@ pub fn parse_resume_text(text: &str) -> ParsedResume {
 
     // --- skills: lexicon presence (word-boundary), same rule as ranker JD skills.
     let lower = text.to_lowercase();
-    for &(token, display) in applyos_core::TECH_SKILL_LEXICON {
+    for &(token, display) in koorpu_core::TECH_SKILL_LEXICON {
         let present = if token.chars().any(|c| !c.is_alphanumeric()) {
             lower.contains(token)
         } else {
-            applyos_core::contains_word_ascii(&lower, token)
+            koorpu_core::contains_word_ascii(&lower, token)
         };
         if present && !out.skills.iter().any(|s| s == display) {
             out.skills.push(display.to_string());

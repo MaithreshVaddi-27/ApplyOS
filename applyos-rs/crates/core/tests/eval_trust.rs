@@ -1,7 +1,7 @@
 //! Adversarial trust, provenance, PII, and word-boundary evaluation suite.
 //! Verifies core accuracy & safety invariants without requiring network or paid LLMs.
 
-use applyos_core::{
+use koorpu_core::{
     audit_provenance_markdown_with_base, contains_word_ascii, extract_quantified_claims,
     restore_pii, scan_posting_integrity, scrub_pii, ProvenanceStatus,
 };

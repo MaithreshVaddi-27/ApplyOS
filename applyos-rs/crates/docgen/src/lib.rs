@@ -1,7 +1,7 @@
 //! Grounded profile loader, trace/gap extractor, LaTeX CV builder, and existing-TeX compiler.
 
 use anyhow::Result;
-use applyos_core::{adapt_latex_source, detect_latex_engines, scan_posting_integrity, IntegrityFinding, LatexEngineKind};
+use koorpu_core::{adapt_latex_source, detect_latex_engines, scan_posting_integrity, IntegrityFinding, LatexEngineKind};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};

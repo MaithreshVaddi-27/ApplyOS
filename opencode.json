@@ -3,7 +3,7 @@
   "mcp": {
     "applyos": {
       "type": "local",
-      "command": ["applyos-rs", "mcp"],
+      "command": ["koorpu", "mcp"],
       "enabled": true
     }
   },
@@ -31,6 +31,6 @@
     { "action": "shell", "resource": "pdfinfo *", "effect": "allow" },
     { "action": "shell", "resource": "python tools/robots_check.py *", "effect": "allow" },
     { "action": "shell", "resource": "python3 tools/robots_check.py *", "effect": "allow" },
-    { "action": "shell", "resource": "applyos-rs *", "effect": "allow" }
+    { "action": "shell", "resource": "koorpu *", "effect": "allow" }
   ]
 }

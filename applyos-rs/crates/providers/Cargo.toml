@@ -1,12 +1,12 @@
 [package]
-name = "applyos-providers"
+name = "koorpu-providers"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
 anyhow.workspace = true
-applyos-core = { path = "../core" }
+koorpu-core = { path = "../core" }
 chrono.workspace = true
 reqwest.workspace = true
 serde.workspace = true

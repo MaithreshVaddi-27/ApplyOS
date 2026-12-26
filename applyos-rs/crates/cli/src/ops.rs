@@ -2,8 +2,8 @@
 //! Extracted from `main.rs` to keep the top-level CLI entry point lean and readable.
 
 use anyhow::Result;
-use applyos_ai::harness_status;
-use applyos_core::{
+use koorpu_ai::harness_status;
+use koorpu_core::{
     atomic_write, audit_provenance_markdown_with_base, filter_closing_soon, render_ics_event,
     restore_pii, scan_posting_integrity, scrub_pii, ApplyosStore, CalendarEvent, DeadlineRow,
     PiiMap, ResolvedPaths,

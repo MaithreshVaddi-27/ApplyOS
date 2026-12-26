@@ -6,7 +6,7 @@ use crate::{
     iso_date_prefix, post_public_json_text, strip_ats_html, PostingDetail, ProviderRow,
     SUPPORTED_NATIVE_BOARDS,
 };
-use applyos_core::{detect_board_host, validate_public_url, BoardKind};
+use koorpu_core::{detect_board_host, validate_public_url, BoardKind};
 use std::sync::Arc;
 use tokio::sync::Semaphore;
 use anyhow::{Context, Result};

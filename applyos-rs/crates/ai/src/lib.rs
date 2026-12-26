@@ -12,7 +12,7 @@
 //!   wrapped inside explicit data delimiters with case-insensitive closing-tag neutralization.
 
 use anyhow::{anyhow, Context, Result};
-use applyos_core::{scan_posting_integrity, IntegrityFinding};
+use koorpu_core::{scan_posting_integrity, IntegrityFinding};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 /// Canonical major harnesses supported via `AGENTS.md`, `.agents/skills/`, and `applyos-rs mcp`.

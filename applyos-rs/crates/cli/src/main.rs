@@ -4,19 +4,19 @@ mod skills;
 mod wizard;
 
 use anyhow::Result;
-use applyos_ai::harness_status;
-use applyos_core::{
+use koorpu_ai::harness_status;
+use koorpu_core::{
     atomic_write, collapse_plan, compute_dedupe_key, contains_word_ascii, detect_board_host,
     detect_latex_engines, evaluate_posting_with_judgment, parse_judgment_by_url, resolve_paths,
     resolve_runtime_targets, verification_info, ApplyosStore, Candidate, CollapseRow,
     EvaluationResult, InstallScope, JudgmentInput, LatexEngineKind, ScoringModel, StoredPosting,
     TrackerEntry,
 };
-use applyos_docgen::{
+use koorpu_docgen::{
     build_application_pack, build_document_manifest, build_interview_prep, compile_with_existing_latex, validate_profile_value, verify_pdf_ats,
     ApplicationPack, AtsCheckResult, CandidateProfile,
 };
-use applyos_providers::{
+use koorpu_providers::{
     boards::{fetch_board_for_slug, fetch_posting_detail, parse_registry_companies, scrape_boards_concurrent},
     build_http_client, build_liveness_client, check_liveness, run_external_portal_plugin,
 };
@@ -871,9 +871,9 @@ async fn main() -> Result<()> {
             // Phase C liveness: concurrent (chunks of 4), order-preserving.
             // Each result stays indexed to its row; closed rows are excluded
             // from scoring exactly as before.
-            let live_results: Vec<Option<applyos_core::LivenessResult>> = if liveness {
+            let live_results: Vec<Option<koorpu_core::LivenessResult>> = if liveness {
                 let client = build_liveness_client()?;
-                let mut out: Vec<Option<applyos_core::LivenessResult>> = vec![None; rows.len()];
+                let mut out: Vec<Option<koorpu_core::LivenessResult>> = vec![None; rows.len()];
                 for (chunk_start, chunk) in rows.chunks(4).enumerate() {
                     let mut set = tokio::task::JoinSet::new();
                     for (off, row) in chunk.iter().enumerate() {
@@ -900,14 +900,14 @@ async fn main() -> Result<()> {
                 if let Some(live) = live {
                     liveness_str = Some(live.status.as_str());
                     match live.status {
-                        applyos_core::LivenessStatus::Closed => {
+                        koorpu_core::LivenessStatus::Closed => {
                             eprintln!("liveness closed: {} ({})", p.url, live.reason);
                             continue;
                         }
-                        applyos_core::LivenessStatus::CouldNotTell => {
+                        koorpu_core::LivenessStatus::CouldNotTell => {
                             live_note = Some(format!("liveness could-not-tell: {}", live.reason));
                         }
-                        applyos_core::LivenessStatus::Open => {}
+                        koorpu_core::LivenessStatus::Open => {}
                     }
                 }
                 let mut eval = evaluate_posting_with_judgment(
@@ -998,7 +998,7 @@ async fn main() -> Result<()> {
                                     max_age,
                                 ));
                                 if was_pass && !new_eval.pass {
-                                    let fails: Vec<String> = new_eval.gates.iter().filter(|g| g.verdict == applyos_core::GateVerdict::FAIL).map(|g| g.gate.clone()).collect();
+                                    let fails: Vec<String> = new_eval.gates.iter().filter(|g| g.verdict == koorpu_core::GateVerdict::FAIL).map(|g| g.gate.clone()).collect();
                                     new_eval.notes.push(format!("verification fetch changed evaluation: now FAIL ({})", fails.join(", ")));
                                 } else {
                                     new_eval.notes.push("verified against live posting text (fetched this run)".into());
@@ -1188,7 +1188,7 @@ async fn main() -> Result<()> {
                     let veto_notes: Vec<String> = eval
                         .gates
                         .iter()
-                        .filter(|g| g.verdict == applyos_core::GateVerdict::FAIL)
+                        .filter(|g| g.verdict == koorpu_core::GateVerdict::FAIL)
                         .map(|g| format!("{}: {}", g.gate, g.note))
                         .collect();
                     if cli.format == "json" {
@@ -1458,7 +1458,7 @@ async fn main() -> Result<()> {
             if snapshot {
                 let tracker = store.list_tracker(None)?;
                 let postings = store.list_postings(50).unwrap_or_default();
-                let state = applyos_tui::TuiState::new(
+                let state = koorpu_tui::TuiState::new(
                     if paths.is_global { "global".into() } else { "project".into() },
                     tracker,
                     postings,
@@ -1466,7 +1466,7 @@ async fn main() -> Result<()> {
                 println!("{}", state.sanity_summary()?);
             } else {
                 let label = if paths.is_global { "global".into() } else { "project".into() };
-                applyos_tui::run_interactive_tui(label, &store)?;
+                koorpu_tui::run_interactive_tui(label, &store)?;
             }
         }
         Commands::LatexDetect { engine } => {

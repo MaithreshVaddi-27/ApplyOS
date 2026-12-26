@@ -28,7 +28,7 @@ pub const SUPPORTED_NATIVE_BOARDS: &[&str] = &[
 ];
 
 use anyhow::Result;
-use applyos_core::{any_disallowed_ip, classify_liveness, validate_public_url, LivenessResult};
+use koorpu_core::{any_disallowed_ip, classify_liveness, validate_public_url, LivenessResult};
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use std::path::Path;

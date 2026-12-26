@@ -66,7 +66,7 @@ fn dedupe_key_cases_match_ts() {
     let cases = read_json("tests/fixtures/parity/dedupe_cases.json");
     for case in cases["key_cases"].as_array().expect("key_cases array") {
         let get = |k: &str| case[k].as_str().unwrap_or("");
-        let got = applyos_core::compute_dedupe_key(
+        let got = koorpu_core::compute_dedupe_key(
             get("company"),
             get("title"),
             Some(get("location")),
@@ -78,7 +78,7 @@ fn dedupe_key_cases_match_ts() {
 
 #[test]
 fn scoring_weights_match_framework_and_fixture() {
-    let model = applyos_core::ScoringModel::from_file(
+    let model = koorpu_core::ScoringModel::from_file(
         &repo_root().join("framework/scoring.json"),
     )
     .expect("framework/scoring.json loads");
@@ -108,18 +108,18 @@ fn collapse_cases_match_ts() {
     // asserted only there until this port existed.
     let cases = read_json("tests/fixtures/parity/dedupe_cases.json");
     for case in cases["collapse_cases"].as_array().expect("collapse_cases array") {
-        let rows: Vec<applyos_core::CollapseRow> = case["rows"]
+        let rows: Vec<koorpu_core::CollapseRow> = case["rows"]
             .as_array()
             .expect("rows array")
             .iter()
-            .map(|r| applyos_core::CollapseRow {
+            .map(|r| koorpu_core::CollapseRow {
                 company: r["company"].as_str().unwrap_or("").to_string(),
                 title: r["title"].as_str().unwrap_or("").to_string(),
                 location: r["location"].as_str().map(|s| s.to_string()),
                 url: r["url"].as_str().unwrap_or("").to_string(),
             })
             .collect();
-        let (out, collapsed) = applyos_core::collapse_req_spread(rows);
+        let (out, collapsed) = koorpu_core::collapse_req_spread(rows);
         assert_eq!(
             collapsed,
             case["expected_collapsed"].as_u64().expect("expected_collapsed") as usize,
@@ -144,15 +144,15 @@ fn collapse_cases_match_ts() {
 fn gate_cases_match_ts() {
     // H3 gate-parity: same cases as applyos/packages/matching/tests/parity_gates.test.ts.
     let fixture = read_json("tests/fixtures/parity/gate_cases.json");
-    let verdict_name = |v: applyos_core::GateVerdict| match v {
-        applyos_core::GateVerdict::PASS => "PASS",
-        applyos_core::GateVerdict::FAIL => "FAIL",
-        applyos_core::GateVerdict::FLAG => "FLAG",
+    let verdict_name = |v: koorpu_core::GateVerdict| match v {
+        koorpu_core::GateVerdict::PASS => "PASS",
+        koorpu_core::GateVerdict::FAIL => "FAIL",
+        koorpu_core::GateVerdict::FLAG => "FLAG",
     };
     for case in fixture["cases"].as_array().expect("cases array") {
         let name = case["name"].as_str().unwrap_or("?");
         let cand_json = &case["candidate"];
-        let cand = applyos_core::Candidate {
+        let cand = koorpu_core::Candidate {
             stage: cand_json["stage"].as_str().unwrap_or("").to_string(),
             skills: vec![],
             locations: cand_json["locations"]
@@ -169,13 +169,13 @@ fn gate_cases_match_ts() {
         let description = case["description"].as_str().unwrap_or("");
         let location = case["location"].as_str();
         let result = match case["gate"].as_str().unwrap_or("") {
-            "location" => applyos_core::location_gate(location, &cand),
-            "language" => applyos_core::language_gate(description),
-            "eligibility" => applyos_core::eligibility_gate(description),
-            "batch" => applyos_core::batch_gate(description, &cand),
-            "stipend" => applyos_core::stipend_gate(description, &cand),
-            "compensation" => applyos_core::compensation_gate(description, &cand),
-            "bond" => applyos_core::bond_gate(description),
+            "location" => koorpu_core::location_gate(location, &cand),
+            "language" => koorpu_core::language_gate(description),
+            "eligibility" => koorpu_core::eligibility_gate(description),
+            "batch" => koorpu_core::batch_gate(description, &cand),
+            "stipend" => koorpu_core::stipend_gate(description, &cand),
+            "compensation" => koorpu_core::compensation_gate(description, &cand),
+            "bond" => koorpu_core::bond_gate(description),
             other => panic!("unknown gate {other} in case {name}"),
         };
         assert_eq!(
@@ -195,19 +195,19 @@ fn collapse_plan_matches_collapse_req_spread() {
     // kept-row locations and collapsed count as collapse_req_spread.
     let cases = read_json("tests/fixtures/parity/dedupe_cases.json");
     for case in cases["collapse_cases"].as_array().expect("collapse_cases array") {
-        let rows: Vec<applyos_core::CollapseRow> = case["rows"]
+        let rows: Vec<koorpu_core::CollapseRow> = case["rows"]
             .as_array()
             .expect("rows array")
             .iter()
-            .map(|r| applyos_core::CollapseRow {
+            .map(|r| koorpu_core::CollapseRow {
                 company: r["company"].as_str().unwrap_or("").to_string(),
                 title: r["title"].as_str().unwrap_or("").to_string(),
                 location: r["location"].as_str().map(|s| s.to_string()),
                 url: r["url"].as_str().unwrap_or("").to_string(),
             })
             .collect();
-        let (spread, collapsed) = applyos_core::collapse_req_spread(rows.clone());
-        let plan = applyos_core::collapse_plan(&rows);
+        let (spread, collapsed) = koorpu_core::collapse_req_spread(rows.clone());
+        let plan = koorpu_core::collapse_plan(&rows);
         let planned_locations: Vec<Option<String>> = plan
             .iter()
             .map(|e| e.location.clone())
@@ -223,13 +223,13 @@ fn collapse_plan_matches_collapse_req_spread() {
         );
     }
 
-    let singleton = vec![applyos_core::CollapseRow {
+    let singleton = vec![koorpu_core::CollapseRow {
         company: "Example".to_string(),
         title: "SDE Intern".to_string(),
         location: Some("  Bengaluru  ".to_string()),
         url: "https://example.com/jobs/singleton".to_string(),
     }];
-    let plan = applyos_core::collapse_plan(&singleton);
+    let plan = koorpu_core::collapse_plan(&singleton);
     assert_eq!(plan.len(), 1);
     assert_eq!(plan[0].location.as_deref(), Some("  Bengaluru  "));
 }
@@ -240,10 +240,10 @@ fn embedded_scoring_loads_from_empty_cwd() {
     // loads and matches the on-disk canonical file exactly.
     let empty = std::env::temp_dir().join(format!("applyos-parity-empty-{}", std::process::id()));
     std::fs::create_dir_all(&empty).expect("temp cwd");
-    let embedded = applyos_core::ScoringModel::load_from_cwd(&empty)
+    let embedded = koorpu_core::ScoringModel::load_from_cwd(&empty)
         .expect("embedded scoring model loads");
     let _ = std::fs::remove_dir_all(&empty);
-    let on_disk = applyos_core::ScoringModel::from_file(
+    let on_disk = koorpu_core::ScoringModel::from_file(
         &repo_root().join("framework/scoring.json"),
     )
     .expect("framework scoring loads");
@@ -261,14 +261,14 @@ fn score_cases_match_ts() {
     // H3 score-parity: same cases as applyos/packages/matching/tests/parity_score.test.ts.
     // Expected scores recorded from TS scorePosting (canonical, ADR-0011).
     let fixture = read_json("tests/fixtures/parity/score_cases.json");
-    let model = applyos_core::ScoringModel::from_file(
+    let model = koorpu_core::ScoringModel::from_file(
         &repo_root().join("framework/scoring.json"),
     )
     .expect("framework/scoring.json loads");
     for case in fixture["cases"].as_array().expect("cases array") {
         let name = case["name"].as_str().unwrap_or("?");
         let cand_json = &case["candidate"];
-        let cand = applyos_core::Candidate {
+        let cand = koorpu_core::Candidate {
             stage: cand_json["stage"].as_str().unwrap_or("").to_string(),
             skills: cand_json["skills"]
                 .as_array()
@@ -281,7 +281,7 @@ fn score_cases_match_ts() {
             grad_year: cand_json["gradYear"].as_u64().map(|n| n as u32),
             ..Default::default()
         };
-        let r = applyos_core::evaluate_posting(
+        let r = koorpu_core::evaluate_posting(
             case["title"].as_str().unwrap_or(""),
             case["description"].as_str().unwrap_or(""),
             case["location"].as_str(),
@@ -294,7 +294,7 @@ fn score_cases_match_ts() {
             "case {name}"
         );
         assert_eq!(
-            applyos_core::explained_score(&r.explanation),
+            koorpu_core::explained_score(&r.explanation),
             r.score,
             "case {name}: explanation must sum to score"
         );
@@ -336,11 +336,11 @@ fn remoteok_pointer_counts_match() {
 #[test]
 fn tracker_status_cases_match_ts() {
     let fx = read_json("tests/fixtures/parity/tracker_status_cases.json");
-    assert_eq!(applyos_core::TRACKER_COLUMNS.len(), 14);
+    assert_eq!(koorpu_core::TRACKER_COLUMNS.len(), 14);
     for case in fx["cases"].as_array().expect("cases array") {
         let input = case["input"].as_str().expect("input");
         assert_eq!(
-            applyos_core::normalize_tracker_status(input),
+            koorpu_core::normalize_tracker_status(input),
             case["expected"].as_str().expect("expected"),
             "input {input:?}"
         );
@@ -352,7 +352,7 @@ fn seen_store_cases_match_ts() {
     let fx = read_json("tests/fixtures/parity/seen_store_cases.json");
     for case in fx["cases"].as_array().expect("cases array") {
         let name = case["name"].as_str().expect("name");
-        let store = applyos_core::ApplyosStore::open_in_memory().unwrap();
+        let store = koorpu_core::ApplyosStore::open_in_memory().unwrap();
         let dir = std::env::temp_dir().join(format!("applyos-packet1-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("seen_jobs.json");
@@ -381,7 +381,7 @@ fn seen_store_cases_match_ts() {
 
 #[test]
 fn tracker_header_must_be_canonical_columns_in_order() {
-    let store = applyos_core::ApplyosStore::open_in_memory().unwrap();
+    let store = koorpu_core::ApplyosStore::open_in_memory().unwrap();
     let dir = std::env::temp_dir().join(format!("applyos-packet1-header-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let bad = dir.join("bad.csv");

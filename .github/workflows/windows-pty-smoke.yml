@@ -27,4 +27,4 @@ jobs:
         run: pip install pywinpty
       - name: Drive guided setup over a real PTY
         shell: pwsh
-        run: python scripts/windows_pty_smoke.py applyos-rs/target/release/applyos-rs.exe pty-work
+        run: python scripts/windows_pty_smoke.py applyos-rs/target/release/koorpu.exe pty-work

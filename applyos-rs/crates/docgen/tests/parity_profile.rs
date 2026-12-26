@@ -23,7 +23,7 @@ fn profile_cases_match_ts() {
         .expect("profile fixture readable");
     let fixture: serde_json::Value = serde_json::from_str(&raw).expect("profile fixture JSON");
 
-    let warnings = applyos_docgen::validate_profile_value(&fixture["valid"])
+    let warnings = koorpu_docgen::validate_profile_value(&fixture["valid"])
         .expect("valid profile passes");
     assert!(warnings.is_empty(), "valid profile warnings: {warnings:?}");
 
@@ -31,7 +31,7 @@ fn profile_cases_match_ts() {
         let name = case["name"].as_str().unwrap_or("?");
         let needle = case["needle"].as_str().expect("needle");
         let input = patched(&fixture, &case["patch"]);
-        let err = applyos_docgen::validate_profile_value(&input)
+        let err = koorpu_docgen::validate_profile_value(&input)
             .expect_err(&format!("case {name} must fail"));
         let message = err.to_string();
         assert!(message.starts_with("profile invalid: "), "case {name}: {message}");
@@ -39,7 +39,7 @@ fn profile_cases_match_ts() {
     }
 
     let warning_input = patched(&fixture, &fixture["warning_patch"]);
-    let warnings = applyos_docgen::validate_profile_value(&warning_input)
+    let warnings = koorpu_docgen::validate_profile_value(&warning_input)
         .expect("warning case passes");
     assert_eq!(warnings.len(), 1, "warning case: {warnings:?}");
     assert!(

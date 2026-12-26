@@ -1,7 +1,7 @@
 //! Interactive keyboard `ratatui` TUI (Pipeline / Shortlist / live FTS5 Search) over SQLite.
 
 use anyhow::Result;
-use applyos_core::{ApplyosStore, StoredPosting, TrackerEntry};
+use koorpu_core::{ApplyosStore, StoredPosting, TrackerEntry};
 use crossterm::{
     event::{self, Event, KeyCode, KeyEventKind},
     execute,

@@ -1,5 +1,5 @@
 use anyhow::Result;
-use applyos_core::{atomic_write, resolve_runtime_targets, SupportedRuntime, TrackerEntry};
+use koorpu_core::{atomic_write, resolve_runtime_targets, SupportedRuntime, TrackerEntry};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

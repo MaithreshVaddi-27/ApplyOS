@@ -79,8 +79,8 @@ ALLOWED_PERMISSIONS = {
     "Bash(python tools/robots_check.py:*)",
     "Bash(python3 tools/robots_check.py:*)",
     # Native Rust CLI (deterministic discovery, scoring, guard, provenance, pii, deadlines, mcp).
-    # Symmetric with opencode.json (`applyos-rs *`).
-    "Bash(applyos-rs:*)",
+    # Symmetric with opencode.json (`koorpu *`).
+    "Bash(koorpu:*)",
 }
 
 # Personal-data ignore rules that must never disappear from .gitignore.

@@ -1,5 +1,5 @@
 [package]
-name = "applyos-cli"
+name = "koorpu-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,18 +8,14 @@ license.workspace = true
 name = "koorpu"
 path = "src/main.rs"
 
-# Backwards-compatible CLI alias retained during the ApplyOS -> Koorpu transition.
-[[bin]]
-name = "applyos-rs"
-path = "src/main.rs"
 
 [dependencies]
 anyhow.workspace = true
-applyos-ai = { path = "../ai" }
-applyos-core = { path = "../core" }
-applyos-docgen = { path = "../docgen" }
-applyos-providers = { path = "../providers" }
-applyos-tui = { path = "../tui" }
+koorpu-ai = { path = "../ai" }
+koorpu-core = { path = "../core" }
+koorpu-docgen = { path = "../docgen" }
+koorpu-providers = { path = "../providers" }
+koorpu-tui = { path = "../tui" }
 chrono.workspace = true
 clap.workspace = true
 dirs.workspace = true

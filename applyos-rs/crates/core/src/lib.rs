@@ -1,6 +1,7 @@
 //! ApplyOS Core: cross-platform paths, existing-LaTeX detection, SQLite + FTS5 persistence,
 //! and spec-parity scoring over `framework/scoring.json`.
 
+pub mod analytics;
 pub mod deadlines;
 pub mod eligibility;
 pub mod integrity;
@@ -12,6 +13,7 @@ pub mod scoring;
 pub mod security;
 pub mod store;
 
+pub use analytics::{compute_funnel_summary, FunnelSummary};
 pub use deadlines::{filter_closing_soon, render_ics_event, CalendarEvent, DeadlineItem};
 pub use eligibility::{build_eligibility_records, sha256_hex, EligibilityRecord, EvidenceStatus};
 pub use pii::{restore_pii, scrub_pii, PiiMap, ScrubResult};

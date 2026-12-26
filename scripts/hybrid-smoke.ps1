@@ -1,4 +1,4 @@
-# Hybrid packet H2-01 twin: isolated-cwd smoke for the Rust applyos-rs binary
+# Hybrid packet H2-01 twin: isolated-cwd smoke for the Rust koorpu-rs binary
 # on Windows. Mirrors scripts/hybrid-smoke.sh step for step (same assertions,
 # same order) so the two scripts cannot drift into different promises.
 # Written 2026-12-11; NOT yet executed on a Windows host (no pwsh in the
@@ -7,7 +7,7 @@ $ErrorActionPreference = "Stop"
 
 $Tmp = ""
 $RepoRoot = Split-Path -Parent $PSScriptRoot
-$Bin = if ($env:APPLYOS_RS_BIN) { $env:APPLYOS_RS_BIN } else { Join-Path $RepoRoot "applyos-rs/target/release/koorpu.exe" }
+$Bin = if ($env:APPLYOS_RS_BIN) { $env:APPLYOS_RS_BIN } else { Join-Path $RepoRoot "koorpu-rs/target/release/koorpu.exe" }
 
 function Step($Name) { Write-Host "== $Name" }
 function Fail($Msg) { Write-Host "SMOKE FAIL: $Msg"; Write-Host "work dir kept at: $Tmp"; exit 1 }
@@ -16,7 +16,7 @@ Step "locate-binary"
 if (Get-Command cargo -ErrorAction SilentlyContinue) {
     # No --offline: CI runners have no crate cache (first CI failure 2026-12-11).
     # Mirrors scripts/hybrid-smoke.sh exactly.
-    cargo build --release --manifest-path (Join-Path $RepoRoot "applyos-rs/Cargo.toml") || Fail "build-release"
+    cargo build --release --manifest-path (Join-Path $RepoRoot "koorpu-rs/Cargo.toml") || Fail "build-release"
 } elseif (-not (Test-Path $Bin)) {
     Fail "binary not found at $Bin and cargo not available (set APPLYOS_RS_BIN)"
 }

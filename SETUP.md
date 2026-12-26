@@ -19,7 +19,7 @@ Koorpu works identically across any `AGENTS.md` / `agentskills.io`-compatible co
 
 ### Rust / Cargo (Native CLI, TUI & MCP Server)
 
-Install Rust (1.75+) via [rustup.rs](https://rustup.rs) to build and install the `koorpu` binary (`cargo install --offline --locked --path applyos-rs/crates/cli`).
+Install Rust (1.75+) via [rustup.rs](https://rustup.rs) to build and install the `koorpu` binary (`cargo install --offline --locked --path koorpu-rs/crates/cli`).
 
 ### Python
 

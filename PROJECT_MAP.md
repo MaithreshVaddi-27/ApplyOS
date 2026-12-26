@@ -34,7 +34,7 @@ flowchart LR
     archive --> outcome["/outcome\ntracker + follow-ups"]
     outcome --> tracker["workspace/job_search_tracker.csv"]
     tracker --> report["/html-report\ndashboard"]
-    subgraph engine["applyos-rs/ native Rust core"]
+    subgraph engine["koorpu-rs/ native Rust core"]
         escrape["scrape"] --> erank["rank / guard / provenance"] --> eapply["apply / deadlines / ics"]
         erank --> emcp["mcp (9 tools) / tui / ai-status"]
     end
@@ -95,7 +95,7 @@ holds the runnable Bun CLIs that touch the job boards.
 
 | Path | Role |
 |---|---|
-| `applyos-rs/` | Primary native Rust workspace (`crates/{core,ai,providers,docgen,tui,cli}`) powering `koorpu` CLI (`guard`, `provenance`, `pii`, `deadlines`, `ics`, `ai-status`), TUI (`ratatui`), and harness-only `mcp` stdio server (10 tools) |
+| `koorpu-rs/` | Primary native Rust workspace (`crates/{core,ai,providers,docgen,tui,cli}`) powering `koorpu` CLI (`guard`, `provenance`, `pii`, `deadlines`, `ics`, `ai-status`), TUI (`ratatui`), and harness-only `mcp` stdio server (10 tools) |
 | `applyos/` | Legacy TypeScript/Bun workspace (`apps/{cli,tui}`, `packages/*`, `evals/`) — retained as canonical parity reference until `evals/parity/` migration completes |
 | `framework/` | Canonical scoring tables (`scoring.json`) and the seen-store schema, read by specs, Python tooling, and both engines |
 | `.applyos/` (gitignored) | Project-isolated workspace created by `koorpu --project` (`profile/`, `workspace/applyos.db`, `input/`, `output/`) |

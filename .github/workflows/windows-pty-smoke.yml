@@ -21,10 +21,10 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - name: Build release binary
-        working-directory: applyos-rs
+        working-directory: koorpu-rs
         run: cargo build --release --locked --workspace
       - name: Install pywinpty
         run: pip install pywinpty
       - name: Drive guided setup over a real PTY
         shell: pwsh
-        run: python scripts/windows_pty_smoke.py applyos-rs/target/release/koorpu.exe pty-work
+        run: python scripts/windows_pty_smoke.py koorpu-rs/target/release/koorpu.exe pty-work

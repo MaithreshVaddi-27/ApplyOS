@@ -23,7 +23,7 @@ Native cross-platform Rust implementation alongside `applyos/`, designed for max
 ## Building & Installing
 
 ```bash
-cd applyos-rs
+cd koorpu-rs
 cargo test --workspace
 cargo build --release -p applyos-cli
 cargo install --locked --path crates/cli

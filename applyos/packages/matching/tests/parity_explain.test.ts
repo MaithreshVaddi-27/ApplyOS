@@ -1,6 +1,6 @@
 // Hybrid packet H3-explain-parity: shared cases in tests/fixtures/parity/explain_cases.json.
 // The Rust suite asserts the same weights/contributions/scores
-// (applyos-rs/crates/core/src/scoring.rs `explain_dimensions_match_shared_fixture`).
+// (koorpu-rs/crates/core/src/scoring.rs `explain_dimensions_match_shared_fixture`).
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { explainDimensions, explainedScore, type DimensionSource, type ScoreExplanation } from "../src/explain";

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Hybrid packet H2-01: isolated-cwd smoke for the Rust applyos-rs binary.
+# Hybrid packet H2-01: isolated-cwd smoke for the Rust koorpu-rs binary.
 #
 # Proves the standalone binary completes init -> doctor -> setup ->
 # apply --batch -> rank -> tracker -> contract -> invalid-profile ->
@@ -13,7 +13,7 @@
 set -u
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-BIN="${APPLYOS_RS_BIN:-$REPO_ROOT/applyos-rs/target/release/koorpu}"
+BIN="${APPLYOS_RS_BIN:-$REPO_ROOT/koorpu-rs/target/release/koorpu}"
 
 step() { echo "== $1"; }
 fail() { echo "SMOKE FAIL: $1"; echo "work dir kept at: ${TMP:-<none>}"; exit 1; }
@@ -23,7 +23,7 @@ if command -v cargo >/dev/null 2>&1; then
   # Always incremental-build when cargo is present: a stale release binary
   # from before the last source change must never pass this smoke silently
   # (manual-probe finding, 2026-12-08). No-op builds cost only seconds.
-  cargo build --release --manifest-path "$REPO_ROOT/applyos-rs/Cargo.toml" || fail "build-release"
+  cargo build --release --manifest-path "$REPO_ROOT/koorpu-rs/Cargo.toml" || fail "build-release"
 elif [ ! -x "$BIN" ]; then
   fail "binary not found at $BIN and cargo not available (set APPLYOS_RS_BIN)"
 fi

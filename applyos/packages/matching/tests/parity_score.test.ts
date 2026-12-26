@@ -1,7 +1,7 @@
 // Hybrid packet H3-score-parity: shared cases in tests/fixtures/parity/score_cases.json.
 // Expected scores were recorded from this TS implementation (the canonical
 // oracle); the Rust suite asserts the same scores via evaluate_posting
-// (applyos-rs/crates/core/tests/parity_fixtures.rs `score_cases_match_ts`).
+// (koorpu-rs/crates/core/tests/parity_fixtures.rs `score_cases_match_ts`).
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import type { JobPosting } from "@applyos/core";

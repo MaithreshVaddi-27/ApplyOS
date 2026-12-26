@@ -1,7 +1,7 @@
 // Hybrid packet H1-01: shared parity fixtures (see tests/fixtures/parity/).
 // The same fixture files are asserted by the Python suite
 // (tests/test_parity_fixtures.py) and the Rust suite
-// (applyos-rs/crates/core/tests/parity_fixtures.rs).
+// (koorpu-rs/crates/core/tests/parity_fixtures.rs).
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -51,7 +51,7 @@ describe("parity fixtures: scoring tables", () => {
 });
 
 // ADR-0016 Packet 1 (store/state+tracker): same fixtures asserted in Rust
-// (applyos-rs/crates/core/tests/parity_fixtures.rs). TS is the oracle; the
+// (koorpu-rs/crates/core/tests/parity_fixtures.rs). TS is the oracle; the
 // one documented known diff is canonical-status case preservation.
 describe("parity fixtures: tracker status normalization (Packet 1)", () => {
   const fx = readJson("tracker_status_cases.json");

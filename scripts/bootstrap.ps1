@@ -139,11 +139,11 @@ if (Get-Command bun -ErrorAction SilentlyContinue) {
   }
 }
 
-if ((Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path "applyos-rs\Cargo.toml")) {
+if ((Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path "koorpu-rs\Cargo.toml")) {
   Ok "rust $(cargo --version)"
   if ($Global) {
     Step "Installing native Rust ApplyOS CLI globally"
-    Push-Location "applyos-rs"
+    Push-Location "koorpu-rs"
     & cargo install --locked --path crates/cli | Out-Null
     if ($LASTEXITCODE -eq 0) { Ok "installed koorpu binary" }
     else { Warn "cargo install koorpu failed" }
@@ -180,10 +180,10 @@ if (-not $SkipTests) {
     Pop-Location
   }
 
-  if ((Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path "applyos-rs\Cargo.toml")) {
-    Push-Location "applyos-rs"
+  if ((Get-Command cargo -ErrorAction SilentlyContinue) -and (Test-Path "koorpu-rs\Cargo.toml")) {
+    Push-Location "koorpu-rs"
     & cargo test --locked --workspace | Out-Null
-    if ($LASTEXITCODE -eq 0) { Ok "rust test suite" } else { Fail "rust test suite - run: cd applyos-rs && cargo test --workspace" }
+    if ($LASTEXITCODE -eq 0) { Ok "rust test suite" } else { Fail "rust test suite - run: cd koorpu-rs && cargo test --workspace" }
     Pop-Location
   }
 }

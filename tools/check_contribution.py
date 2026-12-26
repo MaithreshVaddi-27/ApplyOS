@@ -79,7 +79,7 @@ def checks(have_bun: bool, have_cargo: bool = False) -> list[Check]:
             out.append(Check(f"portal {name} typecheck", ["bun", "run", "typecheck"], cli_dir))
             out.append(Check(f"portal {name} tests", ["bun", "run", "test"], cli_dir))
     if have_cargo:
-        rust = ROOT / "applyos-rs"
+        rust = ROOT / "koorpu-rs"
         out += [
             Check("rust tests", ["cargo", "test", "--offline", "--locked", "--workspace"], rust),
             Check("rust clippy", ["cargo", "clippy", "--offline", "--locked", "--workspace", "--all-targets", "--", "-D", "warnings"], rust),

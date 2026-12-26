@@ -171,7 +171,7 @@ upskill/*.md
 %APPDATA%/
 
 # Rust build artifacts & local project workspaces
-applyos-rs/target/
+koorpu-rs/target/
 .applyos/
 **/.applyos/
 

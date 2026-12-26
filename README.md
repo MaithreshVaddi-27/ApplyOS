@@ -28,7 +28,7 @@
 | **Runtime** | **Single 6.1 MB native Rust binary** (`koorpu`) | Node.js + Playwright + Chromium + Go TUI + Next.js |
 | **Memory (peak footprint)** | **~2.4–2.8 MB** (verified on macOS ARM64) | 150–400+ MB with browser/JS runtime |
 | **Cold start** | **`0.01 s`** (`--version`), **`0.15 s`** (`doctor`) | Seconds per CLI / browser launch |
-| **Repo layout** | Clean modular Rust workspace (`applyos-rs/crates/*`) | 200+ flat root scripts |
+| **Repo layout** | Clean modular Rust workspace (`koorpu-rs/crates/*`) | 200+ flat root scripts |
 | **API keys / cloud** | **None required** — harness-only AI (OpenCode, Claude Code, Codex, etc.) + offline core | Usually requires paid LLM or Gemini key |
 | **AI cost / billing** | **Zero in-app billing** — uses your coding harness (free/included tiers) | Paid per-token API scripts |
 | **SSRF protection** | Per-hop DNS-gated **IP-pinned** redirects + `robots.txt` re-check | URL allowlist / proxy |
@@ -146,7 +146,7 @@ koorpu --global install-skills
 
 ```text
 ApplyOS/
-├── applyos-rs/                # Primary low-RAM Rust workspace
+├── koorpu-rs/                # Primary low-RAM Rust workspace
 │   └── crates/
 │       ├── core/              # Scoring, 9 gates, SSRF security, integrity, provenance, PII, deadlines/ICS, SQLite+FTS5, eval_trust suite
 │       ├── ai/                # Harness-only status/detection + untrusted-text fencing + JSON parsing

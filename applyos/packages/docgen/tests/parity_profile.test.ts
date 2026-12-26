@@ -1,5 +1,5 @@
 // Hybrid packet H3 profile parity: shared cases in tests/fixtures/parity/profile_cases.json.
-// The Rust suite asserts the same needles (applyos-rs/crates/docgen/tests/parity_profile.rs).
+// The Rust suite asserts the same needles (koorpu-rs/crates/docgen/tests/parity_profile.rs).
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { validateProfile } from "../src/profile";

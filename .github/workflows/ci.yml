@@ -443,9 +443,9 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - run: cargo test --locked --workspace
-        working-directory: applyos-rs
+        working-directory: koorpu-rs
       - run: cargo clippy --locked --workspace --all-targets -- -D warnings
-        working-directory: applyos-rs
+        working-directory: koorpu-rs
 
   binary-smoke:
     # F-2.2 (2026-12-11): the Rust binary alone, from an empty directory,

@@ -1,5 +1,5 @@
 // Hybrid packet H3 gate-parity: shared cases in tests/fixtures/parity/gate_cases.json.
-// The Rust suite asserts the same verdicts (applyos-rs/crates/core/tests/parity_fixtures.rs).
+// The Rust suite asserts the same verdicts (koorpu-rs/crates/core/tests/parity_fixtures.rs).
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import {

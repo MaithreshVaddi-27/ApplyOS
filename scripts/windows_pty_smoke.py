@@ -1,12 +1,12 @@
 """Live Windows terminal smoke for the guided-setup wizard (L3).
 
-Drives `applyos-rs setup --project` inside a real Windows ConPTY via
+Drives `koorpu-rs setup --project` inside a real Windows ConPTY via
 pywinpty, answering each prompt when its text appears. CI (push) cannot do
 this — it has no PTY harness — so this runs only from the manual-dispatch
 `Windows PTY smoke` workflow. Exit 0 only if profile.json is written with
 the expected fields.
 
-Usage: python scripts/windows_pty_smoke.py <path-to-applyos-rs.exe> <workdir>
+Usage: python scripts/windows_pty_smoke.py <path-to-koorpu-rs.exe> <workdir>
 """
 
 import json
@@ -38,7 +38,7 @@ def main() -> int:
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
     if len(sys.argv) != 3:
-        print("usage: windows_pty_smoke.py <applyos-rs.exe> <workdir>", file=sys.stderr)
+        print("usage: windows_pty_smoke.py <koorpu-rs.exe> <workdir>", file=sys.stderr)
         return 2
     exe, workdir = sys.argv[1], sys.argv[2]
     os.makedirs(workdir, exist_ok=True)

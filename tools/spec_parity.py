@@ -45,9 +45,9 @@ SCORING_FILE = ROOT / "framework" / "scoring.json"
 ENGINE_SCORE = ROOT / "applyos" / "packages" / "matching" / "src" / "score.ts"
 ENGINE_GATES = ROOT / "applyos" / "packages" / "matching" / "src" / "gates.ts"
 ENGINE_EXPLAIN = ROOT / "applyos" / "packages" / "matching" / "src" / "explain.ts"
-RUST_SCORING = ROOT / "applyos-rs" / "crates" / "core" / "src" / "scoring.rs"
-RUST_CLI_MAIN = ROOT / "applyos-rs" / "crates" / "cli" / "src" / "main.rs"
-RUST_MCP = ROOT / "applyos-rs" / "crates" / "cli" / "src" / "mcp.rs"
+RUST_SCORING = ROOT / "koorpu-rs" / "crates" / "core" / "src" / "scoring.rs"
+RUST_CLI_MAIN = ROOT / "koorpu-rs" / "crates" / "cli" / "src" / "main.rs"
+RUST_MCP = ROOT / "koorpu-rs" / "crates" / "cli" / "src" / "mcp.rs"
 MANIFEST = ROOT / "docs" / "parity-known-differences.json"
 
 STAGES = ("student", "fresher", "experienced", "remote-global")
@@ -342,7 +342,7 @@ def rust_semantics_diffs(canonical_gates, scoring_text=None, cli_text=None,
     # D-A4 (implemented 2026-12-11): the Rust robots gate must stay wired
     # into the shared fetch helper, and the warn-only interim text must
     # not come back.
-    providers_lib = Path(__file__).resolve().parent.parent / "applyos-rs/crates/providers/src/lib.rs"
+    providers_lib = Path(__file__).resolve().parent.parent / "koorpu-rs/crates/providers/src/lib.rs"
     robots_rs = providers_lib.parent / "robots.rs"
     if providers_lib.is_file() and robots_rs.is_file():
         lib_text = providers_lib.read_text(encoding="utf-8")

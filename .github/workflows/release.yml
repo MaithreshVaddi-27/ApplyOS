@@ -80,7 +80,7 @@ jobs:
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - name: Build release binary
-        working-directory: applyos-rs
+        working-directory: koorpu-rs
         run: cargo build --release --locked --workspace
       - name: Package and upload (unix)
         if: runner.os != 'Windows'
@@ -88,7 +88,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p dist staging
-          cp applyos-rs/target/release/koorpu staging/koorpu
+          cp koorpu-rs/target/release/koorpu staging/koorpu
           tar -czf dist/${{ matrix.artifact }} -C staging koorpu
           (cd dist && shasum -a 256 ${{ matrix.artifact }} > ${{ matrix.artifact }}.sha256)
           gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber \
@@ -100,7 +100,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           New-Item -ItemType Directory -Force dist, staging | Out-Null
-          Copy-Item applyos-rs/target/release/koorpu.exe staging/koorpu.exe
+          Copy-Item koorpu-rs/target/release/koorpu.exe staging/koorpu.exe
           Compress-Archive -Path staging/koorpu.exe -DestinationPath dist/${{ matrix.artifact }}
           $hash = (Get-FileHash dist/${{ matrix.artifact }} -Algorithm SHA256).Hash.ToLower()
           [System.IO.File]::WriteAllText("dist/${{ matrix.artifact }}.sha256", "$hash  ${{ matrix.artifact }}`n")

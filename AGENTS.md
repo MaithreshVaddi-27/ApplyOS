@@ -108,7 +108,7 @@ profile — fabricated experience is never acceptable. Tests:
 
 ## Hybrid build packets (approved 2026-12-08, ADR-0011)
 
-Rust (`applyos-rs/`) is the distribution front door; TS/Python stays canonical until a
+Rust (`koorpu-rs/`) is the distribution front door; TS/Python stays canonical until a
 unit passes its parity gate. When asked to build hybrid work, execute **one** packet at
 a time from [docs/roadmap/hybrid-build-packets/README.md](docs/roadmap/hybrid-build-packets/README.md):
 read only its "Read first" files, touch only its "Touch" files, run its Verify commands,

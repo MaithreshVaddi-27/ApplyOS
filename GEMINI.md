@@ -5,4 +5,4 @@ that read both `AGENTS.md` and `GEMINI.md` do not load duplicate project instruc
 
 - Canonical instructions: [`AGENTS.md`](AGENTS.md)
 - Portable skills: [`.agents/skills/`](.agents/skills/)
-- Native Rust MCP server: `applyos-rs mcp` (see [`.agents/mcp.json`](.agents/mcp.json))
+- Native Rust MCP server: `koorpu mcp` (see [`.agents/mcp.json`](.agents/mcp.json))

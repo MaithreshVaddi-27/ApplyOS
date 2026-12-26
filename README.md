@@ -25,18 +25,18 @@
 
 | Dimension | Koorpu | Typical Node/Playwright Frameworks (e.g. `career-ops`) |
 |---|---|---|
-| **Runtime** | **Single 6.1 MB native Rust binary** (`applyos-rs`) | Node.js + Playwright + Chromium + Go TUI + Next.js |
+| **Runtime** | **Single 6.1 MB native Rust binary** (`koorpu`) | Node.js + Playwright + Chromium + Go TUI + Next.js |
 | **Memory (peak footprint)** | **~2.4–2.8 MB** (verified on macOS ARM64) | 150–400+ MB with browser/JS runtime |
 | **Cold start** | **`0.01 s`** (`--version`), **`0.15 s`** (`doctor`) | Seconds per CLI / browser launch |
 | **Repo layout** | Clean modular Rust workspace (`applyos-rs/crates/*`) | 200+ flat root scripts |
 | **API keys / cloud** | **None required** — harness-only AI (OpenCode, Claude Code, Codex, etc.) + offline core | Usually requires paid LLM or Gemini key |
 | **AI cost / billing** | **Zero in-app billing** — uses your coding harness (free/included tiers) | Paid per-token API scripts |
 | **SSRF protection** | Per-hop DNS-gated **IP-pinned** redirects + `robots.txt` re-check | URL allowlist / proxy |
-| **Prompt-injection guard** | `applyos-rs guard` (zero-width, bidi Trojan-source, Cyrillic confusables, HTML, role delimiters) | Regex / markdown fence |
-| **Anti-hallucination** | `applyos-rs provenance` (4-state claims + local `source:` file check) + `eval_trust` suite | Prompt rule |
+| **Prompt-injection guard** | `koorpu guard` (zero-width, bidi Trojan-source, Cyrillic confusables, HTML, role delimiters) | Regex / markdown fence |
+| **Anti-hallucination** | `koorpu provenance` (4-state claims + local `source:` file check) + `eval_trust` suite | Prompt rule |
 | **Ghost / scam vetting** | `ghost-job-vetter` skill + liveness + `guard` + explicit evidence badges | Manual / mixed |
-| **MCP server** | **9 read-only/pure tools** + `initialize` safety instructions (`applyos-rs mcp`) | Varies per host |
-| **Privacy & sharing** | Reversible local `applyos-rs pii scrub/restore` | Optional script |
+| **MCP server** | **10 read-only/pure tools** + `initialize` safety instructions (`koorpu mcp`) | Varies per host |
+| **Privacy & sharing** | Reversible local `koorpu pii scrub/restore` | Optional script |
 | **Deadlines & calendar** | Built-in `deadlines` + RFC-5545 `.ics` export | Separate Node scripts |
 | **Submit safety** | **Human-in-the-loop invariant** — never auto-submits | Human-in-the-loop |
 
@@ -48,7 +48,7 @@
 
 ### 1. Clone
 
-> **Run your own search from a private repository.** `applyos-rs setup`
+> **Run your own search from a private repository.** `koorpu setup`
 > (step 4 below; `/setup` in agent runtimes) writes your personal data —
 > name, contact details, employment history, salary expectations — into
 > **tracked** files in this repo. If this copy is for your own job search,
@@ -72,26 +72,26 @@ cd Koorpu
 # (bun install --frozen-lockfile inside applyos/) plus every portal CLI
 
 # Single native Rust binary (no Node, Bun, Python, or Chromium required for core CLI/TUI/MCP)
-cd applyos-rs
+cd koorpu
 cargo install --locked --path crates/cli
 ```
 
 ### 3. Verify everything works offline
 
 ```bash
-applyos-rs doctor
-applyos-rs ai-status
+koorpu doctor
+koorpu ai-status
 ./scripts/check.sh   # tools/check_contribution.py — the full offline gate CI runs
 ```
 
 ### 4. Set up your profile & run your job search
 
 ```bash
-applyos-rs setup                                    # guided terminal wizard (or --from-resume cv.pdf)
-applyos-rs scrape --boards remoteok,remotive,arbeitnow
-applyos-rs rank --query "backend rust"
-applyos-rs deadlines --days 14
-applyos-rs ui                                       # native low-RAM ratatui dashboard
+koorpu setup                                    # guided terminal wizard (or --from-resume cv.pdf)
+koorpu scrape --boards remoteok,remotive,arbeitnow
+koorpu rank --query "backend rust"
+koorpu deadlines --days 14
+koorpu ui                                       # native low-RAM ratatui dashboard
 ```
 
 > **Privacy first:** Run personal job searches inside a **private** repo or with `--global` / `--project` (`.applyos/`). All personal data (`input/`, `output/`, `workspace/`) stays local and gitignored. See [SECURITY.md](SECURITY.md).
@@ -100,7 +100,7 @@ applyos-rs ui                                       # native low-RAM ratatui das
 
 ## Works With Every AI Coding Agent
 
-One canonical instruction file ([AGENTS.md](AGENTS.md)), one portable skills hub (`.agents/skills/`), and one native Rust MCP server (`applyos-rs mcp`) — zero duplicate prompts.
+One canonical instruction file ([AGENTS.md](AGENTS.md)), one portable skills hub (`.agents/skills/`), and one native Rust MCP server (`koorpu mcp`) — zero duplicate prompts.
 
 | Agent / Harness | Entry / Adapter | Native MCP |
 |---|---|---|
@@ -109,13 +109,13 @@ One canonical instruction file ([AGENTS.md](AGENTS.md)), one portable skills hub
 | **Antigravity CLI** | `AGENTS.md` + `GEMINI.md` + `.antigravitycli/` | `.agents/mcp.json` |
 | **Codex CLI** | `AGENTS.md` + `.codex/` | `.agents/mcp.json` |
 | **Factory Droid** | `AGENTS.md` + `.factory/` | `.agents/mcp.json` |
-| **Any Agent Skills / MCP Host** | `AGENTS.md` + `.agents/skills/` | `applyos-rs mcp` (JSON-RPC 2.0 stdio) |
-| **No agent at all** | Standalone `applyos-rs` CLI & TUI | Not required |
+| **Any Agent Skills / MCP Host** | `AGENTS.md` + `.agents/skills/` | `koorpu mcp` (JSON-RPC 2.0 stdio) |
+| **No agent at all** | Standalone `koorpu` CLI & TUI | Not required |
 
 Sync the **19 portable methodology skills** (including `ghost-job-vetter`, `cover-letter-grounded`, `company-brief`, `career-switcher-map`, `application-followup`, `non-swe-cv-check`, `posting-guard`, `echo-traps`, `resume-tailor`, `interview-prep-generator`, `upskill`, and more) into your installed agent runtimes in one command:
 
 ```bash
-applyos-rs --global install-skills
+koorpu --global install-skills
 ```
 
 ---
@@ -124,21 +124,21 @@ applyos-rs --global install-skills
 
 | Command | Purpose |
 |---|---|
-| `applyos-rs init` | Initialize local SQLite + FTS5 workspace (`--global` or `--project`) |
-| `applyos-rs setup` | Guided profile wizard (`--from-resume` imports local PDF via `pdftotext`) |
-| `applyos-rs scrape` | Concurrent, robots-gated, SSRF-pinned job discovery |
-| `applyos-rs rank` | Transparent 9-gate + 4-dimension scoring against `framework/scoring.json` |
-| `applyos-rs guard <file>` | Scan any posting for prompt injection, hidden CSS, bidi controls, or homoglyphs |
-| `applyos-rs provenance <file>` | Audit quantified claims in story banks/notes (`source-backed` vs `derived-unverified`) |
-| `applyos-rs pii <scrub\|restore>` | Reversible local scrubber for emails, phones, and custom tokens |
-| `applyos-rs deadlines [--days N]` | List upcoming application closing dates |
-| `applyos-rs ics --title ... --start ...` | Export interviews or deadlines to standards-compliant `.ics` files |
-| `applyos-rs ai-status` | Show harness-only mode (`api_key_required: false`), MCP command, and detected harnesses |
-| `applyos-rs apply` | Generate tailored Markdown/LaTeX application pack (human reviews & submits) |
-| `applyos-rs ui` | Launch the native `ratatui` terminal dashboard |
-| `applyos-rs report` | Generate a CSP-hardened offline HTML pipeline report |
-| `applyos-rs doctor` | Check workspace paths, DB, LaTeX, AI status, and agent runtimes |
-| `applyos-rs mcp` | Run the native JSON-RPC 2.0 MCP server over stdio |
+| `koorpu init` | Initialize local SQLite + FTS5 workspace (`--global` or `--project`) |
+| `koorpu setup` | Guided profile wizard (`--from-resume` imports local PDF via `pdftotext`) |
+| `koorpu scrape` | Concurrent, robots-gated, SSRF-pinned job discovery |
+| `koorpu rank` | Transparent 9-gate + 4-dimension scoring against `framework/scoring.json` |
+| `koorpu guard <file>` | Scan any posting for prompt injection, hidden CSS, bidi controls, or homoglyphs |
+| `koorpu provenance <file>` | Audit quantified claims in story banks/notes (`source-backed` vs `derived-unverified`) |
+| `koorpu pii <scrub\|restore>` | Reversible local scrubber for emails, phones, and custom tokens |
+| `koorpu deadlines [--days N]` | List upcoming application closing dates |
+| `koorpu ics --title ... --start ...` | Export interviews or deadlines to standards-compliant `.ics` files |
+| `koorpu ai-status` | Show harness-only mode (`api_key_required: false`), MCP command, and detected harnesses |
+| `koorpu apply` | Generate tailored Markdown/LaTeX application pack (human reviews & submits) |
+| `koorpu ui` | Launch the native `ratatui` terminal dashboard |
+| `koorpu report` | Generate a CSP-hardened offline HTML pipeline report |
+| `koorpu doctor` | Check workspace paths, DB, LaTeX, AI status, and agent runtimes |
+| `koorpu mcp` | Run the native JSON-RPC 2.0 MCP server over stdio |
 
 ---
 
@@ -153,7 +153,7 @@ ApplyOS/
 │       ├── providers/         # Concurrent ATS/board fetcher, robots.txt gate, IP-pinned redirects, liveness
 │       ├── docgen/            # LaTeX CV/resume/cover generation + ATS text check + contentSha256 provenance
 │       ├── tui/               # Optional native ratatui terminal UI
-│       └── cli/               # Single `applyos-rs` binary (CLI + `ops.rs` + wizard + 9-tool MCP server + skill installer)
+│       └── cli/               # Single `koorpu` binary (CLI + `ops.rs` + wizard + 10-tool MCP server + skill installer)
 ├── applyos/                   # Canonical TypeScript/Bun parity reference & eval corpus
 ├── framework/                 # Canonical scoring.json, contract.json, seen_store.schema.json
 ├── templates/                 # ATS-safe LaTeX templates
@@ -177,12 +177,12 @@ ApplyOS/
 
 This project **does not** require paid API keys or weak small local Ollama models:
 
-- **Use the coding agent you already have** (**OpenCode** incl. free options, **Claude Code**, **Codex CLI**, **Antigravity CLI**, **Factory Droid**, or any MCP host) connected via `applyos-rs mcp` + `AGENTS.md` + `.agents/skills/`.
+- **Use the coding agent you already have** (**OpenCode** incl. free options, **Claude Code**, **Codex CLI**, **Antigravity CLI**, **Factory Droid**, or any MCP host) connected via `koorpu mcp` + `AGENTS.md` + `.agents/skills/`.
 - **Deterministic offline core:** Scraping, SSRF/`robots.txt` checks, scoring arithmetic, 9 gates, `guard`, `provenance`, `pii`, SQLite, deadlines, and `.ics` run completely locally with zero AI.
 - **Full setup guide:** [docs/guides/HARNESS-SETUP.md](docs/guides/HARNESS-SETUP.md).
 
 ```bash
-applyos-rs ai-status   # Reports mode="harness", api_key_required=false, and detected harnesses
+koorpu ai-status   # Reports mode="harness", api_key_required=false, and detected harnesses
 ```
 
 ---

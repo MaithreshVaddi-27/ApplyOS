@@ -26,7 +26,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Parser)]
-#[command(name = "applyos-rs", version, about = "ApplyOS native Rust CLI & interactive TUI")]
+#[command(name = "koorpu", version, about = "Koorpu native Rust CLI, MCP server & interactive TUI")]
 struct Cli {
     /// Output format (`json` or `table`).
     #[arg(long, global = true, default_value = "table")]
@@ -1024,7 +1024,7 @@ async fn main() -> Result<()> {
             if cli.format == "json" {
                 println!("{}", serde_json::to_string_pretty(&scored)?);
             } else if scored.is_empty() {
-                println!("No postings stored yet — nothing to rank. Run `applyos-rs scrape` first (or `apply --batch <file.json>` to build packs from pasted postings), then rank again.");
+                println!("No postings stored yet — nothing to rank. Run `koorpu scrape` first (or `koorpu apply --batch <file.json>` to build packs from pasted postings), then rank again.");
             } else {
                 for (p, ev) in scored {
                     let eligibility = if ev.pass { "eligible" } else { "ineligible" };

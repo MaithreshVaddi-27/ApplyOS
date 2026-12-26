@@ -4,7 +4,7 @@
 //! - **Harness-only AI (zero API keys, zero billing):** Reasoning, tailoring, cover letters,
 //!   and interview prep run through your existing coding-agent harness (**OpenCode**, **Claude
 //!   Code**, **Codex CLI**, **Antigravity CLI**, **Factory Droid**, or any MCP host) over
-//!   `applyos-rs mcp` — no paid API keys and no weak small local Ollama models.
+//!   `koorpu mcp` — no paid API keys and no weak small local Ollama models.
 //! - **Offline deterministic core:** Discovery, SSRF/robots checks, scoring arithmetic,
 //!   9 gates, prompt-injection scanning, claim provenance, PII scrubbing, SQLite, deadlines,
 //!   and `.ics` export run completely locally without any LLM.
@@ -15,7 +15,7 @@ use anyhow::{anyhow, Context, Result};
 use koorpu_core::{scan_posting_integrity, IntegrityFinding};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
-/// Canonical major harnesses supported via `AGENTS.md`, `.agents/skills/`, and `applyos-rs mcp`.
+/// Canonical major harnesses supported via `AGENTS.md`, `.agents/skills/`, and `koorpu mcp`.
 pub const SUPPORTED_HARNESSES: &[(&str, &str)] = &[
     ("opencode", "opencode"),
     ("claude-code", "claude"),
@@ -24,7 +24,7 @@ pub const SUPPORTED_HARNESSES: &[(&str, &str)] = &[
     ("factory-droid", "droid"),
 ];
 
-/// Status summary returned by `applyos-rs ai-status` and `doctor`.
+/// Status summary returned by `koorpu ai-status` and `doctor`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AiStatus {
     pub mode: String,
@@ -65,7 +65,7 @@ pub fn harness_status() -> AiStatus {
         mode: "harness".to_string(),
         api_key_required: false,
         offline_core: true,
-        mcp_command: "applyos-rs mcp".to_string(),
+        mcp_command: "koorpu mcp".to_string(),
         mcp_config: ".agents/mcp.json".to_string(),
         supported_harnesses: SUPPORTED_HARNESSES
             .iter()
@@ -170,7 +170,7 @@ mod tests {
         assert_eq!(status.mode, "harness");
         assert!(!status.api_key_required);
         assert!(status.offline_core);
-        assert_eq!(status.mcp_command, "applyos-rs mcp");
+        assert_eq!(status.mcp_command, "koorpu mcp");
         assert!(status.supported_harnesses.contains(&"opencode".to_string()));
         assert!(status.supported_harnesses.contains(&"claude-code".to_string()));
         assert!(status.supported_harnesses.contains(&"codex".to_string()));

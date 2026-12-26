@@ -79,12 +79,12 @@ See [`input/README.md`](input/README.md) for formats and the step-by-step.
 | Folder | Runtime | Role |
 |---|---|---|
 | `.claude/` | Claude Code | `commands/` (the 12 slash commands), `skills/` (methodology skills), `agents/` (read-only subagents), `settings.json` |
-| `.agents/mcp.json` | FreeBuff & MCP hosts | Native `applyos-rs mcp` JSON-RPC 2.0 `stdio` server entry |
+| `.agents/mcp.json` | FreeBuff & MCP hosts | Native `koorpu mcp` JSON-RPC 2.0 `stdio` server entry |
 | `.agents/skills/` | Droid, FreeBuff, Codex, Antigravity, OpenCode, Claude Code | Portable `agentskills.io` hub: 13 portal-search CLIs, byte-identical skill mirrors, and 12 `source-command-*` thin command wrappers |
 | `.opencode/` | OpenCode | Command adapters (`command/`) + read-only subagents (`agent/`), thin pointers to `.claude/` specs |
 | `.factory/` | Factory Droid (`droid`) | Read-only custom droids (`droids/*.md`); commands and skills load natively via `.agents/skills/` and `AGENTS.md` |
 | `.codex/` | Codex CLI | Agent mirrors (`agents/*.toml`) |
-| `.antigravitycli/` | Antigravity CLI | Thin pointer to `AGENTS.md`, `.agents/skills/`, and `applyos-rs mcp` (plus root `GEMINI.md`) |
+| `.antigravitycli/` | Antigravity CLI | Thin pointer to `AGENTS.md`, `.agents/skills/`, and `koorpu mcp` (plus root `GEMINI.md`) |
 | `.github/` | CI | Lint + security guards + Python/TS/Rust suites on 3 OSes + docs/link check + LaTeX smoke (incl. bookworm leg) + isolated binary smoke; tag-gated `release.yml`; single long-lived branch (`main`) only — no Dependabot branch automation |
 
 The workflow logic lives in the markdown specs (`.claude/commands/` and
@@ -95,10 +95,10 @@ holds the runnable Bun CLIs that touch the job boards.
 
 | Path | Role |
 |---|---|
-| `applyos-rs/` | Primary native Rust workspace (`crates/{core,ai,providers,docgen,tui,cli}`) powering `applyos-rs` CLI (`guard`, `provenance`, `pii`, `deadlines`, `ics`, `ai-status`), TUI (`ratatui`), and harness-only `mcp` stdio server (9 tools) |
+| `applyos-rs/` | Primary native Rust workspace (`crates/{core,ai,providers,docgen,tui,cli}`) powering `koorpu` CLI (`guard`, `provenance`, `pii`, `deadlines`, `ics`, `ai-status`), TUI (`ratatui`), and harness-only `mcp` stdio server (10 tools) |
 | `applyos/` | Legacy TypeScript/Bun workspace (`apps/{cli,tui}`, `packages/*`, `evals/`) — retained as canonical parity reference until `evals/parity/` migration completes |
 | `framework/` | Canonical scoring tables (`scoring.json`) and the seen-store schema, read by specs, Python tooling, and both engines |
-| `.applyos/` (gitignored) | Project-isolated workspace created by `applyos-rs --project` (`profile/`, `workspace/applyos.db`, `input/`, `output/`) |
+| `.applyos/` (gitignored) | Project-isolated workspace created by `koorpu --project` (`profile/`, `workspace/applyos.db`, `input/`, `output/`) |
 | `templates/cv-stock/` | The stock LaTeX CV, resume, and governed cover-letter template the framework compiles and tailors from |
 | `examples/` | Worked examples (the `example-search` provider template) |
 | `assets/` | Brand assets (the ApplyOS mascot used in the README) |

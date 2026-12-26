@@ -9,7 +9,7 @@ Step-by-step instructions for getting Koorpu (formerly ApplyOS) running.
 
 ### AI Coding Agent (Optional — Choose Any Peer Runtime)
 
-Koorpu works identically across any `AGENTS.md` / `agentskills.io`-compatible coding agent, or standalone via `applyos-rs`:
+Koorpu works identically across any `AGENTS.md` / `agentskills.io`-compatible coding agent, or standalone via `koorpu`:
 
 - **Claude Code:** `npm install -g @anthropic-ai/claude-code`
 - **OpenCode:** see [opencode.ai](https://opencode.ai) (adapters in `.opencode/` + `opencode.json`)
@@ -19,7 +19,7 @@ Koorpu works identically across any `AGENTS.md` / `agentskills.io`-compatible co
 
 ### Rust / Cargo (Native CLI, TUI & MCP Server)
 
-Install Rust (1.75+) via [rustup.rs](https://rustup.rs) to build and install the `applyos-rs` binary (`cargo install --offline --locked --path applyos-rs/crates/cli`).
+Install Rust (1.75+) via [rustup.rs](https://rustup.rs) to build and install the `koorpu` binary (`cargo install --offline --locked --path applyos-rs/crates/cli`).
 
 ### Python
 
@@ -202,7 +202,7 @@ You can also generate an equivalent search skill for any additional job board wi
 ## 4. Run the setup interview
 
 > **No agent handy?** The standalone binary can build the profile itself:
-> `applyos-rs setup` in a terminal runs a guided walkthrough, or pass flags
+> `koorpu setup` in a terminal runs a guided walkthrough, or pass flags
 > (`--name/--email/--stage/--skills`). On Windows, prefer the flag-based
 > form — the wizard's prompt logic is unit-tested on all three OSes in CI,
 > but a live Windows terminal session cannot run under CI's PTY-less
@@ -319,9 +319,9 @@ Your pipeline state is plain files — back them up by copying the folders; ther
 - `output/applications/` — archives of what you actually submitted, per application.
 - `.claude/skills/job-application-assistant/` profile files (01-09) — your profile.
 
-If you use the Rust binary standalone (`applyos-rs tracker set …`), those tracker
+If you use the Rust binary standalone (`koorpu tracker set …`), those tracker
 entries live in its SQLite database instead. Export them before deleting or moving
-that database: `applyos-rs tracker list --format json > tracker-backup.json`.
+that database: `koorpu tracker list --format json > tracker-backup.json`.
 Postings in the SQLite store are a derived index and can be rebuilt by re-scraping;
 tracker entries cannot. A corrupt database fails loudly (non-zero exit) rather than
 silently returning empty results — restore from backup or delete it and re-scrape.

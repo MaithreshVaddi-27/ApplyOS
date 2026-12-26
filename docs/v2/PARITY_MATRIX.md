@@ -1,7 +1,7 @@
 # ApplyOS v2 — Source-to-Target Feature Parity & Prioritization Matrix
 
 Source reference: `career-ops-hq/career-ops` (`main` @ `2390aea0`, MIT).  
-Target base: `MaithreshVaddi-27/ApplyOS` (`main` @ `984078a7`, v1.0.0, MIT).
+Target base: `MaithreshVaddi-27/Koorpu` (`main` @ `984078a7`, v1.0.0, MIT).
 
 | Capability | ApplyOS v1.0.0 | career-ops | v2 Outcome | Priority |
 |---|---|---|---|---|

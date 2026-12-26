@@ -3,13 +3,13 @@
 
 > Folder map: [PROJECT_MAP.md](PROJECT_MAP.md) — what goes in `input/`, where outputs land, what the agent folders are.
 
-Step-by-step instructions for getting ApplyOS running.
+Step-by-step instructions for getting Koorpu (formerly ApplyOS) running.
 
 ## 1. Prerequisites
 
 ### AI Coding Agent (Optional — Choose Any Peer Runtime)
 
-ApplyOS works identically across any `AGENTS.md` / `agentskills.io`-compatible coding agent, or standalone via `applyos-rs`:
+Koorpu works identically across any `AGENTS.md` / `agentskills.io`-compatible coding agent, or standalone via `applyos-rs`:
 
 - **Claude Code:** `npm install -g @anthropic-ai/claude-code`
 - **OpenCode:** see [opencode.ai](https://opencode.ai) (adapters in `.opencode/` + `opencode.json`)
@@ -297,9 +297,9 @@ Set-Location output/cv; lualatex main_<company>_<role>.tex; Set-Location ..
 
 These commands apply to the stock template (moderncv CV). If you'd rather use your own LaTeX template, run `/add-template` — it captures the template's compile engine, fonts, style rules, and page limit, test-compiles it, and wires it into `/apply`. See the "LaTeX templates" section in the README.
 
-## 8. ApplyOS is standalone
+## 8. Koorpu is standalone
 
-ApplyOS is an independent repository with no upstream remote — there is nothing to sync
+Koorpu (formerly ApplyOS) is an independent repository with no upstream remote — there is nothing to sync
 against and no `upstream` remote to configure. The project's derivation from the original
 MIT-licensed framework is recorded once, as factual credit, in [NOTICE](NOTICE) and the
 [README acknowledgements](README.md#acknowledgements); that credit is permanent and must

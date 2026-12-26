@@ -353,7 +353,7 @@ def sec_agent(story):
 def sec_clone(story):
     story += section("3", "Clone the repository", "Make your copy private before you populate a profile")
     story.append(code_block(
-        "# Fork github.com/MaithreshVaddi-27/ApplyOS into a private repository first.\n"
+        "# Fork github.com/MaithreshVaddi-27/Koorpu into a private repository first.\n"
         "git clone https://github.com/<you>/<your-repo>.git\n"
         "cd <your-repo>\n"
         "git remote -v    # confirm pushes go to your copy, not the public one"))

@@ -4,7 +4,7 @@
 # Personalization-friendly by design: a private checkout personalizes
 # CLAUDE.md, the skill files, and templates/cv-stock/main_example.tex via /setup, so the
 # placeholder-integrity job and the exact page-count/content assertions run
-# only on this template repo (MaithreshVaddi-27/ApplyOS). Compile success,
+# only on this template repo (MaithreshVaddi-27/Koorpu). Compile success,
 # lint correctness, and an extractable PDF text layer are asserted everywhere.
 #
 # Deliberately NOT here: live smoke tests of the job-portal CLIs. They hit
@@ -52,7 +52,7 @@ jobs:
       - run: pip install pyyaml
       - run: python tools/lint_skills.py
       - name: Framework version guard (template repo only)
-        if: github.repository == 'MaithreshVaddi-27/ApplyOS'
+        if: github.repository == 'MaithreshVaddi-27/Koorpu'
         run: python tools/check_framework_version.py
       - name: Spec parity (spec <-> tooling <-> engine)
         # The spec layer, the Python tooling, and the engine are three
@@ -232,7 +232,7 @@ jobs:
           python3 tools/verify_pdf.py templates/cv-stock/resume_example.pdf --min-chars 100
           python3 tools/verify_pdf.py templates/cv-stock/cover_example.pdf --min-chars 100
       - name: Assert stock PDF structure (template repo only)
-        if: github.repository == 'MaithreshVaddi-27/ApplyOS'
+        if: github.repository == 'MaithreshVaddi-27/Koorpu'
         run: |
           python3 tools/verify_pdf.py templates/cv-stock/main_example.pdf \
             --pages 2 \
@@ -313,7 +313,7 @@ jobs:
           python3 tools/verify_pdf.py templates/cv-stock/resume_example.pdf --min-chars 100
           python3 tools/verify_pdf.py templates/cv-stock/cover_example.pdf --min-chars 100
       - name: Assert stock PDF structure (template repo only)
-        if: github.repository == 'MaithreshVaddi-27/ApplyOS'
+        if: github.repository == 'MaithreshVaddi-27/Koorpu'
         run: |
           python3 tools/verify_pdf.py templates/cv-stock/main_example.pdf \
             --pages 2 \
@@ -467,7 +467,7 @@ jobs:
 
   placeholder-integrity:
     name: Placeholder integrity (template repo only)
-    if: github.repository == 'MaithreshVaddi-27/ApplyOS'
+    if: github.repository == 'MaithreshVaddi-27/Koorpu'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4

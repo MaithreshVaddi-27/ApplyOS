@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="assets/mascot/applyos-mascot.svg" alt="ApplyOS" width="168">
+  <img src="assets/mascot/applyos-mascot.svg" alt="Koorpu" width="168">
 </p>
 
-<h1 align="center">ApplyOS v2 <small>(Working Brand: Candimark)</small></h1>
+<h1 align="center">Koorpu <small>(formerly ApplyOS)</small></h1>
 
 <p align="center">
   <strong>One tiny Rust binary. Near-zero RAM. Harness-only AI. Zero API keys.</strong><br>
@@ -12,7 +12,7 @@
 > **Brand transition note:** **`Candimark`** is the selected working brand direction pending live registry, domain, and official trademark clearance (IP India, WIPO, USPTO — Nice Classes 9, 35, 42 + Class 5 phonetic check). See [docs/strategy/BRAND-NAMING-AUDIT.md](docs/strategy/BRAND-NAMING-AUDIT.md). The GitHub repository name and crate names will rename in one atomic commit only after clearance and P1 restructuring complete.
 
 <p align="center">
-  <a href="https://github.com/MaithreshVaddi-27/ApplyOS/actions/workflows/ci.yml"><img src="https://github.com/MaithreshVaddi-27/ApplyOS/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/MaithreshVaddi-27/Koorpu/actions/workflows/ci.yml"><img src="https://github.com/MaithreshVaddi-27/Koorpu/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
   <img src="https://img.shields.io/badge/Rust-Single%20Binary-orange?logo=rust" alt="Rust">
   <img src="https://img.shields.io/badge/MCP-Native%20Stdio-blue" alt="MCP">
@@ -21,9 +21,9 @@
 
 ---
 
-## Why ApplyOS v2 Beats Legacy Job-Search Frameworks
+## Why Koorpu Beats Legacy Job-Search Frameworks
 
-| Dimension | ApplyOS v2 | Typical Node/Playwright Frameworks (e.g. `career-ops`) |
+| Dimension | Koorpu | Typical Node/Playwright Frameworks (e.g. `career-ops`) |
 |---|---|---|
 | **Runtime** | **Single 6.1 MB native Rust binary** (`applyos-rs`) | Node.js + Playwright + Chromium + Go TUI + Next.js |
 | **Memory (peak footprint)** | **~2.4–2.8 MB** (verified on macOS ARM64) | 150–400+ MB with browser/JS runtime |
@@ -59,8 +59,8 @@
 > See [SECURITY.md](SECURITY.md).
 
 ```bash
-git clone -b v2 https://github.com/MaithreshVaddi-27/ApplyOS.git
-cd ApplyOS
+git clone -b v2 https://github.com/MaithreshVaddi-27/Koorpu.git
+cd Koorpu
 ```
 
 ### 2. Install system dependencies (Homebrew on macOS & Linux) & build Rust binary
@@ -216,4 +216,4 @@ applyos-rs ai-status   # Reports mode="harness", api_key_required=false, and det
 ## License
 
 MIT — see [LICENSE](LICENSE) and [NOTICE](NOTICE).  
-ApplyOS v2 preserves full attribution to upstream MIT projects (`ai-job-search`, `mikkelkrogsholm/skills`, and `career-ops`).
+Koorpu (formerly ApplyOS v2) preserves full attribution to upstream MIT projects (`ai-job-search`, `mikkelkrogsholm/skills`, and `career-ops`).

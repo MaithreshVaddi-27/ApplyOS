@@ -1,6 +1,6 @@
 # ApplyOS v2 — Architecture & Decision Records (ADRs)
 
-## ADR-2001: Base `v2` on `MaithreshVaddi-27/ApplyOS` `main`
+## ADR-2001: Base `v2` on `MaithreshVaddi-27/Koorpu` `main`
 - **Context:** `ApplyOS` v1.0.0 already ships a native Rust workspace (`applyos-rs/`), TS/Bun reference engine (`applyos/`), Python CI guards, MIT license + `NOTICE`, and 3-OS release binaries. `career-ops` is a large flat-root Node/Playwright repository.
 - **Decision:** Branch `v2` from `ApplyOS` `main` (`984078a`), preserve full `.git` history and default branch, and selectively engineer high-ROI features in Rust with MIT attribution in `NOTICE`.
 - **Consequences:** Zero history loss, clean repo structure, no bloated Node/Next.js/Go duplication.

@@ -15,7 +15,7 @@
 If you want to see the project working before reading anything else:
 
 ```bash
-git clone https://github.com/MaithreshVaddi-27/ApplyOS.git
+git clone https://github.com/MaithreshVaddi-27/Koorpu.git
 cd ApplyOS
 ./scripts/bootstrap.sh          # or scripts/bootstrap.ps1 on Windows
 applyos doctor                  # what is installed, what is missing

@@ -4,7 +4,7 @@ Thanks for considering a contribution! This repo has a deliberate, narrow philos
 
 ## The one rule everything follows from
 
-**This repo is one specific edition of a general framework**: the ApplyOS pipeline (self-profiling, fit evaluation, drafter-reviewer application workflow) pointed at the Indian tech market and global-remote roles, runnable under any AI coding agent. A contribution is judged by fit to that identity first, execution quality second. Well-built but off-policy still gets declined (kindly, with reasons).
+**This repo is one specific edition of a general framework**: the Koorpu (formerly ApplyOS) pipeline (self-profiling, fit evaluation, drafter-reviewer application workflow) pointed at the Indian tech market and global-remote roles, runnable under any AI coding agent. A contribution is judged by fit to that identity first, execution quality second. Well-built but off-policy still gets declined (kindly, with reasons).
 
 ## What gets merged
 
@@ -43,7 +43,7 @@ Reviews here are empirical. Bug reports are reproduced before the fix is conside
 
 1. Keep your populated profile, tracker, and `input/` in a **private** checkout — never push them (see the warning in SETUP.md section 2).
 2. For a job board this edition doesn't cover, run `/add-portal` in your own private checkout — it scaffolds a portal skill matching the shipped contract, and `/scrape` picks it up automatically.
-3. ApplyOS is standalone: there is no upstream remote to track and none to add. The derivation credit in [NOTICE](NOTICE) and the README acknowledgements is permanent — contributions must keep it intact (see "Attribution" below) but never reintroduce sync machinery against the original project.
+3. Koorpu is standalone: there is no upstream remote to track and none to add. The derivation credit in [NOTICE](NOTICE) and the README acknowledgements is permanent — contributions must keep it intact (see "Attribution" below) but never reintroduce sync machinery against the original project.
 
 Market-specific skills are genuinely valuable — they just belong where their maintainers can test them and their users can find them.
 

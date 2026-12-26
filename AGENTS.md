@@ -2,7 +2,7 @@
 framework_version: 1.3.4
 ---
 
-# ApplyOS — Agent Guidelines (runtime-agnostic entry point)
+# Koorpu (formerly ApplyOS) — Agent Guidelines (runtime-agnostic entry point)
 
 This workspace manages a global job search: portal scraping, posting ranking, tailored CV or resume
 drafting, interview prep, and application tracking. It is a **runtime-agnostic, agent-first framework** —

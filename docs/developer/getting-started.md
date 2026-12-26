@@ -50,9 +50,9 @@ cd <your-private-repo>
 If you are contributing upstream, clone the canonical repo and add the upstream remote:
 
 ```bash
-git clone https://github.com/MaithreshVaddi-27/ApplyOS.git
+git clone https://github.com/MaithreshVaddi-27/Koorpu.git
 cd ApplyOS
-git remote add upstream https://github.com/MaithreshVaddi-27/ApplyOS.git
+git remote add upstream https://github.com/MaithreshVaddi-27/Koorpu.git
 ```
 
 ---

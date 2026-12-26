@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "packageManager": "bun@1.4.3",
-  "description": "ApplyOS engine — clean-room job/internship finder (local-first)",
+  "description": "Koorpu (formerly ApplyOS) engine — clean-room job/internship finder (local-first)",
   "type": "module",
   "workspaces": ["apps/*", "packages/*", "evals"],
   "scripts": {

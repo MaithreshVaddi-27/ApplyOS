@@ -5,6 +5,11 @@ edition.workspace = true
 license.workspace = true
 
 [[bin]]
+name = "koorpu"
+path = "src/main.rs"
+
+# Backwards-compatible CLI alias retained during the ApplyOS -> Koorpu transition.
+[[bin]]
 name = "applyos-rs"
 path = "src/main.rs"
 

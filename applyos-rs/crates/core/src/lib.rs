@@ -2,6 +2,7 @@
 //! and spec-parity scoring over `framework/scoring.json`.
 
 pub mod deadlines;
+pub mod eligibility;
 pub mod integrity;
 pub mod liveness;
 pub mod pii;
@@ -12,6 +13,7 @@ pub mod security;
 pub mod store;
 
 pub use deadlines::{filter_closing_soon, render_ics_event, CalendarEvent, DeadlineItem};
+pub use eligibility::{build_eligibility_records, sha256_hex, EligibilityRecord, EvidenceStatus};
 pub use pii::{restore_pii, scrub_pii, PiiMap, ScrubResult};
 pub use provenance::{
     audit_provenance_markdown, audit_provenance_markdown_with_base, extract_quantified_claims,
@@ -27,7 +29,7 @@ pub use scoring::{
     batch_gate, bond_gate, collapse_plan, collapse_req_spread, compensation_gate,
     compute_dedupe_key, contains_word_ascii, eligibility_for_candidate, eligibility_gate,
     evaluate_posting, evaluate_posting_with_judgment, evaluate_posting_with_options,
-    explain_dimensions, explained_score, language_gate, location_gate, normalize_url,
+    explain_dimensions, explained_score, language_gate, language_gate_for_candidate, location_gate, normalize_url,
     notice_gate, parse_judgment_by_url, stale_gate, stipend_gate, timezone_gate, Band,
     TECH_SKILL_LEXICON,
     verification_info, Candidate, CollapsePlanEntry, CollapseRow, DimensionInput, EvaluationResult,

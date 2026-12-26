@@ -1,5 +1,5 @@
 ---
-name: scrape
+name: job-scraper
 description: >
   Finds new job postings matching your profile via installed portal-search CLIs
   (LinkedIn, local job boards, and any skills added with /add-portal). Deduplicates
@@ -76,29 +76,10 @@ If this fails (bun not installed), skip to **1c (WebSearch fallback)** for all p
 #### 1b. Run CLI tools (primary — run these in parallel where possible)
 
 **How much of the search the engine runs** is set by the Stage Profile's `engine:` line
-(`off` | `shadow` | `on`), read in Step 0.5 with the rest of the Stage Profile.
-
-- **`engine: off`** (the default) — the agent runs the portal CLIs itself, as below. This is
-  today's behaviour and stays the default until the engine's parity is proven.
-- **`engine: shadow`** — run the engine's fan-in as well and report the difference in the run
-  summary, but still use the agent's own results for everything that follows. The engine writes
-  nothing. Shadow mode exists so the two implementations can be compared on real postings.
-- **`engine: on`** — the engine's fan-in produces the rows:
-  `bun run applyos/apps/cli/src/cli.ts scrape --format json --stage <stage> --type <type>`.
-
-**This setting governs row collection only — it does not change how postings are scored.** Scoring
-stays with the spec's own model (Steps 3 and `/rank`). Since ADR-0012 the engine shares the
-spec's scoring *semantics* as well as its tables (canonical weights, no renormalization;
-behavioural/career arrive as a versioned judgment input or the score is flagged incomplete),
-and `python tools/spec_parity.py` — which now also parses the Rust engine — lists zero
-differences (`docs/parity-known-differences.json` is empty). Delegating scoring to the engine
-is safe when its judgment input is supplied; without one, treat engine scores as
-deterministic-only partial scores, exactly as its explanation's incomplete-score note says.
-
-**Field names.** The three boundaries in this repository use different names for the same thing
-(the provider result says `date`, the engine's row says `postedDate`, the seen store says
-`posted_date`). Run `bun run applyos/apps/cli/src/cli.ts contract --format json` and read the
-shapes rather than guessing — a guessed field name produces wrong data silently.
+(`off` | `shadow` | `on`): `off` (default, agent runs CLIs directly), `shadow` (run engine fan-in
+and report diffs, write nothing), or `on` (`bun run applyos/apps/cli/src/cli.ts scrape --format json --stage <stage> --type <type>`).
+Scoring stays with `04-job-evaluation.md` / `/rank`. Check `contract --format json` for boundary
+field names (`date` vs `postedDate` vs `posted_date`). See `references/details.md` for full engine notes.
 
 Discover all installed portal CLI skills by reading every `SKILL.md` found under `.agents/skills/*/SKILL.md`. Each file input/ that portal's exact CLI flags and usage examples. **Use each portal's own documented interface — do not guess flags.** This approach automatically includes any new portals added via `/add-portal` without requiring changes to this file.
 
@@ -210,50 +191,27 @@ For each new job, do a rapid fit check (NOT the full evaluation from `04-job-eva
 }
 ```
 
-The `portal` field records which CLI skill produced the job (results are already tagged per portal in Step 1b - persist that tag here). Entries written before this field existed lack it; the health check (Step 4.75) attributes those by matching the URL's domain against each portal's base URL, so do not backfill.
-
-The `source` field records which mechanism produced the entry: `cli` for Step 1b portal-CLI output, `websearch` for the Step 1c fallback. This is what keeps a ghost-job report diagnosable after the run's summary is gone: a stored entry whose URL later resolves to nothing (or to a different job) reads very differently depending on whether it came from live CLI output or from a search index that can be weeks stale - and a presented job with no entry here at all points at fabrication, which Rule 1 forbids. Entries written before this field existed lack it; never backfill it - the mechanism was not recorded.
-
-`/rank` extends this schema additively: ranked entries also carry `rank_score` (0–100 overall score), `rank_verdict` (fit band, e.g. "strong fit"), `rank_date` (ISO date of ranking), the veto fields `location_verdict` (PASS/FAIL/FLAG) and `language_gate` (PASS/FAIL, binary per 04-job-evaluation.md) with `language_note` (the quoted requirement explaining a non-PASS), and `strengths`/`gaps` (1-3 verbatim bullets each, copied from the scoring agent's findings). The `status` field is set to `"ranked"`. Do not drop any of these fields when re-writing entries. Entries ranked before `strengths`/`gaps` existed simply lack them; readers tolerate their absence and never backfill by guessing. Entries ranked before the verdict rename may carry a legacy PASS/FAIL/FLAG string in `location` - read that as the verdict when `location_verdict` is absent; in fresh entries `location` is always a place, never a verdict.
-
-`deadline` is a base field rather than a `/rank` extension: Step 2's detail fetch already extracts the application deadline, so it is written when the job is first seen and refreshed by `/rank` Step 4 when a scoring agent returns a different value. `null` means the posting states no deadline; a missing key means the entry predates this field - **never infer a deadline** from either, and never backfill by guessing.
-
-`posted_date` is the posting's own publication date, taken from the `date` field Step 2's contract already guarantees on every portal CLI's search output. Step 1b uses that date to scope the run to the last 14 days and then drops it, so nothing downstream can distinguish a posting published yesterday from one published two years ago - `first_seen` is when this scraper first saw the entry, not when the employer posted it. Persisting it makes Step 1b's window auditable after the run and gives `/rank` a freshness signal to weigh, instead of rediscovering the date and recording it in prose that nothing reads. That gap landed for real: a freehire-search posting dated 2024-05-13 was scraped and ranked Strong Fit at position 1 of 133, its own scoring note observing the listing "may be long stale" with nothing able to act on it. `null` means the portal returned no date for that result (the CLIs emit `date: null` when a listing omits it); a missing key means the entry predates this field - **never infer a posting date** from either, and never backfill by guessing.
-
-`description` is the Step 2 detail-fetch text, cached so `/rank` does not re-fetch every posting it already holds. Write the fetched requirements + snippet (or full text when short) with `description_date` (today) and `description_url` (the exact URL fetched); refresh all three whenever Step 2 fetches the entry again. `/rank` Step 2 scores from the cache when `description_url` matches the entry's `url` and `description_date` is within 14 days, re-fetching otherwise. `null` means Step 2 never fetched this entry (search-hit only); a missing key means the entry predates this field - **never infer posting content** from either, and never backfill by guessing.
+- `portal`: source CLI skill tag (used by Step 4.75 health checks). Never backfill pre-existing entries.
+- `source`: `cli` for Step 1b portal-CLI output, `websearch` for the Step 1c fallback. Never backfill entries predating this field — the mechanism was not recorded.
+- `/rank` adds `rank_score`, `rank_verdict`, `rank_date`, `location_verdict` (PASS/FAIL/FLAG), `language_gate` (PASS/FAIL), `language_note`, `strengths`/`gaps` (readers tolerate their absence; never backfill), and sets `status: "ranked"`. Do not drop these on re-write.
+- `deadline` is a base field rather than a `/rank` extension (written when the job is first seen; `null` = none stated; missing key = predates field; **never infer a deadline**). `posted_date` (`null` = omitted; **never infer a posting date**) and `description`/`description_date`/`description_url` are additive. `/rank` reuses `description` when `description_url` matches `url` and `description_date` is within 14 days. Full field rationale: `references/details.md`.
 
 2. Only present jobs NOT already in the seen list or tracker.
 
 ### Step 4.5: Generate Referral Contact Links (High & Medium Fit Only)
 
-For every job from this run with `fit` of **high** or **medium** (skip low-fit jobs),
-build two LinkedIn people-search URLs so the user can find a recruiter or team member to
-reach out to for a referral or a warm intro. This is deliberately a link-generation step,
-not an automated lookup: no scraping, no third-party API, zero runtime dependencies or
-credentials required.
+Generate two LinkedIn people-search URLs for **high** or **medium** fit jobs (link-generation only — never scrape LinkedIn):
 
-**A. Recruiters / Talent Acquisition (the referral path)**
+**A. Recruiters / Talent Acquisition (referral path — always list first)**
 ```
 https://www.linkedin.com/search/results/people/?keywords=<url-encoded "<Company Name> recruiter">&origin=GLOBAL_SEARCH_HEADER
 ```
 
-**B. Role/team peers (informational-outreach / warm-intro path)**
+**B. Role/team peers (warm-intro path)**
 ```
 https://www.linkedin.com/search/results/people/?keywords=<url-encoded "<Company Name> <role keyword>">&origin=GLOBAL_SEARCH_HEADER
 ```
-Use a short keyword drawn from the posting's title for `<role keyword>` - e.g. a posting
-titled "AI Program Manager" becomes `"<Company Name> AI Program Manager"`.
-
-Both links are for the user to open and browse themselves - never fetch or scrape the
-LinkedIn people-search result pages programmatically. Never fabricate contacts or claim a
-specific person was found; these are search links, not results.
-
-**Referral first.** Present link A (recruiters) before link B (peers) everywhere these
-appear — employee referral is the highest-conversion channel in most markets, so the
-referral path leads. For the `student` stage, add one line pointing at college alumni
-groups (and batch WhatsApp groups when `market: india`) for a warm intro: students rarely
-have recruiter relationships yet, and an alumni referral converts where cold outreach
-doesn't.
+Never fabricate contacts. For `student` stage, also note college alumni groups (and batch WhatsApp groups when `market: india`). See `references/details.md`.
 
 ### Step 4.75: Portal Health Check
 

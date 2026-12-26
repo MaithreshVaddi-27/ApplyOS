@@ -6,10 +6,11 @@ framework_version: 1.3.4
 
 This workspace manages a global job search: portal scraping, posting ranking, tailored CV or resume
 drafting, interview prep, and application tracking. It is a **runtime-agnostic, agent-first framework** —
-every workflow runs identically through the Rust CLI (`applyos`) and the Markdown specs, with
-**no single vendor runtime treated as primary**. It works out of the box with **Claude Code**,
-**OpenCode**, **Factory Droid (`droid`)**, **FreeBuff**, **Codex CLI**, **Google Antigravity**,
-**ZCode**, or any AI coding agent or shell workflow that reads `AGENTS.md` or `.agents/skills/`.
+every workflow runs identically through the Rust CLI (`applyos`) and the Markdown specs. **OpenCode**
+is the **default recommended harness** for this workspace (`opencode.json` ships pre-configured with
+permissions + `applyos-rs mcp`), while **Claude Code**, **Codex CLI**, **Google Antigravity**,
+**Factory Droid (`droid`)**, **FreeBuff**, **ZCode**, and any agent that reads `AGENTS.md` or
+`.agents/skills/` remain first-class peers.
 
 This file is the **universal entry point**. Whatever runtime loads it, you (the agent) have
 everything you need to operate the framework.
@@ -18,8 +19,8 @@ everything you need to operate the framework.
 
 | Runtime | Auto-loads | Slash / Skill Entry | Subagents & Permissions |
 |---|---|---|---|
-| Claude Code | `CLAUDE.md` (plus `AGENTS.md`) | `.claude/commands/*.md` & `.claude/skills/` | `.claude/agents/*.md`, `.claude/settings.json` |
-| OpenCode | `AGENTS.md` + `.agents/skills/` | `.opencode/command/*.md` & `.agents/skills/` | `.opencode/agent/*.md`, `opencode.json` |
+| **OpenCode (default)** | `AGENTS.md` + `.agents/skills/` + `opencode.json` | `.opencode/command/*.md` & `.agents/skills/` | `.opencode/agent/*.md`, `opencode.json` (`mcp` + allowlist) |
+| Claude Code | `CLAUDE.md` (plus `AGENTS.md`) + `.mcp.json` | `.claude/commands/*.md` & `.claude/skills/` | `.claude/agents/*.md`, `.claude/settings.json` |
 | Factory Droid (`droid`) | `AGENTS.md` + `.agents/skills/` | `.agents/skills/source-command-*` + routing table | `.factory/droids/*.md` (read-only) |
 | FreeBuff | `AGENTS.md` + `.agents/skills/` | `.agents/skills/source-command-*` + routing table | Native `AGENTS.md` + `.agents/` discovery |
 | Codex CLI | `AGENTS.md` + `.agents/skills/` | `.agents/skills/source-command-*` + routing table | `.codex/agents/*.toml` |
